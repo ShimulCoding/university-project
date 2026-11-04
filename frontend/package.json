@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
+    "verify:dev-glob": "node scripts/verify-dev-glob.mjs",
     "verify:client": "tsx scripts/verify-client-api.ts",
     "verify:financial-submission": "tsx scripts/verify-financial-submission.ts",
     "verify:pdf": "tsx --tsconfig tsconfig.json scripts/verify-pdf.ts",

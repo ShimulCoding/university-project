@@ -8,10 +8,11 @@ import { fileURLToPath } from "node:url";
 const buildOnly = new Set([
   "braces", "micromatch", "fast-glob", "tailwindcss", "tailwindcss-animate",
   "eslint-config-next", "@next/eslint-plugin-next",
+  "minimatch", "@typescript-eslint/typescript-estree", "@isaacs/nonrecursive-glob-match",
 ]);
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const packagePath = /(?:^|\/)node_modules\/(braces|micromatch|fast-glob|tailwindcss(?:-animate)?|eslint-config-next|@next\/eslint-plugin-next)(?:\/|$)/;
-const moduleReference = /(?:\b(?:require|import)\s*\(\s*|\bfrom\s+|\bimport\s+)["'](braces|micromatch|fast-glob|tailwindcss(?:-animate)?|eslint-config-next|@next\/eslint-plugin-next)(?:\/[^"']*)?["']/;
+const packagePath = /(?:^|[\/"'])node_modules\/(braces|micromatch|fast-glob|tailwindcss(?:-animate)?|eslint-config-next|@next\/eslint-plugin-next|minimatch|@typescript-eslint\/typescript-estree|@isaacs\/nonrecursive-glob-match)(?:\/|["']|$)/;
+const moduleReference = /(?:\b(?:require|import)\s*\(\s*|\bfrom\s+|\bimport\s+)["'](braces|micromatch|fast-glob|tailwindcss(?:-animate)?|eslint-config-next|@next\/eslint-plugin-next|minimatch|@typescript-eslint\/typescript-estree|@isaacs\/nonrecursive-glob-match)(?:\/[^"']*)?["']/;
 
 function within(root, candidate) {
   const relative = path.relative(root, candidate);
@@ -112,6 +113,7 @@ export async function verifySource(root) {
   }
   return {
     mode: "source", status: "source_dependency_boundary_passed", advisory: "GHSA-vfj7-8cjw-p6xm",
+    additionalAdvisories: ["GHSA-g3hv-75wg-m249"],
     runtimeArtifactVerified: false, developmentAdvisoryResolved: false, developmentChain: affected,
     auditRequirement: "Run npm audit and npm audit --omit=dev separately; preserve both exit codes.",
   };
@@ -216,6 +218,26 @@ async function selfTest() {
   await put("package.json", { name: "synthetic-scoped-contract", private: true }, scopedRoot);
   await put("node_modules/@next/eslint-plugin-next/package.json", { name: "@next/eslint-plugin-next", version: "16.4.0" }, scopedRoot);
   await assert.rejects(verifyRuntime(scopedRoot, "backend"), /affected dependency/); checks += 1;
+  await put("backend/dist/server.js", JSON.stringify({ files: ["node_modules/braces/index.js"] }));
+  await assert.rejects(scanPrograms(root, [path.join(root, "backend/dist")]), /emitted artifact/, "Quoted legacy dependency path must reject"); checks += 1;
+  for (const name of ["minimatch", "@typescript-eslint/typescript-estree", "@isaacs/nonrecursive-glob-match"]) {
+    const globRoot = await mkdtemp(path.join(cache, "runtime-glob-contract-"));
+    await put("package.json", { name: "synthetic-glob-contract", private: true }, globRoot);
+    await put("package-lock.json", { lockfileVersion: 3, packages: {
+      [`node_modules/${name}`]: { version: "11.0.1", dev: true },
+    } }, globRoot);
+    assert.equal((await verifySource(globRoot)).runtimeArtifactVerified, false); checks += 1;
+    await put("package-lock.json", { lockfileVersion: 3, packages: {
+      [`node_modules/${name}`]: { version: "11.0.1" },
+    } }, globRoot);
+    await assert.rejects(verifySource(globRoot), /production lock graph/, `Production graph must reject ${name}`); checks += 1;
+    await put(`node_modules/${name}/package.json`, { name, version: "11.0.1" }, globRoot);
+    await assert.rejects(verifyRuntime(globRoot, "backend"), /affected dependency/, `Installed tree must reject ${name}`); checks += 1;
+    await put("backend/dist/server.js", `require(${JSON.stringify(name)});\n`);
+    await assert.rejects(scanPrograms(root, [path.join(root, "backend/dist")]), /emitted artifact/, `Emitted import must reject ${name}`); checks += 1;
+    await put("backend/dist/server.js", JSON.stringify({ files: [`node_modules/${name}/index.js`] }));
+    await assert.rejects(scanPrograms(root, [path.join(root, "backend/dist")]), /emitted artifact/, `Quoted module path must reject ${name}`); checks += 1;
+  }
   return { mode: "self-test", checks, status: "passed", fixtureDirectory: path.relative(repositoryRoot, root) };
 }
 

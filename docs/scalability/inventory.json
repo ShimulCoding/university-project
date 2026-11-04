@@ -12,8 +12,8 @@
     "recurringSchedulers": 1,
     "timers": 9,
     "inputSinkCandidates": 224,
-    "operatorSources": 128,
-    "npmCommands": 69
+    "operatorSources": 129,
+    "npmCommands": 70
   },
   "coverage": {
     "scope": [
@@ -19312,8 +19312,8 @@
         "path": "frontend/package.json",
         "source": "frontend/package.json:1",
         "kind": "maintenance/operator script; inspect before execution",
-        "lines": 52,
-        "sha256": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "lines": 53,
+        "sha256": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "effects": [],
         "guardCandidates": [],
         "trustBoundary": "Explicit operator/CI execution; lexical candidates do not prove guard enforcement or safe execution. Never executed by this generator.",
@@ -19455,6 +19455,64 @@
         "guardCandidates": [
           "frontend/scripts/verify-design.ts:6",
           "frontend/scripts/verify-design.ts:7"
+        ],
+        "trustBoundary": "Explicit operator/CI execution; lexical candidates do not prove guard enforcement or safe execution. Never executed by this generator.",
+        "change": "Mapped; no runtime change",
+        "before": "N/A: source coverage only",
+        "after": "N/A: no application change",
+        "evidenceCommit": "415a869"
+      },
+      {
+        "path": "frontend/scripts/verify-dev-glob.mjs",
+        "source": "frontend/scripts/verify-dev-glob.mjs:1",
+        "kind": "verification/profiling tool",
+        "lines": 128,
+        "sha256": "44aa9c10778b6f0b2a861da32cd41c8c8520266edae2ef201f89628b03753cb1",
+        "effects": [
+          {
+            "kind": "filesystem write candidate",
+            "source": "frontend/scripts/verify-dev-glob.mjs:4"
+          },
+          {
+            "kind": "filesystem write candidate",
+            "source": "frontend/scripts/verify-dev-glob.mjs:17"
+          },
+          {
+            "kind": "filesystem write candidate",
+            "source": "frontend/scripts/verify-dev-glob.mjs:18"
+          },
+          {
+            "kind": "output candidate; inspect PII/capabilities",
+            "source": "frontend/scripts/verify-dev-glob.mjs:49"
+          },
+          {
+            "kind": "output candidate; inspect PII/capabilities",
+            "source": "frontend/scripts/verify-dev-glob.mjs:109"
+          },
+          {
+            "kind": "output candidate; inspect PII/capabilities",
+            "source": "frontend/scripts/verify-dev-glob.mjs:112"
+          },
+          {
+            "kind": "subprocess candidate; inspect argument/environment boundaries",
+            "source": "frontend/scripts/verify-dev-glob.mjs:115"
+          }
+        ],
+        "guardCandidates": [
+          "frontend/scripts/verify-dev-glob.mjs:13",
+          "frontend/scripts/verify-dev-glob.mjs:14",
+          "frontend/scripts/verify-dev-glob.mjs:15",
+          "frontend/scripts/verify-dev-glob.mjs:17",
+          "frontend/scripts/verify-dev-glob.mjs:18",
+          "frontend/scripts/verify-dev-glob.mjs:78",
+          "frontend/scripts/verify-dev-glob.mjs:79",
+          "frontend/scripts/verify-dev-glob.mjs:81",
+          "frontend/scripts/verify-dev-glob.mjs:82",
+          "frontend/scripts/verify-dev-glob.mjs:85",
+          "frontend/scripts/verify-dev-glob.mjs:93",
+          "frontend/scripts/verify-dev-glob.mjs:94",
+          "frontend/scripts/verify-dev-glob.mjs:116",
+          "frontend/scripts/verify-dev-glob.mjs:124"
         ],
         "trustBoundary": "Explicit operator/CI execution; lexical candidates do not prove guard enforcement or safe execution. Never executed by this generator.",
         "change": "Mapped; no runtime change",
@@ -19825,24 +19883,20 @@
         "path": "package-lock.json",
         "source": "package-lock.json:1",
         "kind": "maintenance/operator script; inspect before execution",
-        "lines": 9792,
-        "sha256": "6f54144962c6075abf2ca11ef36fffe511e5ac98e5e4164f5a100a2217145e97",
+        "lines": 9801,
+        "sha256": "1e903090f9bacf28793e734be110f2ec7d5f78eb292f781fb8ede3541cfc64d2",
         "effects": [
           {
             "kind": "database candidate",
-            "source": "package-lock.json:21"
+            "source": "package-lock.json:22"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:46"
+            "source": "package-lock.json:47"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2196"
-          },
-          {
-            "kind": "database candidate",
-            "source": "package-lock.json:2198"
+            "source": "package-lock.json:2204"
           },
           {
             "kind": "database candidate",
@@ -19850,7 +19904,7 @@
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2210"
+            "source": "package-lock.json:2214"
           },
           {
             "kind": "database candidate",
@@ -19858,23 +19912,19 @@
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2220"
+            "source": "package-lock.json:2226"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2231"
+            "source": "package-lock.json:2228"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2233"
+            "source": "package-lock.json:2239"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2238"
-          },
-          {
-            "kind": "database candidate",
-            "source": "package-lock.json:2240"
+            "source": "package-lock.json:2241"
           },
           {
             "kind": "database candidate",
@@ -19882,19 +19932,7 @@
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2247"
-          },
-          {
-            "kind": "database candidate",
             "source": "package-lock.json:2248"
-          },
-          {
-            "kind": "database candidate",
-            "source": "package-lock.json:2249"
-          },
-          {
-            "kind": "database candidate",
-            "source": "package-lock.json:2252"
           },
           {
             "kind": "database candidate",
@@ -19902,15 +19940,23 @@
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2259"
+            "source": "package-lock.json:2255"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2261"
+            "source": "package-lock.json:2256"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2266"
+            "source": "package-lock.json:2257"
+          },
+          {
+            "kind": "database candidate",
+            "source": "package-lock.json:2260"
+          },
+          {
+            "kind": "database candidate",
+            "source": "package-lock.json:2262"
           },
           {
             "kind": "database candidate",
@@ -19918,59 +19964,59 @@
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2268"
+            "source": "package-lock.json:2269"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2271"
+            "source": "package-lock.json:2274"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2273"
+            "source": "package-lock.json:2275"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:2278"
+            "source": "package-lock.json:2276"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:3743"
+            "source": "package-lock.json:2279"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:6847"
+            "source": "package-lock.json:2281"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:6849"
+            "source": "package-lock.json:2286"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:6862"
+            "source": "package-lock.json:3752"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:6963"
+            "source": "package-lock.json:6856"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:6965"
+            "source": "package-lock.json:6858"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:6978"
+            "source": "package-lock.json:6871"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:7874"
+            "source": "package-lock.json:6972"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:7876"
+            "source": "package-lock.json:6974"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:7882"
+            "source": "package-lock.json:6987"
           },
           {
             "kind": "database candidate",
@@ -19978,19 +20024,31 @@
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:7886"
+            "source": "package-lock.json:7885"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:9500"
+            "source": "package-lock.json:7891"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:9502"
+            "source": "package-lock.json:7892"
           },
           {
             "kind": "database candidate",
-            "source": "package-lock.json:9525"
+            "source": "package-lock.json:7895"
+          },
+          {
+            "kind": "database candidate",
+            "source": "package-lock.json:9509"
+          },
+          {
+            "kind": "database candidate",
+            "source": "package-lock.json:9511"
+          },
+          {
+            "kind": "database candidate",
+            "source": "package-lock.json:9534"
           }
         ],
         "guardCandidates": [],
@@ -20004,8 +20062,8 @@
         "path": "package.json",
         "source": "package.json:1",
         "kind": "maintenance/operator script; inspect before execution",
-        "lines": 28,
-        "sha256": "d79b81513cdf4b49f61fec289cc61fe472ab43a1ab4f04d6c28c7d8c67520c83",
+        "lines": 32,
+        "sha256": "8a40275eecdae7f221c6f3882cf2003a0236f59ebadad22e3ef926d8757a39bb",
         "effects": [
           {
             "kind": "database candidate",
@@ -20017,7 +20075,7 @@
           },
           {
             "kind": "database candidate",
-            "source": "package.json:22"
+            "source": "package.json:23"
           }
         ],
         "guardCandidates": [],
@@ -22007,8 +22065,8 @@
         "path": "scripts/scalability/verify-runtime-dependencies.mjs",
         "source": "scripts/scalability/verify-runtime-dependencies.mjs:1",
         "kind": "verification/profiling tool",
-        "lines": 246,
-        "sha256": "be34c6952b7e837169c3873ff3d8092ef79e4ab8b673a5906d499a3230262392",
+        "lines": 268,
+        "sha256": "c9c4736db16e28113a4bde1ec73857c9b8ea5530d1ab807b32712c54c1b5df97",
         "effects": [
           {
             "kind": "filesystem write candidate",
@@ -22016,34 +22074,34 @@
           },
           {
             "kind": "filesystem write candidate",
-            "source": "scripts/scalability/verify-runtime-dependencies.mjs:171"
+            "source": "scripts/scalability/verify-runtime-dependencies.mjs:173"
           },
           {
             "kind": "filesystem write candidate",
-            "source": "scripts/scalability/verify-runtime-dependencies.mjs:175"
+            "source": "scripts/scalability/verify-runtime-dependencies.mjs:177"
           },
           {
             "kind": "filesystem write candidate",
-            "source": "scripts/scalability/verify-runtime-dependencies.mjs:176"
+            "source": "scripts/scalability/verify-runtime-dependencies.mjs:178"
           },
           {
             "kind": "filesystem write candidate",
-            "source": "scripts/scalability/verify-runtime-dependencies.mjs:201"
+            "source": "scripts/scalability/verify-runtime-dependencies.mjs:203"
           },
           {
             "kind": "output candidate; inspect PII/capabilities",
-            "source": "scripts/scalability/verify-runtime-dependencies.mjs:240"
+            "source": "scripts/scalability/verify-runtime-dependencies.mjs:262"
           },
           {
             "kind": "output candidate; inspect PII/capabilities",
-            "source": "scripts/scalability/verify-runtime-dependencies.mjs:242"
+            "source": "scripts/scalability/verify-runtime-dependencies.mjs:264"
           }
         ],
         "guardCandidates": [
-          "scripts/scalability/verify-runtime-dependencies.mjs:170",
-          "scripts/scalability/verify-runtime-dependencies.mjs:173",
-          "scripts/scalability/verify-runtime-dependencies.mjs:174",
-          "scripts/scalability/verify-runtime-dependencies.mjs:219"
+          "scripts/scalability/verify-runtime-dependencies.mjs:172",
+          "scripts/scalability/verify-runtime-dependencies.mjs:175",
+          "scripts/scalability/verify-runtime-dependencies.mjs:176",
+          "scripts/scalability/verify-runtime-dependencies.mjs:241"
         ],
         "trustBoundary": "Explicit operator/CI execution; lexical candidates do not prove guard enforcement or safe execution. Never executed by this generator.",
         "change": "Mapped; no runtime change",
@@ -22296,49 +22354,49 @@
         "id": "package.json#dev",
         "command": "concurrently -k -n backend,frontend -c blue,magenta \"npm:dev:backend\" \"npm:dev:frontend\"",
         "source": "package.json:10",
-        "manifestHash": "d79b81513cdf4b49f61fec289cc61fe472ab43a1ab4f04d6c28c7d8c67520c83",
+        "manifestHash": "8a40275eecdae7f221c6f3882cf2003a0236f59ebadad22e3ef926d8757a39bb",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "package.json#dev:frontend",
         "command": "npm run dev --workspace frontend",
         "source": "package.json:11",
-        "manifestHash": "d79b81513cdf4b49f61fec289cc61fe472ab43a1ab4f04d6c28c7d8c67520c83",
+        "manifestHash": "8a40275eecdae7f221c6f3882cf2003a0236f59ebadad22e3ef926d8757a39bb",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "package.json#dev:backend",
         "command": "npm run dev --workspace backend",
         "source": "package.json:12",
-        "manifestHash": "d79b81513cdf4b49f61fec289cc61fe472ab43a1ab4f04d6c28c7d8c67520c83",
+        "manifestHash": "8a40275eecdae7f221c6f3882cf2003a0236f59ebadad22e3ef926d8757a39bb",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "package.json#build",
         "command": "npm run build --workspace frontend && npm run build --workspace backend",
         "source": "package.json:13",
-        "manifestHash": "d79b81513cdf4b49f61fec289cc61fe472ab43a1ab4f04d6c28c7d8c67520c83",
+        "manifestHash": "8a40275eecdae7f221c6f3882cf2003a0236f59ebadad22e3ef926d8757a39bb",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "package.json#lint",
         "command": "npm run lint --workspace frontend",
         "source": "package.json:14",
-        "manifestHash": "d79b81513cdf4b49f61fec289cc61fe472ab43a1ab4f04d6c28c7d8c67520c83",
+        "manifestHash": "8a40275eecdae7f221c6f3882cf2003a0236f59ebadad22e3ef926d8757a39bb",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "package.json#db:generate",
         "command": "npm run prisma:generate --workspace backend",
         "source": "package.json:15",
-        "manifestHash": "d79b81513cdf4b49f61fec289cc61fe472ab43a1ab4f04d6c28c7d8c67520c83",
+        "manifestHash": "8a40275eecdae7f221c6f3882cf2003a0236f59ebadad22e3ef926d8757a39bb",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "package.json#db:migrate",
         "command": "npm run prisma:migrate:dev --workspace backend",
         "source": "package.json:16",
-        "manifestHash": "d79b81513cdf4b49f61fec289cc61fe472ab43a1ab4f04d6c28c7d8c67520c83",
+        "manifestHash": "8a40275eecdae7f221c6f3882cf2003a0236f59ebadad22e3ef926d8757a39bb",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
@@ -22674,105 +22732,112 @@
         "id": "frontend/package.json#dev",
         "command": "next dev",
         "source": "frontend/package.json:6",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#build",
         "command": "next build",
         "source": "frontend/package.json:7",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#start",
         "command": "next start",
         "source": "frontend/package.json:8",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#lint",
         "command": "eslint . --max-warnings=0",
         "source": "frontend/package.json:9",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
+        "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
+      },
+      {
+        "id": "frontend/package.json#verify:dev-glob",
+        "command": "node scripts/verify-dev-glob.mjs",
+        "source": "frontend/package.json:10",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:client",
         "command": "tsx scripts/verify-client-api.ts",
-        "source": "frontend/package.json:10",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:11",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:financial-submission",
         "command": "tsx scripts/verify-financial-submission.ts",
-        "source": "frontend/package.json:11",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:12",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:pdf",
         "command": "tsx --tsconfig tsconfig.json scripts/verify-pdf.ts",
-        "source": "frontend/package.json:12",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:13",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:ui",
         "command": "tsx --tsconfig scripts/tsconfig.json scripts/verify-ui.tsx",
-        "source": "frontend/package.json:13",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:14",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:design",
         "command": "tsx scripts/verify-design.ts",
-        "source": "frontend/package.json:14",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:15",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:security-policy",
         "command": "tsx scripts/verify-browser-policy.ts",
-        "source": "frontend/package.json:15",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:16",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:development-origins",
         "command": "tsx scripts/verify-development-origins.ts",
-        "source": "frontend/package.json:16",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:17",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:framework-logging",
         "command": "tsx scripts/verify-framework-logging.ts",
-        "source": "frontend/package.json:17",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:18",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:framework-security-patch",
         "command": "node scripts/verify-framework-security-patch.mjs",
-        "source": "frontend/package.json:18",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:19",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:reset-token",
         "command": "tsx scripts/verify-reset-token.ts",
-        "source": "frontend/package.json:19",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:20",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "frontend/package.json#verify:security-browser",
         "command": "tsx scripts/verify-security-browser.ts",
-        "source": "frontend/package.json:20",
-        "manifestHash": "2d06ab84626bf12a3db3afe973e5f0bcc6df4514a0bfd3637d2fcb9131cc58bc",
+        "source": "frontend/package.json:21",
+        "manifestHash": "29d528ff5efaabcc2c2532d58b9338c9b485506b7b1156ba75e0b4558a085de4",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       }
     ],

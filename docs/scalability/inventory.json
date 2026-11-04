@@ -12,8 +12,8 @@
     "recurringSchedulers": 1,
     "timers": 9,
     "inputSinkCandidates": 224,
-    "operatorSources": 127,
-    "npmCommands": 68
+    "operatorSources": 128,
+    "npmCommands": 69
   },
   "coverage": {
     "scope": [
@@ -11523,7 +11523,7 @@
       "path": "backend/src/middlewares/validate-request.ts",
       "source": "backend/src/middlewares/validate-request.ts:1",
       "lines": 40,
-      "sha256": "4706faf0e525ef3755572f360ed9bf2badf00a8be64e6a7fc7f0c7e790067ce1",
+      "sha256": "677795b7bb0f4cc44ae1db576206a1490ba6017851429f05808133acbe7ccc01",
       "kind": "support/source",
       "change": "Mapped; no runtime change",
       "metrics": "N/A: source coverage evidence; benchmark by owning journey",
@@ -14495,8 +14495,8 @@
         "path": "backend/package.json",
         "source": "backend/package.json:1",
         "kind": "maintenance/operator script; inspect before execution",
-        "lines": 84,
-        "sha256": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "lines": 85,
+        "sha256": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "effects": [
           {
             "kind": "database candidate",
@@ -14524,11 +14524,11 @@
           },
           {
             "kind": "database candidate",
-            "source": "backend/package.json:54"
+            "source": "backend/package.json:55"
           },
           {
             "kind": "database candidate",
-            "source": "backend/package.json:79"
+            "source": "backend/package.json:80"
           }
         ],
         "guardCandidates": [],
@@ -19034,6 +19034,63 @@
         "evidenceCommit": "415a869"
       },
       {
+        "path": "backend/scripts/verify-security-validation.mjs",
+        "source": "backend/scripts/verify-security-validation.mjs:1",
+        "kind": "verification/profiling tool",
+        "lines": 114,
+        "sha256": "926c58ee830e4bf7440b53f75d7620f435eeddb84caa645996b75d2bdd7fa856",
+        "effects": [
+          {
+            "kind": "database candidate",
+            "source": "backend/scripts/verify-security-validation.mjs:2"
+          },
+          {
+            "kind": "database candidate",
+            "source": "backend/scripts/verify-security-validation.mjs:25"
+          },
+          {
+            "kind": "database candidate",
+            "source": "backend/scripts/verify-security-validation.mjs:45"
+          },
+          {
+            "kind": "database candidate",
+            "source": "backend/scripts/verify-security-validation.mjs:103"
+          },
+          {
+            "kind": "filesystem write candidate",
+            "source": "backend/scripts/verify-security-validation.mjs:113"
+          },
+          {
+            "kind": "output candidate; inspect PII/capabilities",
+            "source": "backend/scripts/verify-security-validation.mjs:113"
+          }
+        ],
+        "guardCandidates": [
+          "backend/scripts/verify-security-validation.mjs:1",
+          "backend/scripts/verify-security-validation.mjs:20",
+          "backend/scripts/verify-security-validation.mjs:68",
+          "backend/scripts/verify-security-validation.mjs:74",
+          "backend/scripts/verify-security-validation.mjs:78",
+          "backend/scripts/verify-security-validation.mjs:79",
+          "backend/scripts/verify-security-validation.mjs:82",
+          "backend/scripts/verify-security-validation.mjs:86",
+          "backend/scripts/verify-security-validation.mjs:88",
+          "backend/scripts/verify-security-validation.mjs:94",
+          "backend/scripts/verify-security-validation.mjs:99",
+          "backend/scripts/verify-security-validation.mjs:100",
+          "backend/scripts/verify-security-validation.mjs:101",
+          "backend/scripts/verify-security-validation.mjs:102",
+          "backend/scripts/verify-security-validation.mjs:103",
+          "backend/scripts/verify-security-validation.mjs:104",
+          "backend/scripts/verify-security-validation.mjs:113"
+        ],
+        "trustBoundary": "Explicit operator/CI execution; lexical candidates do not prove guard enforcement or safe execution. Never executed by this generator.",
+        "change": "Mapped; no runtime change",
+        "before": "N/A: source coverage only",
+        "after": "N/A: no application change",
+        "evidenceCommit": "415a869"
+      },
+      {
         "path": "backend/tsconfig.json",
         "source": "backend/tsconfig.json:1",
         "kind": "build/runtime configuration",
@@ -19769,7 +19826,7 @@
         "source": "package-lock.json:1",
         "kind": "maintenance/operator script; inspect before execution",
         "lines": 9792,
-        "sha256": "b13e6cbe44a486d46c109459a0c2743961fea36960fb4f33262db193447d0a94",
+        "sha256": "6f54144962c6075abf2ca11ef36fffe511e5ac98e5e4164f5a100a2217145e97",
         "effects": [
           {
             "kind": "database candidate",
@@ -22288,322 +22345,329 @@
         "id": "backend/package.json#dev",
         "command": "tsx watch src/server.ts",
         "source": "backend/package.json:6",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#build",
         "command": "tsc -p tsconfig.json",
         "source": "backend/package.json:7",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#start",
         "command": "node dist/server.js",
         "source": "backend/package.json:8",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:flows",
         "command": "tsx scripts/verify-events-payments-slice.ts",
         "source": "backend/package.json:9",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:finance",
         "command": "tsx scripts/verify-finance-workflow-slice.ts",
         "source": "backend/package.json:10",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:governance",
         "command": "tsx scripts/verify-governance-closure-slice.ts",
         "source": "backend/package.json:11",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:event-scope",
         "command": "tsx scripts/verify-event-scope.ts",
         "source": "backend/package.json:12",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:event-workspaces",
         "command": "tsx scripts/verify-event-workspaces.ts",
         "source": "backend/package.json:13",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:project-audit",
         "command": "tsx scripts/verify-project-audit.ts",
         "source": "backend/package.json:14",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-logging",
         "command": "tsx scripts/verify-security-logging.ts",
         "source": "backend/package.json:15",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-cors",
         "command": "tsx scripts/verify-security-cors.ts",
         "source": "backend/package.json:16",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-seed",
         "command": "tsx scripts/verify-security-seed.ts",
         "source": "backend/package.json:17",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-scanner",
         "command": "tsx scripts/verify-security-scanner.ts",
         "source": "backend/package.json:18",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-financial-replay",
         "command": "tsx scripts/verify-security-financial-replay.ts",
         "source": "backend/package.json:19",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-mail-transport",
         "command": "tsx scripts/verify-security-mail-transport.ts",
         "source": "backend/package.json:20",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-admission-lifecycle",
         "command": "tsx scripts/verify-security-admission-lifecycle.ts",
         "source": "backend/package.json:21",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-action-limits",
         "command": "tsx scripts/verify-security-action-limits.ts",
         "source": "backend/package.json:22",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:seed-types",
         "command": "tsc -p scripts/tsconfig.seed.json",
         "source": "backend/package.json:23",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:types",
         "command": "tsc -p scripts/tsconfig.verification.json",
         "source": "backend/package.json:24",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-audit-metadata",
         "command": "tsx scripts/verify-security-audit-metadata.ts",
         "source": "backend/package.json:25",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-uploads",
         "command": "tsx scripts/verify-security-uploads.ts",
         "source": "backend/package.json:26",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-mfa",
         "command": "tsx scripts/verify-security-mfa.ts",
         "source": "backend/package.json:27",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-mfa-crypto",
         "command": "tsx scripts/verify-security-mfa-crypto.ts",
         "source": "backend/package.json:28",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-email",
         "command": "tsx scripts/verify-security-email.ts",
         "source": "backend/package.json:29",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-login",
         "command": "tsx scripts/verify-security-login.ts",
         "source": "backend/package.json:30",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-session-boundary",
         "command": "tsx scripts/verify-security-session-boundary.ts",
         "source": "backend/package.json:31",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-bootstrap",
         "command": "tsx scripts/verify-security-bootstrap.ts",
         "source": "backend/package.json:32",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-document-audit",
         "command": "tsx scripts/verify-security-document-audit.ts",
         "source": "backend/package.json:33",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-mfa-browser",
         "command": "tsx scripts/verify-security-mfa-browser.ts",
         "source": "backend/package.json:34",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-reset-browser",
         "command": "tsx scripts/verify-security-reset-browser.ts",
         "source": "backend/package.json:35",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:network-sign-in",
         "command": "tsx scripts/verify-network-sign-in.ts",
         "source": "backend/package.json:36",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#mfa:authorize-enrollment",
         "command": "tsx scripts/authorize-mfa-enrollment.ts",
         "source": "backend/package.json:37",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:demo:runtime",
         "command": "tsx scripts/verify-demo-runtime.ts",
         "source": "backend/package.json:38",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:demo:mfa-contract",
         "command": "tsx scripts/verify-demo-mfa-contract.ts",
         "source": "backend/package.json:39",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#seed:demo:flows",
         "command": "tsx scripts/seed-events-payments-demo.ts",
         "source": "backend/package.json:40",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#seed:demo:runtime",
         "command": "tsx scripts/seed-demo-runtime-data.ts",
         "source": "backend/package.json:41",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#prisma:validate",
         "command": "prisma validate",
         "source": "backend/package.json:42",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#prisma:format",
         "command": "prisma format",
         "source": "backend/package.json:43",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#prisma:generate",
         "command": "prisma generate",
         "source": "backend/package.json:44",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#prisma:migrate:dev",
         "command": "prisma migrate dev",
         "source": "backend/package.json:45",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#prisma:seed",
         "command": "tsx prisma/seed.ts",
         "source": "backend/package.json:46",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#prisma:studio",
         "command": "prisma studio",
         "source": "backend/package.json:47",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-body-parser",
         "command": "tsx scripts/verify-security-body-parser.ts",
         "source": "backend/package.json:48",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-multipart-parser",
         "command": "tsx scripts/verify-security-multipart-parser.ts",
         "source": "backend/package.json:49",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-mail-parser",
         "command": "tsx scripts/verify-security-mail-parser.ts",
         "source": "backend/package.json:50",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {
         "id": "backend/package.json#verify:security-ip-parser",
         "command": "tsx scripts/verify-security-ip-parser.ts",
         "source": "backend/package.json:51",
-        "manifestHash": "125daec01a6d2b8af67680d6240e9302a00abb06fc8b32196deb5e759934a813",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
+        "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
+      },
+      {
+        "id": "backend/package.json#verify:security-validation",
+        "command": "node scripts/verify-security-validation.mjs",
+        "source": "backend/package.json:52",
+        "manifestHash": "63cb7d317584d06e72aa94000ae375d9d9fc81b3d10778629143b6d047568631",
         "trustBoundary": "Operator/build/test command; trace imported and external effects before execution."
       },
       {

@@ -1,6 +1,10 @@
 # Phase 1 security carry-over report
 
+2026-11-04 evidence recovery: the pending seed strict-types check completes355inputs/0diagnostics/no emit; actual contained Prisma validate exits0 without database operations or generation. Both boundary counters are zero. The immutable tested source tree8958560832c1b23d1aef8eb6fba8f440e31fab79 separates prior product proof from later docs/index changes. Final isolated Zod gates remain; see validation-parser-security-review.md.
+
 Status: **in progress**, not phase acceptance. Main and the owner's data/configuration/MFA remain unchanged. This report records local evidence; it does not certify deployment, 50k users or completion of later phases.
+
+2026-11-01 validation follow-through: approved [Zod migration](validation-parser-security-review.md) has matching indexed source/provenance,76-schema/450HTTP compatibility, both oversized parses rejecting with1001-to0child work, parsed-email/env equality and six meaningful verifier assertion mutations. Constructor106/build488inputs168outputs/backend24/strict572-0/fresh frontend12/actual compiled-backend Edge15+1135+74+91pass. The official candidate audit reaches production0(exit0); full16moderate(exit1) stays visible. Test-only original-parser files and explicitly registered compiler outputs have separate proof generations; these are not a fresh Linux production artifact or50k validation. Current dev isolation/native/shared-failure/real-integration and workload/resilience gates remain open.
 
 2026-11-01 IP follow-through: mailf949beb is pushed. [IP parser correction](ip-parser-security-review.md) preserves ERL/proxy policy with one transitive lock record. Old/new25each verify regexdispatch6-to0 and real/56identity parity. Fresh constructor106/types726/0/Semgrep0/boundary0 pass; candidate production1/full17/both1 leaves Zod/dev minimatch. Same-machine bounded timings are single observations with exact inputs/host limits, not RPS/capacity; invalid newline input is not an application ERL exploit proof. Final artifact/shared/browser/outage/workload/50k gates remain open.
 

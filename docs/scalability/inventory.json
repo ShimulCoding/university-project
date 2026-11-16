@@ -12,7 +12,7 @@
     "recurringSchedulers": 1,
     "timers": 9,
     "inputSinkCandidates": 224,
-    "operatorSources": 129,
+    "operatorSources": 132,
     "npmCommands": 70
   },
   "coverage": {
@@ -20251,6 +20251,55 @@
         "evidenceCommit": "415a869"
       },
       {
+        "path": "scripts/scalability/phase-2-contracts.mjs",
+        "source": "scripts/scalability/phase-2-contracts.mjs:1",
+        "kind": "verification/profiling tool",
+        "lines": 350,
+        "sha256": "aa086b535f3e5a8b3f39f8891b82368ad34f5aefef094c9b578e123f3ce555ac",
+        "effects": [],
+        "guardCandidates": [
+          "scripts/scalability/phase-2-contracts.mjs:89",
+          "scripts/scalability/phase-2-contracts.mjs:110",
+          "scripts/scalability/phase-2-contracts.mjs:180",
+          "scripts/scalability/phase-2-contracts.mjs:186",
+          "scripts/scalability/phase-2-contracts.mjs:206",
+          "scripts/scalability/phase-2-contracts.mjs:209",
+          "scripts/scalability/phase-2-contracts.mjs:211",
+          "scripts/scalability/phase-2-contracts.mjs:212",
+          "scripts/scalability/phase-2-contracts.mjs:247",
+          "scripts/scalability/phase-2-contracts.mjs:289",
+          "scripts/scalability/phase-2-contracts.mjs:303"
+        ],
+        "trustBoundary": "Explicit operator/CI execution; lexical candidates do not prove guard enforcement or safe execution. Never executed by this generator.",
+        "change": "Mapped; no runtime change",
+        "before": "N/A: source coverage only",
+        "after": "N/A: no application change",
+        "evidenceCommit": "415a869"
+      },
+      {
+        "path": "scripts/scalability/phase-2-runner.mjs",
+        "source": "scripts/scalability/phase-2-runner.mjs:1",
+        "kind": "verification/profiling tool",
+        "lines": 20,
+        "sha256": "21a071bc869cb88c77bb27808fde807bdc289e11085c19ca7b475c829f125d49",
+        "effects": [
+          {
+            "kind": "output candidate; inspect PII/capabilities",
+            "source": "scripts/scalability/phase-2-runner.mjs:11"
+          },
+          {
+            "kind": "output candidate; inspect PII/capabilities",
+            "source": "scripts/scalability/phase-2-runner.mjs:16"
+          }
+        ],
+        "guardCandidates": [],
+        "trustBoundary": "Explicit operator/CI execution; lexical candidates do not prove guard enforcement or safe execution. Never executed by this generator.",
+        "change": "Mapped; no runtime change",
+        "before": "N/A: source coverage only",
+        "after": "N/A: no application change",
+        "evidenceCommit": "415a869"
+      },
+      {
         "path": "scripts/scalability/postgres-cutover-fixture.py",
         "source": "scripts/scalability/postgres-cutover-fixture.py:1",
         "kind": "verification/profiling tool",
@@ -21882,6 +21931,80 @@
           "scripts/scalability/verify-pgbouncer-build-contracts.mjs:174",
           "scripts/scalability/verify-pgbouncer-build-contracts.mjs:212",
           "scripts/scalability/verify-pgbouncer-build-contracts.mjs:215"
+        ],
+        "trustBoundary": "Explicit operator/CI execution; lexical candidates do not prove guard enforcement or safe execution. Never executed by this generator.",
+        "change": "Mapped; no runtime change",
+        "before": "N/A: source coverage only",
+        "after": "N/A: no application change",
+        "evidenceCommit": "415a869"
+      },
+      {
+        "path": "scripts/scalability/verify-phase-2-contracts.mjs",
+        "source": "scripts/scalability/verify-phase-2-contracts.mjs:1",
+        "kind": "verification/profiling tool",
+        "lines": 338,
+        "sha256": "a4fa48b87ee4be99a5ff4a2cbc82484c841bd751d767bc928a6e5f45a2d6d287",
+        "effects": [
+          {
+            "kind": "output candidate; inspect PII/capabilities",
+            "source": "scripts/scalability/verify-phase-2-contracts.mjs:57"
+          },
+          {
+            "kind": "output candidate; inspect PII/capabilities",
+            "source": "scripts/scalability/verify-phase-2-contracts.mjs:58"
+          },
+          {
+            "kind": "subprocess candidate; inspect argument/environment boundaries",
+            "source": "scripts/scalability/verify-phase-2-contracts.mjs:327"
+          },
+          {
+            "kind": "subprocess candidate; inspect argument/environment boundaries",
+            "source": "scripts/scalability/verify-phase-2-contracts.mjs:333"
+          },
+          {
+            "kind": "output candidate; inspect PII/capabilities",
+            "source": "scripts/scalability/verify-phase-2-contracts.mjs:336"
+          }
+        ],
+        "guardCandidates": [
+          "scripts/scalability/verify-phase-2-contracts.mjs:26",
+          "scripts/scalability/verify-phase-2-contracts.mjs:27",
+          "scripts/scalability/verify-phase-2-contracts.mjs:33",
+          "scripts/scalability/verify-phase-2-contracts.mjs:35",
+          "scripts/scalability/verify-phase-2-contracts.mjs:36",
+          "scripts/scalability/verify-phase-2-contracts.mjs:41",
+          "scripts/scalability/verify-phase-2-contracts.mjs:43",
+          "scripts/scalability/verify-phase-2-contracts.mjs:48",
+          "scripts/scalability/verify-phase-2-contracts.mjs:125",
+          "scripts/scalability/verify-phase-2-contracts.mjs:126",
+          "scripts/scalability/verify-phase-2-contracts.mjs:132",
+          "scripts/scalability/verify-phase-2-contracts.mjs:133",
+          "scripts/scalability/verify-phase-2-contracts.mjs:134",
+          "scripts/scalability/verify-phase-2-contracts.mjs:135",
+          "scripts/scalability/verify-phase-2-contracts.mjs:139",
+          "scripts/scalability/verify-phase-2-contracts.mjs:140",
+          "scripts/scalability/verify-phase-2-contracts.mjs:141",
+          "scripts/scalability/verify-phase-2-contracts.mjs:142",
+          "scripts/scalability/verify-phase-2-contracts.mjs:144",
+          "scripts/scalability/verify-phase-2-contracts.mjs:145",
+          "scripts/scalability/verify-phase-2-contracts.mjs:146",
+          "scripts/scalability/verify-phase-2-contracts.mjs:158",
+          "scripts/scalability/verify-phase-2-contracts.mjs:161",
+          "scripts/scalability/verify-phase-2-contracts.mjs:172",
+          "scripts/scalability/verify-phase-2-contracts.mjs:175",
+          "scripts/scalability/verify-phase-2-contracts.mjs:176",
+          "scripts/scalability/verify-phase-2-contracts.mjs:179",
+          "scripts/scalability/verify-phase-2-contracts.mjs:180",
+          "scripts/scalability/verify-phase-2-contracts.mjs:181",
+          "scripts/scalability/verify-phase-2-contracts.mjs:190",
+          "scripts/scalability/verify-phase-2-contracts.mjs:191",
+          "scripts/scalability/verify-phase-2-contracts.mjs:205",
+          "scripts/scalability/verify-phase-2-contracts.mjs:235",
+          "scripts/scalability/verify-phase-2-contracts.mjs:244",
+          "scripts/scalability/verify-phase-2-contracts.mjs:288",
+          "scripts/scalability/verify-phase-2-contracts.mjs:296",
+          "scripts/scalability/verify-phase-2-contracts.mjs:326",
+          "scripts/scalability/verify-phase-2-contracts.mjs:331"
         ],
         "trustBoundary": "Explicit operator/CI execution; lexical candidates do not prove guard enforcement or safe execution. Never executed by this generator.",
         "change": "Mapped; no runtime change",

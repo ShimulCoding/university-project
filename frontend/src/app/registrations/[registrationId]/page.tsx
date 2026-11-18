@@ -91,14 +91,14 @@ export default async function RegistrationStatusPage({
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4 md:grid-cols-2">
-                  <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4">
+                  <div className="rounded-lg border border-border bg-panel-muted px-4 py-4">
                     <div className="data-kicker">Participant</div>
                     <div className="mt-2 text-sm font-semibold text-foreground">
                       {registration.participantName}
                     </div>
                     <div className="mt-1 text-sm text-muted-foreground">{registration.email}</div>
                   </div>
-                  <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4">
+                  <div className="rounded-lg border border-border bg-panel-muted px-4 py-4">
                     <div className="data-kicker">Student ID</div>
                     <div className="mt-2 text-sm font-semibold text-foreground">
                       {registration.studentId}
@@ -107,13 +107,13 @@ export default async function RegistrationStatusPage({
                       Phone {registration.phone ?? "Not provided"}
                     </div>
                   </div>
-                  <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4">
+                  <div className="rounded-lg border border-border bg-panel-muted px-4 py-4">
                     <div className="data-kicker">Created</div>
                     <div className="mt-2 text-sm text-muted-foreground">
                       {formatDateTime(registration.createdAt)}
                     </div>
                   </div>
-                  <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4">
+                  <div className="rounded-lg border border-border bg-panel-muted px-4 py-4">
                     <div className="data-kicker">Event date</div>
                     <div className="mt-2 text-sm text-muted-foreground">
                       {formatDate(registration.event.startsAt)}
@@ -151,7 +151,7 @@ export default async function RegistrationStatusPage({
                     registration.paymentProofs.map((proof) => (
                       <div
                         key={proof.id}
-                        className="rounded-[1.2rem] border border-border/70 bg-panel-muted p-5"
+                        className="rounded-lg border border-border bg-panel-muted p-5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex flex-wrap gap-2">
@@ -186,17 +186,17 @@ export default async function RegistrationStatusPage({
                           </p>
                         ) : null}
                         {proof.reviewerRemark ? (
-                          <div className="mt-4 rounded-[1rem] border border-border/70 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
+                          <div className="mt-4 rounded-lg border border-border bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
                             <span className="font-medium text-foreground">Reviewer note:</span>{" "}
                             {proof.reviewerRemark}
                           </div>
                         ) : null}
                         {proof.documents && proof.documents.length > 0 ? (
-                          <div className="mt-4 space-y-2 border-t border-border/70 pt-4">
+                          <div className="mt-4 space-y-2 border-t border-border pt-4">
                             {proof.documents.map((document) => (
                               <div
                                 key={document.id}
-                                className="flex flex-wrap items-center justify-between gap-3 rounded-[1rem] border border-border/70 bg-panel px-4 py-3"
+                                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-panel px-4 py-3"
                               >
                                 <div className="min-w-0">
                                   <div className="break-all text-sm font-medium text-foreground">
@@ -251,7 +251,7 @@ export default async function RegistrationStatusPage({
                         <Link
                           key={item.id}
                           href={`/registrations/${item.id}`}
-                          className="block rounded-[1.1rem] border border-border/70 bg-panel px-4 py-4 text-sm transition-colors hover:border-primary/15 hover:bg-background"
+                          className="block rounded-lg border border-border bg-panel px-4 py-4 text-sm transition-colors hover:border-primary/15 hover:bg-background"
                         >
                           <div className="font-semibold text-foreground">{item.event.title}</div>
                           <div className="mt-1 text-muted-foreground">{item.registrationCode}</div>

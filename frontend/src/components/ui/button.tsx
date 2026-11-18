@@ -5,27 +5,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "focus-ring inline-flex min-w-0 items-center justify-center gap-2 rounded-xl text-center text-sm font-semibold leading-snug transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4",
+  "focus-ring inline-flex min-w-0 items-center justify-center gap-2 rounded-md text-center text-sm font-semibold leading-snug transition-[background-color,border-color,color,box-shadow,transform] duration-100 active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 [&_svg]:size-4",
   {
     variants: {
       variant: {
         default:
-          "border border-primary bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
+          "border border-foreground bg-primary text-primary-foreground shadow-key hover:bg-primary-hover",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-inset hover:bg-secondary/80",
+          "border border-border bg-secondary text-secondary-foreground hover:border-foreground/50",
         outline:
-          "border border-border bg-panel text-foreground shadow-sm hover:border-primary/25 hover:bg-background",
+          "border border-foreground/70 bg-panel text-foreground shadow-key-soft hover:border-foreground hover:bg-highlight-soft",
         ghost: "text-muted-foreground hover:bg-secondary hover:text-foreground",
         subtle:
-          "bg-panel-muted text-foreground shadow-inset hover:bg-panel-muted/80",
+          "border border-border bg-panel-muted text-foreground hover:border-foreground/50",
         danger:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/92 hover:-translate-y-0.5",
+          "border border-foreground bg-destructive text-destructive-foreground shadow-key hover:bg-destructive/90",
       },
       size: {
         default: "min-h-11 px-5 py-2.5",
-        sm: "min-h-11 rounded-xl px-3.5 py-2 text-sm",
-        lg: "min-h-12 px-6 py-3 text-[0.95rem]",
-        icon: "h-11 w-11 rounded-xl",
+        sm: "min-h-11 px-3.5 py-2 text-sm",
+        lg: "min-h-12 px-6 py-3 text-base",
+        icon: "h-11 w-11",
       },
     },
     defaultVariants: {

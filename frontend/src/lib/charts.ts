@@ -3,21 +3,21 @@ import type { PublicFinancialSummaryBreakdownLine } from "@/types";
 
 export const financialChartPalette = {
   income: [
-    "#286653",
-    "#274e62",
-    "#997642",
-    "#72628a",
-    "#a45158",
-    "#3c7b83",
-    "#aa6e42",
-    "#587446",
-    "#8e6080",
-    "#507594",
-    "#818143",
-    "#a15f4c",
+    "#1b36c2",
+    "#0a6845",
+    "#b57900",
+    "#b3122c",
+    "#5b2a9d",
+    "#0f7c8c",
+    "#8a4b12",
+    "#4e5a72",
+    "#b0307f",
+    "#2f7d32",
+    "#6f6a00",
+    "#161b3d",
   ],
-  budget: "#64717d",
-  actual: "#286653",
+  budget: "#4e5a72",
+  actual: "#1b36c2",
 };
 
 /** Exact values feed labels; numeric values are used only for chart geometry. */

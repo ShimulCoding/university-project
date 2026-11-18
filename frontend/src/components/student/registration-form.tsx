@@ -125,12 +125,12 @@ export function RegistrationForm({ event, accountStudentId }: { event: PublicEve
             />
           </Field>
           {errorMessage ? (
-            <div role="alert" className="rounded-[1rem] border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            <div role="alert" className="rounded-lg border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive">
               {errorMessage}
             </div>
           ) : null}
           {successMessage ? (
-            <div role="status" className="rounded-[1rem] border border-success/15 bg-success-muted px-4 py-3 text-sm text-success">
+            <div role="status" className="rounded-lg border border-success/15 bg-success-muted px-4 py-3 text-sm text-success">
               {successMessage}
             </div>
           ) : null}

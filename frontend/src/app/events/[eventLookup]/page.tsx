@@ -64,48 +64,41 @@ export default async function PublicEventDetailsPage({
           <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_380px]">
             <Card>
               <CardHeader>
-                <CardTitle className="text-2xl">Event at a glance</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-3xl">Event at a glance</CardTitle>
+                <CardDescription className="text-base">
                   Dates, registration timing, and available places for this event.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-[1.2rem] border border-border/70 bg-panel-muted px-4 py-4">
-                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                    <CalendarDays className="h-4 w-4 text-primary" />
-                    Registration opens
-                  </div>
-                  <div className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {formatDate(event.registrationWindow.opensAt)}
-                  </div>
-                </div>
-                <div className="rounded-[1.2rem] border border-border/70 bg-panel-muted px-4 py-4">
-                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                    <CalendarDays className="h-4 w-4 text-primary" />
-                    Registration closes
-                  </div>
-                  <div className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {formatDate(event.registrationWindow.closesAt)}
-                  </div>
-                </div>
-                <div className="rounded-[1.2rem] border border-border/70 bg-panel-muted px-4 py-4">
-                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                    <CalendarDays className="h-4 w-4 text-primary" />
-                    Event starts
-                  </div>
-                  <div className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {formatDate(event.schedule.startsAt)}
-                  </div>
-                </div>
-                <div className="rounded-[1.2rem] border border-border/70 bg-panel-muted px-4 py-4">
-                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                    <UsersRound className="h-4 w-4 text-primary" />
-                    Visible availability
-                  </div>
-                  <div className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {event.seatsRemaining === null
-                      ? `${event.registeredCount} registrations`
-                      : `${event.seatsRemaining} seats remaining`}
+              <CardContent>
+                <ol className="grid gap-0 md:grid-cols-3">
+                  {[
+                    { label: "Registration opens", value: event.registrationWindow.opensAt },
+                    { label: "Registration closes", value: event.registrationWindow.closesAt },
+                    { label: "Event starts", value: event.schedule.startsAt },
+                  ].map((step) => (
+                    <li
+                      key={step.label}
+                      className="border-l-2 border-foreground py-1 pb-5 pl-4 md:border-l-0 md:border-t-2 md:pb-0 md:pl-0 md:pr-4 md:pt-3"
+                    >
+                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                        <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                        {step.label}
+                      </div>
+                      <div className="mt-1 font-display text-2xl leading-tight">
+                        {formatDate(step.value)}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-6 flex items-center gap-3 rounded-md bg-panel-muted px-4 py-3">
+                  <UsersRound className="h-5 w-5" aria-hidden="true" />
+                  <div>
+                    <div className="text-sm font-semibold text-muted-foreground">Visible availability</div>
+                    <div className="font-display text-2xl leading-tight">
+                      {event.seatsRemaining === null
+                        ? `${event.registeredCount} registrations`
+                        : `${event.seatsRemaining} seats remaining`}
+                    </div>
                   </div>
                 </div>
               </CardContent>
@@ -121,7 +114,7 @@ export default async function PublicEventDetailsPage({
               <CardContent className="space-y-4">
                 {existingRegistration ? (
                   <>
-                    <div className="rounded-[1.15rem] border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
+                    <div className="rounded-lg border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
                       You are already registered for this event. You can view your registration
                       details, check payment status, and manage your participation from your
                       registration page.
@@ -135,7 +128,7 @@ export default async function PublicEventDetailsPage({
                   </>
                 ) : isRegistrationOpen(event) ? (
                   <>
-                    <div className="rounded-[1.15rem] border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
+                    <div className="rounded-lg border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
                       Registration is open. Sign in to your student account to reserve your place.
                     </div>
                     <Button asChild className="w-full">
@@ -156,8 +149,8 @@ export default async function PublicEventDetailsPage({
                 <Button asChild variant="outline" className="w-full">
                   <Link href={`/complaints/new?eventId=${event.id}`}>Report a concern</Link>
                 </Button>
-                <div className="mt-2 border-t border-border/50 pt-4 space-y-3">
-                  <div className="rounded-[1.15rem] border border-primary/15 bg-primary/5 px-4 py-4">
+                <div className="mt-2 border-t border-border pt-4 space-y-3">
+                  <div className="rounded-lg border border-primary/15 bg-primary/5 px-4 py-4">
                     <div className="flex items-center gap-2 text-sm font-semibold text-foreground mb-2">
                       <ShieldAlert className="h-4 w-4 text-primary" />
                       Event Team Workspace

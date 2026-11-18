@@ -1,4 +1,6 @@
-import { Landmark, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
+
+import { LedgerMark } from "@/components/shell/app-logo";
 
 export function LoadingState({
   label = "Loading your workspace…",
@@ -12,10 +14,8 @@ export function LoadingState({
       className="flex min-h-screen items-center justify-center bg-canvas px-6"
     >
       <div className="text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-white">
-          <Landmark className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <LedgerMark className="mx-auto h-12 w-12" />
+        <div className="mt-5 flex items-center justify-center gap-2 text-sm font-medium text-muted-foreground">
           <LoaderCircle
             className="h-4 w-4 motion-safe:animate-spin"
             aria-hidden="true"

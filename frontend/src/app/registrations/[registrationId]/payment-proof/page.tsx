@@ -77,7 +77,7 @@ export default async function PaymentProofPage({
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0">
-                  <div className="rounded-[1rem] border border-border/70 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
+                  <div className="rounded-lg border border-border bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
                     Use the details from your actual transfer. If a proof is already being reviewed, wait for its decision before submitting another.
                   </div>
                 </CardContent>

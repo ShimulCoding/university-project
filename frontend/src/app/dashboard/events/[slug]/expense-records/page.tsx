@@ -113,7 +113,7 @@ export default async function EventExpenseRecordsPage({
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Expense <span className="text-success">Records</span>
+              Expense Records
             </h1>
 
             <p className="text-muted-foreground text-lg leading-relaxed font-normal">
@@ -121,7 +121,7 @@ export default async function EventExpenseRecordsPage({
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Badge variant="neutral" className="bg-panel border-border/50 text-sm py-1.5">
+              <Badge variant="neutral" className="bg-panel border-border text-sm py-1.5">
                 <TrendingDown className="w-4 h-4 mr-2 inline-block text-warning" />
                 {expenseRecords.length} Total entries
               </Badge>
@@ -160,8 +160,8 @@ export default async function EventExpenseRecordsPage({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
 
           {/* LEDGER TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+          <Card className="border-border bg-panel overflow-hidden flex flex-col h-full">
+            <CardHeader className="border-b border-border pb-5">
               <CardTitle className="text-xl tracking-tight">Expenditure Ledger</CardTitle>
               <CardDescription>Select an entry to inspect its evidence, linked request origin, and settlement controls.</CardDescription>
             </CardHeader>
@@ -177,11 +177,11 @@ export default async function EventExpenseRecordsPage({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Description</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Amount</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Status</TableHead>
+                      <TableHead className="px-6">Description</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -190,7 +190,7 @@ export default async function EventExpenseRecordsPage({
                       return (
                         <TableRow
                           key={record.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`transition-colors ${isSelected ? "bg-highlight-soft hover:bg-highlight-soft border-l-4 border-l-primary" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                         >
                           <TableCell className="align-top px-6 py-4">
                             <Link
@@ -200,7 +200,7 @@ export default async function EventExpenseRecordsPage({
                             >
                               {record.description}
                             </Link>
-                            <div className="mt-1 font-mono text-[11px] text-muted-foreground tracking-widest bg-muted/50 w-fit px-1.5 py-0.5 rounded">
+                            <div className="mt-1 font-mono text-xs text-muted-foreground bg-panel-muted w-fit px-1.5 py-0.5 rounded">
                               {record.category}
                             </div>
                           </TableCell>
@@ -227,13 +227,10 @@ export default async function EventExpenseRecordsPage({
               <div key={selectedRecord.id} className="space-y-6">
 
                 {/* RECORD DETAIL CARD */}
-                <Card className="border-primary/20 shadow-panel bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                    <CreditCard className="w-40 h-40" />
-                  </div>
+                <Card className="border-primary/20 bg-panel relative overflow-hidden">
                   <CardHeader className="pb-4">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <Badge variant={getExpenseRecordStateTone(selectedRecord.state)} className="text-xs px-2 py-1 shadow-sm">
+                      <Badge variant={getExpenseRecordStateTone(selectedRecord.state)} className="text-xs px-2 py-1">
                         {formatEnumLabel(selectedRecord.state)}
                       </Badge>
                       <Badge variant="neutral" className="text-xs px-2 py-1">
@@ -248,8 +245,8 @@ export default async function EventExpenseRecordsPage({
 
                   <CardContent className="space-y-5">
                     {/* DESCRIPTION */}
-                    <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                    <div className="rounded-xl border border-border bg-panel p-5">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                         <FileText className="h-3 w-3" /> Expenditure Description
                       </div>
                       <div className="text-base font-semibold text-foreground">
@@ -259,16 +256,16 @@ export default async function EventExpenseRecordsPage({
 
                     {/* AMOUNT & DATE */}
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-warning/20 bg-warning/5 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-warning mb-2">
+                      <div className="rounded-xl border border-warning/20 bg-warning/5 p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-warning mb-2">
                           <TrendingDown className="h-3 w-3" /> Disbursed Amount
                         </div>
                         <div className="text-2xl font-semibold text-warning tracking-tight">
                           {formatMoney(selectedRecord.amount)}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                           <CalendarDays className="h-3 w-3" /> Payment Date
                         </div>
                         <div className="font-mono text-sm text-foreground mt-3">
@@ -279,8 +276,8 @@ export default async function EventExpenseRecordsPage({
 
                     {/* LINKED REQUEST */}
                     {selectedRecord.expenseRequest && (
-                      <div className="rounded-xl border border-info/20 bg-info/5 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-info mb-3">
+                      <div className="rounded-xl border border-info/20 bg-info/5 p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-info mb-3">
                           <LinkIcon className="h-3 w-3" /> Linked Expense Request
                         </div>
                         <div className="font-semibold text-foreground">
@@ -295,7 +292,7 @@ export default async function EventExpenseRecordsPage({
                     )}
 
                     {/* AUDIT FOOTER */}
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground bg-muted/30 rounded-lg px-4 py-3">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground rounded-lg px-4 py-3">
                       <span className="font-medium">Recorded by <span className="font-semibold text-foreground">{selectedRecord.recordedBy?.fullName ?? "Unknown"}</span></span>
                       <span className="text-border">•</span>
                       <span>{formatDateTime(selectedRecord.createdAt)}</span>
@@ -311,10 +308,7 @@ export default async function EventExpenseRecordsPage({
                     allowVoid={selectedRecord.state !== "VOIDED"}
                   />
                 ) : (
-                  <Card className="border-border/40 bg-panel shadow-panel relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-4 opacity-[0.03] pointer-events-none">
-                      <ShieldAlert className="w-24 h-24" />
-                    </div>
+                  <Card className="border-border bg-panel relative overflow-hidden">
                     <CardHeader>
                       <Badge variant="warning" className="w-fit mb-3 text-xs px-2 py-1">Restricted</Badge>
                       <CardTitle className="text-xl tracking-tight">Read-only overview</CardTitle>

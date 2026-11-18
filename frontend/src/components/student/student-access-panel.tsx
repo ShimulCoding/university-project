@@ -216,7 +216,7 @@ export function StudentAccessPanel({
   return (
     <Card className="mx-auto max-w-3xl p-6 sm:p-8">
       <CardHeader>
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/10 bg-primary/5 text-primary">
+        <div className="text-primary">
           {modeIcon}
         </div>
         <Badge variant="info" className="mt-4 w-fit">
@@ -235,7 +235,7 @@ export function StudentAccessPanel({
             options={options}
           />
         ) : (
-          <div className="flex items-center gap-3 rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3">
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-panel-muted px-4 py-3">
             <KeyRound className="h-4 w-4 text-primary shrink-0" />
             <div className="flex-1">
               <p className="text-sm font-medium text-foreground">
@@ -474,7 +474,7 @@ export function StudentAccessPanel({
           {errorMessage ? (
             <div
               role="alert"
-              className="md:col-span-2 rounded-[1rem] border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              className="md:col-span-2 rounded-lg border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive"
             >
               {errorMessage}
             </div>
@@ -482,7 +482,7 @@ export function StudentAccessPanel({
           {successMessage ? (
             <div
               role="status"
-              className="md:col-span-2 rounded-[1rem] border border-success/15 bg-success-muted px-4 py-3 text-sm text-success"
+              className="md:col-span-2 rounded-lg border border-success/15 bg-success-muted px-4 py-3 text-sm text-success"
             >
               {successMessage}
             </div>

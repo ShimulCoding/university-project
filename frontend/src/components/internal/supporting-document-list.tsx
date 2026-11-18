@@ -23,14 +23,14 @@ export function SupportingDocumentList({
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
         {documents.length === 0 ? (
-          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+          <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
             {emptyMessage}
           </div>
         ) : (
           documents.map((document) => (
             <div
               key={document.id}
-              className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4"
+              className="rounded-lg border border-border bg-panel-muted px-4 py-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">

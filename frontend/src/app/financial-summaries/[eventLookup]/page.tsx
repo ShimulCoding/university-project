@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, ShieldCheck, CheckCircle2, TrendingUp, TrendingDown, Landmark } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { SummaryPdfDownloadButton } from "@/components/public/summary-pdf-download-button";
@@ -9,7 +9,6 @@ import { formatDate, formatEnumLabel, formatMoney } from "@/lib/format";
 import { PublicPageShell } from "@/components/shell/public-page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { IncomePieChart } from "@/components/public/income-pie-chart";
 import { ExpenseBudgetActualChart } from "@/components/public/expense-budget-actual-chart";
 import { SummaryBreakdownChart } from "@/components/public/summary-breakdown-chart";
@@ -17,6 +16,34 @@ import { StatePanel } from "@/components/ui/state-panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
+
+function Figure({
+  label,
+  value,
+  operator,
+  emphasis = false,
+}: {
+  label: string;
+  value: string;
+  operator?: string;
+  emphasis?: boolean;
+}) {
+  return (
+    <div className="min-w-0 flex-1 border-b border-dashed border-border px-4 py-5 last:border-b-0 sm:px-6 lg:border-b-0 lg:border-r lg:last:border-r-0">
+      <dt className={`flex items-center gap-2 text-sm ${emphasis ? "font-bold" : "font-semibold text-muted-foreground"}`}>
+        {operator ? (
+          <span className="print-money text-xl leading-none" aria-hidden="true">
+            {operator}
+          </span>
+        ) : null}
+        {label}
+      </dt>
+      <dd className={`print-money mt-2 w-fit text-3xl xl:text-4xl ${emphasis ? "highlight-swipe px-1.5 py-1" : ""}`}>
+        {value}
+      </dd>
+    </div>
+  );
+}
 
 export default async function PublicFinancialSummaryDetailsPage({
   params,
@@ -27,193 +54,142 @@ export default async function PublicFinancialSummaryDetailsPage({
 
   try {
     const summary = await getPublicFinancialSummary(eventLookup);
+    const collected = Number(summary.totals.collected);
+    const spent = Number(summary.totals.spent);
+    const spentShare = collected > 0 ? Math.min(100, (spent / collected) * 100) : 0;
 
     return (
       <PublicPageShell>
-        <main id="main-content" tabIndex={-1} className="flex flex-col min-h-screen bg-background selection:bg-primary/20">
-
-          {/* HERO HEADER */}
-          <section className="public-intro section-shell">
-
-
-
-            <div className="relative z-10 max-w-4xl space-y-6">
-              <Badge variant="success" className="px-4 py-1.5 text-xs font-semibold shadow-sm border-success/20 bg-success/5 text-success">
-                Verified Disclosure
-              </Badge>
-              <h1 className="font-display text-4xl font-normal leading-tight tracking-tight text-foreground sm:text-5xl lg:text-6xl text-balance">
-                {summary.event.title}
-              </h1>
-              <p className="max-w-2xl text-lg text-muted-foreground leading-relaxed font-normal">
-                An approved account of this event’s collected funds and settled expenses. Explore the totals, category breakdowns, and downloadable report.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-4 pt-6">
-                <Badge variant="neutral" className="px-4 py-2 text-sm font-medium tracking-wide border-success/30 bg-panel">
-                  <CheckCircle2 className="mr-2 h-4 w-4 text-success" />
+        <main id="main-content" tabIndex={-1}>
+          <section className="section-shell pt-10 sm:pt-14">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+              <div className="min-w-0 max-w-4xl">
+                <p className="flex items-center gap-2 text-sm font-semibold text-success">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   Published {formatDate(summary.publishedAt)}
-                </Badge>
+                </p>
+                <h1 className="mt-2 break-words font-display text-5xl leading-[1] sm:text-6xl lg:text-7xl">
+                  {summary.event.title}
+                </h1>
+                <p className="mt-4 max-w-[62ch] text-lg leading-8 text-muted-foreground">
+                  An approved account of this event’s collected funds and
+                  settled expenses.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-3">
                 <SummaryPdfDownloadButton summary={summary} />
+                <Button asChild variant="outline">
+                  <Link href={`/events/${summary.event.slug}`}>View event page</Link>
+                </Button>
+              </div>
+            </div>
+
+            <div className="printer mt-8">
+              <div className="printer-head w-full" aria-hidden="true" />
+              <div className="printer-window mx-2 sm:mx-4">
+                <div className="printer-feed fanfold border-b border-b-border">
+                  <div className="sprocket-rail" aria-hidden="true" />
+                  <div className="fanfold-body">
+                    <dl className="flex flex-col lg:flex-row">
+                      <Figure label="Total collected" value={formatMoney(summary.totals.collected)} />
+                      <Figure label="Total spent" value={formatMoney(summary.totals.spent)} operator="−" />
+                      <Figure label="Closing balance" value={formatMoney(summary.totals.closingBalance)} operator="=" emphasis />
+                    </dl>
+                    <div className="border-t border-dashed border-border bg-panel-muted px-4 py-4 sm:px-6">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                        <span className="font-semibold">Share of collected funds spent</span>
+                        <span className="font-bold tabular-nums">{spentShare.toFixed(1)}%</span>
+                      </div>
+                      <div className="mt-2 h-3 overflow-hidden rounded-sm border border-foreground bg-panel" aria-hidden="true">
+                        <div className="h-full bg-primary" style={{ width: `${spentShare}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="sprocket-rail" aria-hidden="true" />
+                </div>
               </div>
             </div>
           </section>
 
-          <section className="section-shell py-12 relative z-20">
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_380px] lg:items-start">
-
-              {/* MAIN LEDGER AREA */}
-              <div className="space-y-8">
-                {/* METRICS */}
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <Card className="border-border/40 shadow-panel bg-panel hover:bg-panel transition-all duration-300">
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <CardDescription className="font-medium text-muted-foreground uppercase tracking-wider text-xs">Total Collected</CardDescription>
-                        <TrendingUp className="h-4 w-4 text-primary opacity-70" />
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="break-words text-2xl font-semibold tabular-nums text-foreground tracking-tight">
-                        {formatMoney(summary.totals.collected)}
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="border-border/40 shadow-panel bg-panel hover:bg-panel transition-all duration-300">
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <CardDescription className="font-medium text-muted-foreground uppercase tracking-wider text-xs">Total Spent</CardDescription>
-                        <TrendingDown className="h-4 w-4 text-primary opacity-70" />
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-3xl font-semibold text-foreground tracking-tight">
-                        {formatMoney(summary.totals.spent)}
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="border-success/30 shadow-panel bg-success/5 hover:bg-success/10 transition-all duration-300">
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <CardDescription className="font-medium text-success uppercase tracking-wider text-xs">Closing Balance</CardDescription>
-                        <Landmark className="h-4 w-4 text-success" />
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="break-words text-2xl font-semibold tabular-nums text-success tracking-tight">
-                        {formatMoney(summary.totals.closingBalance)}
-                      </div>
-                    </CardContent>
-                  </Card>
+          <section className="section-shell grid gap-8 py-12 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+            <div className="min-w-0 space-y-10">
+              <div>
+                <h2 className="font-display text-4xl leading-none">Ledger summary</h2>
+                <p className="mt-2 text-base leading-7 text-muted-foreground">
+                  Totals by type of record.
+                </p>
+                <div className="mt-5">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Record type</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      <TableRow>
+                        <TableCell className="font-semibold">Verified registration income</TableCell>
+                        <TableCell className="whitespace-nowrap text-right font-bold">
+                          {formatMoney(summary.payload?.breakdown.registrationIncome ?? "0")}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="font-semibold">Manual income records</TableCell>
+                        <TableCell className="whitespace-nowrap text-right font-bold">
+                          {formatMoney(summary.payload?.breakdown.manualIncome ?? "0")}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="font-semibold">Settled expense records</TableCell>
+                        <TableCell className="whitespace-nowrap text-right font-bold">
+                          {formatMoney(summary.payload?.breakdown.settledExpense ?? "0")}
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
                 </div>
-
-                <Card className="border-border/40 bg-panel shadow-panel">
-                  <CardHeader>
-                    <CardTitle className="text-2xl font-semibold tracking-tight">Ledger Summary</CardTitle>
-                    <CardDescription className="text-muted-foreground">
-                      Consolidated overview of authorized revenue streams and expenditures.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-8">
-                    <div className="rounded-xl border border-border/50 overflow-hidden bg-background">
-                      <Table>
-                        <TableHeader className="bg-muted/30">
-                          <TableRow>
-                            <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-10">Classification</TableHead>
-                            <TableHead className="text-right font-semibold text-muted-foreground tracking-wider uppercase text-xs h-10">Amount</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          <TableRow className="hover:bg-muted/10">
-                            <TableCell className="font-semibold text-foreground py-4">
-                              Verified registration income
-                            </TableCell>
-                            <TableCell className="text-right font-semibold tabular-nums text-foreground py-4">
-                              {formatMoney(summary.payload?.breakdown.registrationIncome ?? "0")}
-                            </TableCell>
-                          </TableRow>
-                          <TableRow className="hover:bg-muted/10">
-                            <TableCell className="font-semibold text-foreground py-4">
-                              Manual income records
-                            </TableCell>
-                            <TableCell className="text-right font-semibold tabular-nums text-foreground py-4">
-                              {formatMoney(summary.payload?.breakdown.manualIncome ?? "0")}
-                            </TableCell>
-                          </TableRow>
-                          <TableRow className="hover:bg-muted/10">
-                            <TableCell className="font-semibold text-foreground py-4">
-                              Settled expense records
-                            </TableCell>
-                            <TableCell className="text-right font-semibold tabular-nums text-foreground py-4">
-                              {formatMoney(summary.payload?.breakdown.settledExpense ?? "0")}
-                            </TableCell>
-                          </TableRow>
-                        </TableBody>
-                      </Table>
-                    </div>
-
-                    <div className="pt-6 border-t border-border/30">
-                      <IncomePieChart
-                        title="Revenue Distribution"
-                        description="Visual distribution of verified registration and external income sources."
-                        total={summary.totals.collected}
-                        items={summary.payload?.incomeBreakdown ?? []}
-                      />
-                    </div>
-
-                    <div className="pt-6 border-t border-border/30">
-                      <ExpenseBudgetActualChart
-                        title="Budget Utilization"
-                        description="Comparative analysis of allocated budget vs actual settled expenditures across operational categories."
-                        expenseItems={summary.payload?.expenseBreakdown ?? []}
-                        budgetItems={summary.payload?.budgetBreakdown ?? []}
-                      />
-                    </div>
-
-                    <div className="pt-6 border-t border-border/30 grid gap-8 lg:grid-cols-2">
-                      <SummaryBreakdownChart
-                        title="Revenue Sources"
-                        description="Detailed itemization of incoming funds."
-                        total={summary.totals.collected}
-                        items={summary.payload?.incomeBreakdown ?? []}
-                      />
-                      <SummaryBreakdownChart
-                        title="Expenditure Itemization"
-                        description="Detailed categorization of all verified event expenses."
-                        total={summary.totals.spent}
-                        items={summary.payload?.expenseBreakdown ?? []}
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
               </div>
 
-              {/* SIDEBAR AREA */}
-              <div className="space-y-6 xl:sticky xl:top-28">
-                <Card className="border-border/40 bg-panel shadow-panel overflow-hidden relative">
-                  <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
-                    <ShieldCheck className="w-32 h-32" />
-                  </div>
-                  <CardHeader>
-                    <Badge variant="success" className="w-fit mb-3">{formatEnumLabel(summary.reconciliation.status)}</Badge>
-                    <CardTitle className="text-xl font-semibold tracking-tight">Reconciliation Context</CardTitle>
-                    <CardDescription className="text-muted-foreground leading-relaxed mt-2">
-                      Based on finalized reconciliation report
-                      <span className="font-mono text-xs ml-1 bg-muted px-1 py-0.5 rounded text-foreground">{summary.reconciliation.reportId}</span>.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="pt-2">
-                    <Button asChild variant="outline" className="w-full rounded-full border-border/60 hover:bg-muted/50 transition-all font-medium">
-                      <Link href={`/events/${summary.event.slug}`}>
-                        View Event Page
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
-                    </Button>
-                  </CardContent>
-                </Card>
+              <IncomePieChart
+                title="Where the money came from"
+                description="Verified registration payments and other income, by source."
+                total={summary.totals.collected}
+                items={summary.payload?.incomeBreakdown ?? []}
+              />
+
+              <ExpenseBudgetActualChart
+                title="Budget against actual spending"
+                description="What each category planned to spend and what it settled."
+                expenseItems={summary.payload?.expenseBreakdown ?? []}
+                budgetItems={summary.payload?.budgetBreakdown ?? []}
+              />
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                <SummaryBreakdownChart
+                  title="Income by source"
+                  description="Each source and its share of funds collected."
+                  total={summary.totals.collected}
+                  items={summary.payload?.incomeBreakdown ?? []}
+                />
+                <SummaryBreakdownChart
+                  title="Spending by item"
+                  description="Each settled expense and its share of total spending."
+                  total={summary.totals.spent}
+                  items={summary.payload?.expenseBreakdown ?? []}
+                />
               </div>
             </div>
+
+            <aside className="rounded-lg border-2 border-foreground bg-panel p-5 xl:sticky xl:top-24">
+              <Badge variant="success">{formatEnumLabel(summary.reconciliation.status)}</Badge>
+              <h2 className="mt-3 text-2xl leading-tight">How this report was checked</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                These totals come from the finalized reconciliation report below.
+              </p>
+              <p className="mt-3 break-all rounded-sm bg-panel-muted px-2 py-1.5 font-mono text-xs text-foreground">
+                {summary.reconciliation.reportId}
+              </p>
+            </aside>
           </section>
         </main>
       </PublicPageShell>
@@ -225,27 +201,20 @@ export default async function PublicFinancialSummaryDetailsPage({
 
     return (
       <PublicPageShell>
-        <main id="main-content" tabIndex={-1} className="flex flex-col min-h-screen bg-background">
-          <section className="public-intro section-shell">
-            <div className="relative z-10 max-w-4xl space-y-4">
-              <h1 className="font-display text-4xl font-normal leading-tight tracking-tight text-foreground sm:text-5xl lg:text-6xl text-balance">
-                Disclosure Unavailable
-              </h1>
-            </div>
-          </section>
-
-          <section className="section-shell py-12">
-            <StatePanel
-              icon={AlertTriangle}
-              tone="error"
-              title="Summary Details Could Not Be Loaded"
-              description={
-                error instanceof Error
-                  ? error.message
-                  : "An unexpected error prevented the summary from loading."
-              }
-            />
-          </section>
+        <main id="main-content" tabIndex={-1} className="section-shell space-y-8 py-12">
+          <h1 className="font-display text-5xl leading-none sm:text-6xl">
+            This report is unavailable
+          </h1>
+          <StatePanel
+            icon={AlertTriangle}
+            tone="error"
+            title="The report could not be loaded"
+            description={
+              error instanceof Error
+                ? error.message
+                : "An unexpected error prevented the summary from loading."
+            }
+          />
         </main>
       </PublicPageShell>
     );

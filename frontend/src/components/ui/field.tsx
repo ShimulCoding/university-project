@@ -48,7 +48,7 @@ export function Field({
       <label
         htmlFor={id}
         className={cn(
-          "block text-sm font-medium",
+          "block text-sm font-semibold",
           error ? "text-destructive" : "text-foreground",
         )}
       >
@@ -57,7 +57,7 @@ export function Field({
       {description ? (
         <span
           id={`${id}-help`}
-          className="block text-xs leading-5 text-muted-foreground"
+          className="block text-sm leading-5 text-muted-foreground"
         >
           {description}
         </span>
@@ -75,7 +75,7 @@ export function Field({
         <span
           id={`${id}-error`}
           role="alert"
-          className="block text-xs leading-5 text-destructive"
+          className="block text-sm font-medium leading-5 text-destructive"
         >
           {error}
         </span>

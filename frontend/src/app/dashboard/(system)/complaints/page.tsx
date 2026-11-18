@@ -1,7 +1,7 @@
 import { ListPagination } from "@/components/ui/list-pagination";
 import { queryPage } from "@/lib/api/list";
 import Link from "next/link";
-import { AlertTriangle, SearchSlash, ShieldAlert, FileWarning, Gavel, FileText, UserMinus, ShieldCheck } from "lucide-react";
+import { AlertTriangle, SearchSlash, ShieldAlert, Gavel, FileText, UserMinus, ShieldCheck } from "lucide-react";
 
 import {
   getComplaint,
@@ -67,18 +67,18 @@ export default async function ComplaintsPage({
 
           <div className="relative z-10 flex flex-col gap-5 max-w-3xl">
             <div className="flex items-center gap-3 flex-wrap">
-              <Badge variant="neutral" className="px-3 py-1 font-semibold tracking-wide border-primary/20 bg-primary/5 text-primary">
+              <Badge variant="neutral" className="px-3 py-1 font-semibold border-primary/20 bg-primary/5 text-primary">
                 <Gavel className="w-3.5 h-3.5 mr-1.5 inline-block" />
                 Disciplinary &amp; Grievance
               </Badge>
-              <Badge variant="neutral" className="px-3 py-1 font-medium tracking-wide border-muted-foreground/20 bg-muted/50 text-muted-foreground">
+              <Badge variant="neutral" className="px-3 py-1 font-medium border-muted-foreground/20 bg-panel-muted text-muted-foreground">
                 <ShieldCheck className="w-3.5 h-3.5 mr-1.5 inline-block" />
                 Confidential Workspace
               </Badge>
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Complaints <span className="text-success">Management</span>
+              Complaints Management
             </h1>
 
             <p className="text-muted-foreground text-base md:text-lg leading-relaxed font-medium">
@@ -86,7 +86,7 @@ export default async function ComplaintsPage({
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Badge variant="neutral" className="bg-panel border-border/60 text-sm py-1.5 px-3 shadow-sm">
+              <Badge variant="neutral" className="bg-panel border-border text-sm py-1.5 px-3">
                 <FileText className="w-4 h-4 mr-2 inline-block text-primary/70" />
                 {complaints.length} Total Complaints
               </Badge>
@@ -143,8 +143,8 @@ export default async function ComplaintsPage({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
 
           {/* COMPLAINTS QUEUE TABLE */}
-          <Card className="border-border/40 shadow-sm bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+          <Card className="border-border bg-panel overflow-hidden flex flex-col h-full">
+            <CardHeader className="border-b border-border pb-5">
               <CardTitle className="text-xl tracking-tight">Review Queue</CardTitle>
               <CardDescription>Select a complaint to inspect details and manage the resolution process.</CardDescription>
             </CardHeader>
@@ -160,12 +160,12 @@ export default async function ComplaintsPage({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Subject</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Event</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Submitted By</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Stage</TableHead>
+                      <TableHead className="px-6">Subject</TableHead>
+                      <TableHead>Event</TableHead>
+                      <TableHead>Submitted By</TableHead>
+                      <TableHead className="text-center">Stage</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -174,7 +174,7 @@ export default async function ComplaintsPage({
                       return (
                         <TableRow
                           key={complaint.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`transition-colors ${isSelected ? "bg-highlight-soft hover:bg-highlight-soft border-l-4 border-l-primary" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                         >
                           <TableCell className="align-top px-6 py-4">
                             <Link
@@ -184,7 +184,7 @@ export default async function ComplaintsPage({
                             >
                               {complaint.subject}
                             </Link>
-                            <div className="mt-1 flex items-center gap-1 text-xs uppercase tracking-widest font-mono text-muted-foreground">
+                            <div className="mt-1 flex items-center gap-1 text-xs font-mono text-muted-foreground">
                               <ShieldCheck className="w-3 h-3" /> {complaint.evidenceCount} attached item(s)
                             </div>
                           </TableCell>
@@ -210,13 +210,10 @@ export default async function ComplaintsPage({
               <div key={selectedComplaint.id} className="space-y-6">
 
                 {/* COMPLAINT DETAIL CARD */}
-                <Card className="border-border/50 shadow-sm bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.02] pointer-events-none">
-                    <FileWarning className="w-40 h-40" />
-                  </div>
+                <Card className="border-border bg-panel relative overflow-hidden">
                   <CardHeader className="pb-4">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <Badge variant={getComplaintStateTone(selectedComplaint.state)} className="text-xs px-2 py-1 shadow-sm">
+                      <Badge variant={getComplaintStateTone(selectedComplaint.state)} className="text-xs px-2 py-1">
                         {formatEnumLabel(selectedComplaint.state)}
                       </Badge>
                       <Badge variant="neutral" className="text-xs px-2 py-1">
@@ -231,8 +228,8 @@ export default async function ComplaintsPage({
 
                   <CardContent className="space-y-5">
                     {/* SUBJECT & DESCRIPTION */}
-                    <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                    <div className="rounded-xl border border-border bg-panel p-5">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                         <FileText className="h-3 w-3" /> Complaint Description
                       </div>
                       <div className="text-base font-semibold text-foreground">
@@ -245,8 +242,8 @@ export default async function ComplaintsPage({
 
                     {/* REPORTER INFO */}
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                           <UserMinus className="h-3 w-3" /> Submitted By
                         </div>
                         <div className="font-semibold text-sm text-foreground">
@@ -256,8 +253,8 @@ export default async function ComplaintsPage({
                           {selectedComplaint.submittedBy?.email ?? "No email available"}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                           <AlertTriangle className="h-3 w-3" /> Date Filed
                         </div>
                         <div className="font-mono text-sm text-foreground mt-2">
@@ -269,8 +266,8 @@ export default async function ComplaintsPage({
                 </Card>
 
                 {/* EVIDENCE & ROUTING */}
-                <div className="rounded-xl border border-border/40 overflow-hidden bg-background/20">
-                  <div className="bg-muted/30 px-4 py-3 border-b border-border/40 text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                <div className="rounded-xl border border-border overflow-hidden bg-background/20">
+                  <div className="px-4 py-3 border-b border-border text-xs font-semibold text-muted-foreground flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4" /> Confidential Records
                   </div>
                   <div className="p-4 space-y-6">
@@ -288,10 +285,7 @@ export default async function ComplaintsPage({
                 </div>
               </div>
             ) : (
-              <Card className="border-border/40 bg-panel shadow-sm relative overflow-hidden">
-                <div className="absolute top-0 right-0 p-4 opacity-[0.02] pointer-events-none">
-                  <ShieldAlert className="w-24 h-24" />
-                </div>
+              <Card className="border-border bg-panel relative overflow-hidden">
                 <CardHeader>
                   <Badge variant="neutral" className="w-fit mb-3 text-xs px-2 py-1">Private Workspace</Badge>
                   <CardTitle className="text-xl tracking-tight">Select a Complaint</CardTitle>

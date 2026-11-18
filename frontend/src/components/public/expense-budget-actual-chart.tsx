@@ -76,30 +76,30 @@ export function ExpenseBudgetActualChart({
   const singleBarWidth = barAreaWidth / 2;
 
   return (
-    <div className="rounded-[1.4rem] border border-border/70 bg-panel-muted p-5">
+    <div className="min-w-0 rounded-lg border border-border bg-panel p-4 sm:p-6">
       <div>
-        <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+        <h3 className="font-display text-3xl leading-tight text-foreground">{title}</h3>
+        <p className="mt-1 text-base leading-7 text-muted-foreground">
           {description}
         </p>
       </div>
 
       {pairs.length === 0 || (!hasBudgetData && !hasActualData) ? (
-        <div className="mt-5 rounded-[1rem] border border-border/70 bg-panel px-4 py-4 text-sm text-muted-foreground">
+        <div className="mt-5 rounded-md border border-dashed border-foreground/35 px-4 py-4 text-sm text-muted-foreground">
           No expense or budget data is available for this report yet.
         </div>
       ) : (
         <>
           {/* Legend */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+          <div className="mt-4 flex flex-wrap items-center gap-5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <span
                 className="inline-block h-3.5 w-5 rounded-sm"
                 style={{ backgroundColor: BUDGET_COLOR }}
               />
               Budget
             </div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <span
                 className="inline-block h-3.5 w-5 rounded-sm"
                 style={{ backgroundColor: ACTUAL_COLOR }}
@@ -188,7 +188,7 @@ export function ExpenseBudgetActualChart({
                         y={budgetY}
                         width={singleBarWidth}
                         height={budgetH}
-                        rx="3"
+                        rx="1"
                         fill={BUDGET_COLOR}
                       />
                     )}
@@ -200,7 +200,7 @@ export function ExpenseBudgetActualChart({
                         y={actualY}
                         width={singleBarWidth}
                         height={actualH}
-                        rx="3"
+                        rx="1"
                         fill={ACTUAL_COLOR}
                       />
                     )}
@@ -280,7 +280,7 @@ export function ExpenseBudgetActualChart({
                   type="button"
                   aria-pressed={selectedIndex === index}
                   key={pair.category}
-                  className="focus-ring flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-panel"
+                  className="focus-ring flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors hover:bg-highlight-soft aria-pressed:bg-highlight"
                   onMouseEnter={() => setHoveredIndex(index)}
                   onMouseLeave={() => setHoveredIndex(null)}
                   onFocus={() => setHoveredIndex(index)}
@@ -307,12 +307,12 @@ export function ExpenseBudgetActualChart({
                       Actual: {formatMoney(pair.actualExact)}
                     </span>
                     {isOverBudget && (
-                      <span className="ml-1.5 text-xs font-semibold text-destructive">
+                      <span className="ml-1.5 whitespace-nowrap text-xs font-semibold text-destructive">
                         +{formatMoney(pair.difference)}
                       </span>
                     )}
                     {isUnderBudget && (
-                      <span className="ml-1.5 text-xs font-semibold text-success">
+                      <span className="ml-1.5 whitespace-nowrap text-xs font-semibold text-success">
                         {formatMoney(pair.difference)}
                       </span>
                     )}
@@ -323,7 +323,7 @@ export function ExpenseBudgetActualChart({
           </div>
 
           {/* Totals */}
-          <div className="mt-4 flex flex-wrap gap-4 border-t border-border/50 pt-4">
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t-2 border-foreground pt-4">
             {hasBudgetData && (
               <div className="text-sm">
                 <span className="text-muted-foreground">Total budget: </span>

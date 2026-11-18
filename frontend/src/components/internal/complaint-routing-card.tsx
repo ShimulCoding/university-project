@@ -15,14 +15,14 @@ export function ComplaintRoutingCard({
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
         {routingHistory.length === 0 ? (
-          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+          <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
             No routing activity has been recorded for this complaint yet.
           </div>
         ) : (
           routingHistory.map((routing) => (
             <div
               key={routing.id}
-              className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4"
+              className="rounded-lg border border-border bg-panel-muted px-4 py-4"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="info">{formatEnumLabel(routing.state)}</Badge>

@@ -68,8 +68,8 @@ export function FeedbackMessage({
       role={feedback.tone === "error" ? "alert" : "status"}
       className={
         feedback.tone === "success"
-          ? "rounded-[1rem] border border-success/15 bg-success-muted px-4 py-3 text-sm text-success"
-          : "rounded-[1rem] border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          ? "rounded-md border border-success/40 bg-success-muted px-4 py-3 text-sm text-success"
+          : "rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
       }
     >
       {feedback.message}

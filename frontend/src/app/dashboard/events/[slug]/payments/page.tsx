@@ -89,7 +89,7 @@ export default async function EventPaymentsPage({
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Verify <span className="text-success">Payments</span>
+              Verify Payments
             </h1>
 
             <p className="text-muted-foreground text-lg leading-relaxed font-normal">
@@ -97,7 +97,7 @@ export default async function EventPaymentsPage({
             </p>
 
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              <Badge variant="neutral" className="bg-panel border-border/50 text-sm py-1.5">
+              <Badge variant="neutral" className="bg-panel border-border text-sm py-1.5">
                 <BadgeDollarSign className="w-4 h-4 mr-2 inline-block text-warning" />
                 {queue.length} proofs on this page
               </Badge>
@@ -120,8 +120,8 @@ export default async function EventPaymentsPage({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
 
           {/* QUEUE TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+          <Card className="border-border bg-panel overflow-hidden flex flex-col h-full">
+            <CardHeader className="border-b border-border pb-5">
               <CardTitle className="text-xl tracking-tight">Active Queue</CardTitle>
               <CardDescription>Select a submission row to inspect its proof files and execute a decision.</CardDescription>
             </CardHeader>
@@ -137,12 +137,12 @@ export default async function EventPaymentsPage({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Participant</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Channel</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Amount</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Status</TableHead>
+                      <TableHead className="px-6">Participant</TableHead>
+                      <TableHead>Channel</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -151,7 +151,7 @@ export default async function EventPaymentsPage({
                       return (
                         <TableRow
                           key={item.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`transition-colors ${isSelected ? "bg-highlight-soft hover:bg-highlight-soft border-l-4 border-l-primary" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                         >
                           <TableCell className="align-top px-6 py-4">
                             <Link
@@ -160,13 +160,13 @@ export default async function EventPaymentsPage({
                             >
                               {item.registration.participantName}
                             </Link>
-                            <div className="mt-1 font-mono text-[11px] text-muted-foreground tracking-widest bg-muted/50 w-fit px-1.5 py-0.5 rounded">
+                            <div className="mt-1 font-mono text-xs text-muted-foreground bg-panel-muted w-fit px-1.5 py-0.5 rounded">
                               {item.registration.registrationCode}
                             </div>
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground font-medium">{item.externalChannel}</TableCell>
                           <TableCell className="text-right font-mono font-semibold">
-                            {item.amount ? formatMoney(item.amount) : <span className="text-muted-foreground text-xs uppercase tracking-wider font-sans">Pending</span>}
+                            {item.amount ? formatMoney(item.amount) : <span className="text-muted-foreground text-xs font-sans">Pending</span>}
                           </TableCell>
                           <TableCell className="text-center">
                             <Badge variant={getPaymentStateTone(item.state)} className="text-xs px-2 py-0.5">
@@ -188,13 +188,10 @@ export default async function EventPaymentsPage({
               <div key={selectedProof.id} className="space-y-6">
 
                 {/* PROOF METADATA CARD */}
-                <Card className="border-primary/20 shadow-panel bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                    <FileCheck className="w-40 h-40" />
-                  </div>
+                <Card className="border-primary/20 bg-panel relative overflow-hidden">
                   <CardHeader className="pb-4">
                     <div className="flex items-center justify-between mb-2">
-                      <Badge variant={getPaymentStateTone(selectedProof.state)} className="text-xs px-2 py-1 shadow-sm">
+                      <Badge variant={getPaymentStateTone(selectedProof.state)} className="text-xs px-2 py-1">
                         {formatEnumLabel(selectedProof.state)}
                       </Badge>
                     </div>
@@ -207,8 +204,8 @@ export default async function EventPaymentsPage({
                   <CardContent className="space-y-5">
 
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                           <User className="h-3 w-3" /> Participant
                         </div>
                         <div className="font-semibold text-foreground truncate">
@@ -219,8 +216,8 @@ export default async function EventPaymentsPage({
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                           <CalendarDays className="h-3 w-3" /> Submitted on
                         </div>
                         <div className="font-mono text-sm text-foreground mt-3">
@@ -229,8 +226,8 @@ export default async function EventPaymentsPage({
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                    <div className="rounded-xl border border-border bg-panel p-4">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                         <FileText className="h-3 w-3" /> Reference note
                       </div>
                       <div className="text-sm font-normal leading-relaxed text-foreground mt-2">
@@ -239,12 +236,12 @@ export default async function EventPaymentsPage({
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Payment channel</div>
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="text-xs font-semibold text-muted-foreground mb-2">Payment channel</div>
                         <div className="font-semibold text-foreground">{selectedProof.externalChannel}</div>
                       </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Transaction reference</div>
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="text-xs font-semibold text-muted-foreground mb-2">Transaction reference</div>
                         <div className="break-all font-mono text-sm font-semibold text-primary">
                           {selectedProof.transactionReference ?? <span className="text-muted-foreground font-sans text-xs italic">Unspecified</span>}
                         </div>

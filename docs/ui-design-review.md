@@ -1,5 +1,14 @@
 # UI Design Review
 
+## Current design system: Fanfold Ledger (2026-11-19)
+
+This section supersedes the earlier palette and typeface notes below. The interface is based on continuous green-bar printer paper, which connects computing with accounting.
+
+- **Color meaning:** ribbon ink for records, blue pen for actions, yellow highlighter for the current or most important item, red pencil for problems, green for approved states.
+- **Type:** Instrument Sans for text and condensed headings. Doto only for dates, counts and the 404 numeral. IBM Plex Mono for exact money and references, because Doto's decimal point can be misread.
+- **Signature elements:** the published statement feeds from a printer once on load, then its closing balance is highlighted. Events are tickets with a date stub. Tables use green-bar rows.
+- **Motion:** the statement feed is the only automatic animation, and it is disabled by reduced-motion preferences.
+
 ## Scope and direction
 
 The review covered all 39 page files, public and workspace layouts, shared controls, student participation forms, financial charts, PDF presentation, and loading/error/empty states. Existing event permissions and backend workflows remain the basis for every screen.

@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
-import { Fraunces, IBM_Plex_Mono, Public_Sans } from "next/font/google";
+import { Doto, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
 import { cookies } from "next/headers";
 import { SessionRecovery } from "@/components/providers/session-recovery";
 import { accessCookieExpired } from "@/lib/session";
 
 import "./globals.css";
 
-const publicSans = Public_Sans({
+const instrumentSans = Instrument_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
+  axes: ["wdth"],
   display: "swap",
 });
 
-const fraunces = Fraunces({
-  variable: "--font-display",
+const doto = Doto({
+  variable: "--font-print",
   subsets: ["latin"],
   display: "swap",
 });
@@ -21,7 +22,7 @@ const fraunces = Fraunces({
 const plexMono = IBM_Plex_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
@@ -45,7 +46,7 @@ export default async function RootLayout({
   const expired = accessCookieExpired(access);
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${publicSans.variable} ${fraunces.variable} ${plexMono.variable}`} suppressHydrationWarning>
+      <body className={`${instrumentSans.variable} ${doto.variable} ${plexMono.variable}`} suppressHydrationWarning>
         <a href="#main-content" className="skip-link">Skip to content</a>
         <SessionRecovery needed={refresh && expired}>{children}</SessionRecovery>
       </body>

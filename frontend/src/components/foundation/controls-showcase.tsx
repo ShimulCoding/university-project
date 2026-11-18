@@ -63,10 +63,10 @@ export function ControlsShowcase() {
       </div>
 
       {activeTab === "request" ? (
-        <Card className="border-border/40 shadow-sm bg-panel overflow-hidden">
-          <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+        <Card className="border-border bg-panel overflow-hidden">
+          <CardHeader className="border-b border-border pb-5">
             <div className="flex items-center gap-2 mb-2">
-              <Badge variant="neutral" className="text-xs px-2 py-1 shadow-sm">
+              <Badge variant="neutral" className="text-xs px-2 py-1">
                 Interface Pattern
               </Badge>
             </div>
@@ -132,7 +132,7 @@ export function ControlsShowcase() {
                 defaultValue="Requested funds cover the procurement of 15 new laboratory workstations for the upcoming fall semester."
               />
             </Field>
-            <div className="md:col-span-2 flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-border/40 mt-2">
+            <div className="md:col-span-2 flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-border mt-2">
               <Button variant="outline" className="text-muted-foreground">Cancel</Button>
               <Button variant="secondary">Save Draft</Button>
               <Button>Submit for Review</Button>
@@ -142,10 +142,10 @@ export function ControlsShowcase() {
       ) : null}
 
       {activeTab === "data" ? (
-        <Card className="border-border/40 shadow-sm bg-panel overflow-hidden">
-          <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+        <Card className="border-border bg-panel overflow-hidden">
+          <CardHeader className="border-b border-border pb-5">
             <div className="flex items-center gap-2 mb-2">
-              <Badge variant="neutral" className="text-xs px-2 py-1 shadow-sm">
+              <Badge variant="neutral" className="text-xs px-2 py-1">
                 Data Representation
               </Badge>
             </div>
@@ -156,11 +156,11 @@ export function ControlsShowcase() {
           </CardHeader>
           <CardContent className="p-0">
             <Table>
-              <TableHeader className="bg-muted/30">
+              <TableHeader>
                 <TableRow>
-                  <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Information Signal</TableHead>
-                  <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Visual Treatment</TableHead>
-                  <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Design Rationale</TableHead>
+                  <TableHead className="px-6">Information Signal</TableHead>
+                  <TableHead>Visual Treatment</TableHead>
+                  <TableHead>Design Rationale</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -168,7 +168,7 @@ export function ControlsShowcase() {
                   <TableRow key={row.signal} className="hover:bg-muted/30 transition-colors">
                     <TableCell className="font-medium text-foreground px-6 py-4">{row.signal}</TableCell>
                     <TableCell>
-                      <Badge variant="neutral" className="shadow-sm">{row.representation}</Badge>
+                      <Badge variant="neutral" className="">{row.representation}</Badge>
                     </TableCell>
                     <TableCell className="max-w-lg text-muted-foreground text-sm leading-relaxed">
                       {row.rationale}
@@ -177,15 +177,15 @@ export function ControlsShowcase() {
                 ))}
               </TableBody>
             </Table>
-            <div className="p-6 md:p-8 bg-muted/5 border-t border-border/30">
-              <h4 className="text-sm font-semibold tracking-wider uppercase text-muted-foreground mb-4 flex items-center gap-2">
+            <div className="p-6 md:p-8 bg-muted/5 border-t border-border">
+              <h4 className="text-sm font-semibold text-muted-foreground mb-4 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4" /> Design Guidelines
               </h4>
               <div className="grid gap-4 md:grid-cols-2">
                 {auditChecklist.map((item, idx) => (
                   <div
                     key={idx}
-                    className="flex items-start gap-3 rounded-xl border border-border/50 bg-panel p-4 shadow-sm"
+                    className="flex items-start gap-3 rounded-xl border border-border bg-panel p-4"
                   >
                     <CheckCircle2 className="w-5 h-5 text-primary/70 shrink-0 mt-0.5" />
                     <p className="text-sm leading-relaxed text-muted-foreground font-medium">
@@ -201,7 +201,7 @@ export function ControlsShowcase() {
 
       {activeTab === "states" ? (
         <div className="grid gap-6 xl:grid-cols-2">
-          <Card className="border-border/40 shadow-sm bg-panel overflow-hidden h-full flex flex-col justify-center py-8">
+          <Card className="border-border bg-panel overflow-hidden h-full flex flex-col justify-center py-8">
             <StatePanel
               icon={Inbox}
               tone="empty"
@@ -210,7 +210,7 @@ export function ControlsShowcase() {
             />
           </Card>
 
-          <Card className="border-border/40 shadow-sm bg-panel overflow-hidden h-full flex flex-col justify-center py-8">
+          <Card className="border-border bg-panel overflow-hidden h-full flex flex-col justify-center py-8">
             <StatePanel
               icon={LoaderCircle}
               tone="loading"
@@ -219,7 +219,7 @@ export function ControlsShowcase() {
             />
           </Card>
 
-          <Card className="border-border/40 shadow-sm bg-panel overflow-hidden h-full flex flex-col justify-center py-8 border-l-4 border-l-warning">
+          <Card className="border-border bg-panel overflow-hidden h-full flex flex-col justify-center py-8 border-l-4 border-l-warning">
             <StatePanel
               icon={Clock}
               tone="warning"
@@ -229,7 +229,7 @@ export function ControlsShowcase() {
             />
           </Card>
 
-          <Card className="border-border/40 shadow-sm bg-panel overflow-hidden h-full flex flex-col justify-center py-8 border-l-4 border-l-destructive">
+          <Card className="border-border bg-panel overflow-hidden h-full flex flex-col justify-center py-8 border-l-4 border-l-destructive">
             <StatePanel
               icon={Ban}
               tone="error"
@@ -239,13 +239,13 @@ export function ControlsShowcase() {
             />
           </Card>
 
-          <Card className="xl:col-span-2 border-primary/20 shadow-sm bg-primary/5 overflow-hidden py-8">
+          <Card className="xl:col-span-2 border-primary/20 bg-primary/5 overflow-hidden py-8">
             <StatePanel
               icon={ShieldCheck}
               tone="success"
               title="Action completed"
               description="A success message confirms that the requested change has been saved."
-              action={<Badge variant="neutral" className="bg-background text-foreground mt-2 shadow-sm border-border/50">Example feedback</Badge>}
+              action={<Badge variant="neutral" className="bg-background text-foreground mt-2 border-border">Example feedback</Badge>}
             />
           </Card>
         </div>

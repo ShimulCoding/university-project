@@ -71,10 +71,10 @@ export default async function EventRegistrationPage({
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+                <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
                   Registration window: {formatEnumLabel(event.registrationWindow.state)}
                 </div>
-                <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+                <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
                   Public event detail: <Link className="font-medium text-primary" href={`/events/${event.slug}`}>return to event page</Link>
                 </div>
               </CardContent>
@@ -85,7 +85,7 @@ export default async function EventRegistrationPage({
             ) : (
               <Card tone="muted">
                 <CardHeader>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/10 bg-primary/5 text-primary">
+                  <div className="text-primary">
                     <LogIn className="h-5 w-5" />
                   </div>
                   <CardTitle className="mt-4 text-xl">Student access is required</CardTitle>

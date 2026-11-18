@@ -16,19 +16,14 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   return (
-    <div
-      className={cn(
-        "page-intro relative",
-        className,
-      )}
-    >
-      <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-        <div className="max-w-3xl">
+    <div className={cn("page-intro", className)}>
+      <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0 max-w-4xl">
           {eyebrow ? <div className="editorial-rule">{eyebrow}</div> : null}
-          <h1 className="mt-4 font-display text-3xl font-normal leading-tight tracking-tight text-foreground sm:text-5xl">
+          <h1 className="mt-2 break-words font-display text-4xl leading-[1.02] text-foreground sm:text-5xl lg:text-6xl">
             {title}
           </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
+          <p className="mt-4 max-w-[68ch] text-base leading-7 text-muted-foreground">
             {description}
           </p>
         </div>

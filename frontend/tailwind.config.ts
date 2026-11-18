@@ -22,6 +22,15 @@ const config: Config = {
       colors: {
         info: "hsl(var(--info))",
         canvas: "hsl(var(--canvas))",
+        carbon: {
+          DEFAULT: "hsl(var(--carbon))",
+          foreground: "hsl(var(--carbon-foreground))",
+          muted: "hsl(var(--carbon-muted))",
+        },
+        highlight: {
+          DEFAULT: "hsl(var(--highlight))",
+          soft: "hsl(var(--highlight-soft))",
+        },
         panel: {
           DEFAULT: "hsl(var(--panel))",
           foreground: "hsl(var(--panel-foreground))",
@@ -35,6 +44,7 @@ const config: Config = {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
+          hover: "hsl(var(--primary-hover))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -68,28 +78,26 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-sans)"],
-        display: ["var(--font-display)"],
-        mono: ["var(--font-mono)"],
+        sans: ["var(--font-sans)", "Segoe UI", "sans-serif"],
+        display: ["var(--font-sans)", "Segoe UI", "sans-serif"],
+        print: ["var(--font-print)", "var(--font-mono)", "Nirmala UI", "monospace"],
+        mono: ["var(--font-mono)", "Consolas", "monospace"],
       },
+      // Paper has small corners. Radius follows the object: a sheet, a control, a stamp.
       borderRadius: {
+        "3xl": "0.75rem",
+        "2xl": "0.5rem",
+        xl: "0.4375rem",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        sm: "calc(var(--radius) - 3px)",
       },
       boxShadow: {
-        panel:
-          "0 2px 3px rgba(23, 47, 54, 0.02), 0 8px 24px rgba(23, 47, 54, 0.04)",
-        lift:
-          "0 16px 40px rgba(23, 47, 54, 0.10)",
-        inset:
-          "inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 0 1px rgba(148, 163, 184, 0.08)",
-      },
-      backgroundImage: {
-        "hero-grid":
-          "linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px)",
-        "public-glow":
-          "radial-gradient(circle at top left, rgba(13, 46, 92, 0.08), transparent 40%), radial-gradient(circle at top right, rgba(13, 148, 136, 0.12), transparent 36%)",
+        panel: "0 1px 0 hsl(var(--foreground) / 0.08)",
+        lift: "5px 5px 0 hsl(var(--foreground) / 0.14)",
+        inset: "inset 0 0 0 1px hsl(var(--foreground) / 0.04)",
+        key: "0 2px 0 hsl(var(--foreground))",
+        "key-soft": "0 2px 0 hsl(var(--foreground) / 0.32)",
       },
     },
   },

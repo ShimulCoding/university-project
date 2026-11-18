@@ -237,7 +237,7 @@ export function EventCreateForm() {
             />
           </Field>
         </div>
-        <div className="space-y-4 rounded-[1rem] border border-border/70 bg-panel-muted p-4">
+        <div className="space-y-4 rounded-lg border border-border bg-panel-muted p-4">
           <div>
             <div className="text-sm font-semibold text-foreground">
               Required event team
@@ -415,7 +415,7 @@ export function EventStatusControl({
             </Button>
           </>
         ) : (
-          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+          <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
             No further status changes are available for this event.
           </div>
         )}
@@ -487,7 +487,7 @@ export function EventTeamManagement({ event }: { event: ManagedEvent }) {
             return (
               <div
                 key={member.id}
-                className="flex flex-col gap-3 rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-lg border border-border bg-panel-muted px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <div className="font-semibold text-foreground">
@@ -499,7 +499,7 @@ export function EventTeamManagement({ event }: { event: ManagedEvent }) {
                   <div className="mt-1 text-xs text-muted-foreground">
                     Account: {formatEnumLabel(member.user.status)}
                   </div>
-                  <div className="mt-1 text-xs font-medium uppercase tracking-wider text-primary">
+                  <div className="mt-1 text-xs font-medium text-primary">
                     {formatEnumLabel(member.roleCode)}
                   </div>
                 </div>
@@ -531,7 +531,7 @@ export function EventTeamManagement({ event }: { event: ManagedEvent }) {
           })}
         </div>
 
-        <div className="grid gap-4 rounded-[1rem] border border-border/70 bg-panel p-4 md:grid-cols-2">
+        <div className="grid gap-4 rounded-lg border border-border bg-panel p-4 md:grid-cols-2">
           <Field label="Event role">
             <Select
               value={roleCode}

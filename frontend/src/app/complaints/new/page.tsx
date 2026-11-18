@@ -56,7 +56,7 @@ export default async function ComplaintSubmissionPage() {
               ) : (
                 <Card tone="muted">
                   <CardHeader>
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/10 bg-primary/5 text-primary">
+                    <div className="text-primary">
                       <FileWarning className="h-5 w-5" />
                     </div>
                     <CardTitle className="mt-4 text-xl">Protected complaint workflow</CardTitle>
@@ -72,10 +72,10 @@ export default async function ComplaintSubmissionPage() {
                   <CardTitle className="text-xl">What stays private</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-0">
-                  <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+                  <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
                     Complaint subject, description, evidence metadata, and routing history.
                   </div>
-                  <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+                  <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
                     Reviewer-side actions such as routing, escalation, and closure notes.
                   </div>
                 </CardContent>

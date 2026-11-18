@@ -171,19 +171,19 @@ export default async function EventWorkspaceOverviewPage({
             <div className="flex flex-wrap gap-2 pt-2">
               <Badge
                 variant="neutral"
-                className="bg-panel border-border/50 text-xs"
+                className="bg-panel border-border text-xs"
               >
                 {navigation.length} Modules Available
               </Badge>
               <Badge
                 variant="neutral"
-                className="bg-panel border-border/50 text-xs"
+                className="bg-panel border-border text-xs"
               >
                 {event.registeredCount} Registrations
               </Badge>
               <Badge
                 variant="neutral"
-                className="bg-panel border-border/50 text-xs"
+                className="bg-panel border-border text-xs"
               >
                 {canReadFinance ? `${reconciliationReports ?? "Unavailable"} Reports` : "Complaint review workspace"}
               </Badge>
@@ -192,10 +192,10 @@ export default async function EventWorkspaceOverviewPage({
 
           {/* Team members card */}
           {event.teamMembers.length > 0 && (
-            <div className="lg:min-w-[260px] rounded-2xl border border-primary/15 bg-panel p-6 shadow-panel relative overflow-hidden">
+            <div className="lg:min-w-[260px] rounded-2xl border border-primary/15 bg-panel p-6 relative overflow-hidden">
               <div className="flex items-center gap-2 mb-4">
                 <Users className="h-4 w-4 text-primary" />
-                <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground">
+                <div className="text-xs font-semibold text-muted-foreground">
                   Event Team
                 </div>
               </div>
@@ -204,7 +204,7 @@ export default async function EventWorkspaceOverviewPage({
                   (member) => (
                     <div
                       key={member.id}
-                      className="flex items-center justify-between py-1"
+                      className="flex items-center justify-between gap-3 py-1"
                     >
                       <div className="text-sm font-medium text-foreground">
                         {member.user.fullName}
@@ -225,24 +225,24 @@ export default async function EventWorkspaceOverviewPage({
       </section>
 
       {/* METRICS */}
-      <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">
         {metrics.map((metric) => {
           const Icon = metric.icon;
           return (
             <Card
               key={metric.label}
-              className="border-border/40 shadow-panel bg-panel hover:bg-panel transition-all duration-300 group"
+              className="border-border bg-panel hover:bg-panel transition-colors group"
             >
               <CardHeader className="pb-2 flex flex-row items-center justify-between">
-                <CardDescription className="font-semibold text-muted-foreground uppercase tracking-wider text-xs">
+                <CardDescription className="font-semibold text-muted-foreground text-xs">
                   {metric.label}
                 </CardDescription>
-                <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20 transition-transform">
+                <div className="text-muted-foreground">
                   <Icon className="h-5 w-5" />
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="text-4xl font-semibold text-foreground tracking-tight">
+                <div className="print-figure text-5xl text-foreground tracking-tight">
                   {metric.value}
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground leading-relaxed font-medium">
@@ -257,8 +257,8 @@ export default async function EventWorkspaceOverviewPage({
       {canManageLifecycle ? <EventStatusControl key={event.id + event.status} event={event} /> : null}
 
       {/* QUICK ROUTES */}
-      <Card className="border-border/40 shadow-panel bg-panel">
-        <CardHeader className="border-b border-border/30 bg-muted/10 py-4">
+      <Card className="border-border bg-panel">
+        <CardHeader className="border-b border-border py-4">
           <CardTitle className="text-lg tracking-tight">Event Modules</CardTitle>
           <CardDescription>
             Access event-specific modules for finance, approvals, and
@@ -272,7 +272,7 @@ export default async function EventWorkspaceOverviewPage({
               <Link
                 key={item.href}
                 href={`${basePath}${item.href}`}
-                className="group flex flex-col gap-1 rounded-xl border border-border/40 bg-panel p-4 transition-all hover:border-primary/30 hover:bg-primary/5 hover:shadow-md hover:"
+                className="group flex flex-col gap-1 rounded-xl border border-border bg-panel p-4 transition-colors hover:border-primary/30 hover:bg-primary/5"
               >
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground group-hover:text-primary transition-colors tracking-tight">
                   <RouteIcon className="h-4 w-4" />

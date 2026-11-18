@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, SearchSlash, ShieldAlert, Clock, CalendarRange, Layers } from "lucide-react";
+import { SearchSlash, ShieldAlert, Clock, CalendarRange, Layers } from "lucide-react";
 
 import { isSystemAdmin } from "@/lib/access";
 import { apiFetchServer } from "@/lib/api/server";
@@ -77,14 +77,14 @@ export default async function DashboardEventsPage({
                   Setup Control
                 </Badge>
               ) : (
-                <Badge variant="neutral" className="px-3 py-1 font-semibold border-border/30 bg-muted/10 text-muted-foreground">
+                <Badge variant="neutral" className="px-3 py-1 font-semibold border-border text-muted-foreground">
                   Read-Only Access
                 </Badge>
               )}
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Event <span className="text-success">Setup and Teams</span>
+              Event Setup and Teams
             </h1>
 
             <p className="text-muted-foreground text-lg leading-relaxed font-normal">
@@ -92,7 +92,7 @@ export default async function DashboardEventsPage({
             </p>
 
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              <Badge variant="neutral" className="bg-panel border-border/50 text-sm py-1.5">
+              <Badge variant="neutral" className="bg-panel border-border text-sm py-1.5">
                 <CalendarRange className="w-4 h-4 mr-2 inline-block text-info" />
                 {pagination.totalItems} events in the platform
               </Badge>
@@ -128,8 +128,8 @@ export default async function DashboardEventsPage({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
 
           {/* EVENTS TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+          <Card className="border-border bg-panel overflow-hidden flex flex-col h-full">
+            <CardHeader className="border-b border-border pb-5">
               <CardTitle className="text-xl tracking-tight">Event directory</CardTitle>
               <CardDescription>Select an event to review its status, registration window, capacity and team.</CardDescription>
             </CardHeader>
@@ -145,12 +145,12 @@ export default async function DashboardEventsPage({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Event</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Stage</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Enrollment</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Participants</TableHead>
+                      <TableHead className="px-6">Event</TableHead>
+                      <TableHead>Stage</TableHead>
+                      <TableHead>Enrollment</TableHead>
+                      <TableHead className="text-center">Participants</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -159,7 +159,7 @@ export default async function DashboardEventsPage({
                       return (
                         <TableRow
                           key={event.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`transition-colors ${isSelected ? "bg-highlight-soft hover:bg-highlight-soft border-l-4 border-l-primary" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                         >
                           <TableCell className="align-top px-6 py-4">
                             <Link
@@ -169,7 +169,7 @@ export default async function DashboardEventsPage({
                             >
                               {event.title}
                             </Link>
-                            <div className="mt-1 font-mono text-[11px] text-muted-foreground tracking-widest bg-muted/50 w-fit px-1.5 py-0.5 rounded">
+                            <div className="mt-1 font-mono text-xs text-muted-foreground bg-panel-muted w-fit px-1.5 py-0.5 rounded">
                               {event.slug}
                             </div>
                           </TableCell>
@@ -203,16 +203,13 @@ export default async function DashboardEventsPage({
           {/* DETAIL PANEL */}
           <div id="details-panel" className="space-y-6">
             {selectedEvent ? (
-              <Card className="border-primary/20 shadow-panel bg-panel relative overflow-hidden">
-                <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                  <CalendarDays className="w-40 h-40" />
-                </div>
+              <Card className="border-primary/20 bg-panel relative overflow-hidden">
                 <CardHeader className="pb-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <Badge variant={getEventStatusTone(selectedEvent.status)} className="text-xs px-2 py-1 shadow-sm">
+                    <Badge variant={getEventStatusTone(selectedEvent.status)} className="text-xs px-2 py-1">
                       {formatEnumLabel(selectedEvent.status)}
                     </Badge>
-                    <Badge variant={getWindowStateTone(selectedEvent.registrationWindow.state)} className="text-xs px-2 py-1 shadow-sm">
+                    <Badge variant={getWindowStateTone(selectedEvent.registrationWindow.state)} className="text-xs px-2 py-1">
                       Registration {formatEnumLabel(selectedEvent.registrationWindow.state)}
                     </Badge>
                   </div>
@@ -223,12 +220,12 @@ export default async function DashboardEventsPage({
                 </CardHeader>
 
                 <CardContent className="space-y-5">
-                  <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
-                    <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                  <div className="rounded-xl border border-border bg-panel p-5">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                       <Clock className="h-3 w-3" /> Event Schedule
                     </div>
                     <div className="grid gap-2 text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2 py-1 border-b border-border/30">
+                      <div className="flex flex-wrap items-center justify-between gap-2 py-1 border-b border-border">
                         <span className="text-muted-foreground font-medium">Starts</span>
                         <span className="font-mono text-foreground">{formatDateTime(selectedEvent.schedule.startsAt)}</span>
                       </div>
@@ -239,12 +236,12 @@ export default async function DashboardEventsPage({
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
-                    <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                  <div className="rounded-xl border border-border bg-panel p-5">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                       <CalendarRange className="h-3 w-3" /> Registration Window
                     </div>
                     <div className="grid gap-2 text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2 py-1 border-b border-border/30">
+                      <div className="flex flex-wrap items-center justify-between gap-2 py-1 border-b border-border">
                         <span className="text-muted-foreground font-medium">Opens</span>
                         <span className="font-mono text-foreground">{formatDateTime(selectedEvent.registrationWindow.opensAt)}</span>
                       </div>
@@ -256,12 +253,12 @@ export default async function DashboardEventsPage({
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm text-center">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Capacity</div>
+                    <div className="rounded-xl border border-border bg-panel p-4 text-center">
+                      <div className="text-xs font-semibold text-muted-foreground mb-2">Capacity</div>
                       <div className="text-2xl font-semibold text-foreground">{selectedEvent.capacity ?? "∞"}</div>
                     </div>
-                    <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm text-center">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Seats Left</div>
+                    <div className="rounded-xl border border-border bg-panel p-4 text-center">
+                      <div className="text-xs font-semibold text-muted-foreground mb-2">Seats Left</div>
                       <div className="text-2xl font-semibold text-foreground">{selectedEvent.seatsRemaining ?? "∞"}</div>
                     </div>
                   </div>

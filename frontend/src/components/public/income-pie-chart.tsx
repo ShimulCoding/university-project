@@ -9,7 +9,11 @@ const PIE_COLORS = financialChartPalette.income;
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
-  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  // Rounded so server and browser floating-point results render the same path.
+  return {
+    x: Number((cx + r * Math.cos(rad)).toFixed(3)),
+    y: Number((cy + r * Math.sin(rad)).toFixed(3)),
+  };
 }
 
 function describeArc(
@@ -48,24 +52,24 @@ export function IncomePieChart({
   const numericTotal = Number(total);
 
   return (
-    <div className="min-w-0 rounded-2xl border border-border/70 bg-panel-muted p-4 sm:p-5">
+    <div className="min-w-0 rounded-lg border border-border bg-panel p-4 sm:p-6">
       <div>
-        <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+        <h3 className="font-display text-3xl leading-tight text-foreground">{title}</h3>
+        <p className="mt-1 text-base leading-7 text-muted-foreground">
           {description}
         </p>
-        <p className="mt-3 break-words text-lg font-semibold tabular-nums">
+        <p className="print-money mt-3 text-3xl">
           {formatMoney(total)}
         </p>
       </div>
 
       {items.length === 0 || numericTotal <= 0 ? (
-        <div className="mt-5 rounded-[1rem] border border-border/70 bg-panel px-4 py-4 text-sm text-muted-foreground">
+        <div className="mt-5 rounded-md border border-dashed border-foreground/35 px-4 py-4 text-sm text-muted-foreground">
           No public-safe breakdown lines are available for this side of the
           report yet.
         </div>
       ) : (
-        <div className="mt-5 flex flex-col items-center gap-6 2xl:flex-row 2xl:items-start">
+        <div className="mt-5 flex flex-col items-center gap-6 md:flex-row md:items-start">
           {/* Pie chart */}
           <div className="shrink-0">
             <svg
@@ -91,7 +95,7 @@ export function IncomePieChart({
                         r="90"
                         fill={PIE_COLORS[index % PIE_COLORS.length]}
                         opacity={activeIndex !== null && !isHovered ? 0.4 : 1}
-                        className="transition-all duration-200"
+                        className="transition-colors duration-200"
                         style={{
                           transformOrigin: "110px 110px",
                           transform: scale,
@@ -107,10 +111,10 @@ export function IncomePieChart({
                       key={item.key}
                       d={describeArc(110, 110, 90, startAngle, endAngle)}
                       fill={PIE_COLORS[index % PIE_COLORS.length]}
-                      stroke="hsl(var(--panel-muted))"
+                      stroke="hsl(var(--panel))"
                       strokeWidth="2"
                       opacity={activeIndex !== null && !isHovered ? 0.4 : 1}
-                      className="cursor-pointer transition-all duration-200"
+                      className="cursor-pointer transition-colors duration-200"
                       style={{
                         transformOrigin: "110px 110px",
                         transform: scale,
@@ -125,14 +129,14 @@ export function IncomePieChart({
                 cx="110"
                 cy="110"
                 r="50"
-                fill="hsl(var(--panel-muted))"
+                fill="hsl(var(--panel))"
                 className="pointer-events-none"
               />
               <text
                 x="110"
                 y="105"
                 textAnchor="middle"
-                className="fill-foreground text-[11px] font-semibold"
+                className="fill-foreground text-xs font-semibold"
               >
                 Total
               </text>
@@ -162,8 +166,8 @@ export function IncomePieChart({
                     key={item.key}
                     aria-pressed={selectedIndex === index}
                     className={
-                      "focus-ring flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors" +
-                      (isHovered ? " bg-panel" : " hover:bg-panel/60")
+                      "focus-ring flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors aria-pressed:bg-highlight" +
+                      (isHovered ? " bg-highlight-soft" : " hover:bg-highlight-soft")
                     }
                     onMouseEnter={() => setHoveredIndex(index)}
                     onMouseLeave={() => setHoveredIndex(null)}
@@ -177,17 +181,17 @@ export function IncomePieChart({
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span
-                        className="h-3 w-3 shrink-0 rounded-full"
+                        className="h-3 w-3 shrink-0 rounded-sm"
                         style={{
                           backgroundColor:
                             PIE_COLORS[index % PIE_COLORS.length],
                         }}
                       />
-                      <span className="break-words font-medium text-foreground">
+                      <span className="break-words font-semibold text-foreground">
                         {item.label}
                       </span>
                     </span>
-                    <span className="break-words text-xs tabular-nums text-muted-foreground">
+                    <span className="break-words text-sm tabular-nums text-foreground">
                       {formatMoney(item.amount)} ({pct}%)
                     </span>
                   </button>

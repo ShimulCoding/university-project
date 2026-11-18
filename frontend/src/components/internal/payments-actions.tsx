@@ -36,7 +36,7 @@ export function PaymentDecisionForm({
       </CardHeader>
       <CardContent className="pt-0">
         {!canDecide ? (
-          <div className="mb-4 rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
+          <div className="mb-4 rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
             Verification controls are disabled for this session.
           </div>
         ) : null}
@@ -222,7 +222,7 @@ export function IncomeRecordStatePanel({
       </CardHeader>
       <CardContent className="space-y-4 pt-0">
         {allowVerify ? (
-          <div className="rounded-[1rem] border border-success/15 bg-success-muted px-4 py-4 text-sm leading-6 text-success">
+          <div className="rounded-lg border border-success/15 bg-success-muted px-4 py-4 text-sm leading-6 text-success">
             <div className="font-semibold">Ready to verify</div>
             <div className="mt-1 text-success">
               Confirm this evidence-backed income so it can be counted in the next reconciliation report.
@@ -277,7 +277,7 @@ export function IncomeRecordStatePanel({
             </Button>
           </form>
         ) : (
-          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+          <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
             This income record is already voided or rejected. The audit trail remains available in protected views.
           </div>
         )}

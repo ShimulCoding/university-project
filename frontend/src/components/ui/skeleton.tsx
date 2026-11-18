@@ -7,10 +7,7 @@ export function Skeleton({
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "motion-safe:animate-pulse rounded-xl bg-gradient-to-r from-secondary via-panel-muted to-secondary bg-[length:200%_100%]",
-        className,
-      )}
+      className={cn("motion-safe:animate-pulse rounded-sm bg-panel-muted", className)}
       {...props}
     />
   );

@@ -13,19 +13,17 @@ export function MetricCard({
   icon: LucideIcon;
 }) {
   return (
-    <Card className="relative overflow-hidden">
-      <div className="flex items-start justify-between gap-4">
-        <span className="text-xs font-medium leading-5 text-muted-foreground">
+    <Card className="flex min-w-0 flex-col p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-sm font-semibold leading-5 text-foreground">
           {label}
         </span>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-success">
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </div>
+        <Icon className="mt-0.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
       </div>
-      <div className="mt-4 break-words text-3xl font-semibold leading-tight tabular-nums tracking-tight text-foreground">
+      <div className={`${typeof value === "string" && value.startsWith("৳") ? "print-money text-2xl sm:text-3xl" : "print-figure text-3xl sm:text-4xl"} mt-4 text-foreground`}>
         {value}
       </div>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">{detail}</p>
+      <p className="mt-3 text-sm leading-5 text-muted-foreground">{detail}</p>
     </Card>
   );
 }

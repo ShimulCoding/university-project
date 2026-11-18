@@ -68,7 +68,7 @@ export function EventTeamAccessPanel({
   return (
     <Card className="border-0 p-0 shadow-none sm:p-0">
       <CardHeader>
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/10 bg-primary/5 text-primary">
+        <div className="text-primary">
           <KeyRound className="h-5 w-5" />
         </div>
         <CardTitle className="mt-4 text-2xl">Event Team Sign In</CardTitle>
@@ -107,7 +107,7 @@ export function EventTeamAccessPanel({
           {errorMessage ? (
             <div
               role="alert"
-              className="md:col-span-2 rounded-[1rem] border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              className="md:col-span-2 rounded-lg border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive"
             >
               {errorMessage}
             </div>
@@ -115,7 +115,7 @@ export function EventTeamAccessPanel({
           {successMessage ? (
             <div
               role="status"
-              className="md:col-span-2 rounded-[1rem] border border-success/15 bg-success-muted px-4 py-3 text-sm text-success"
+              className="md:col-span-2 rounded-lg border border-success/15 bg-success-muted px-4 py-3 text-sm text-success"
             >
               {successMessage}
             </div>

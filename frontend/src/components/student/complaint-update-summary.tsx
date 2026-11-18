@@ -83,7 +83,7 @@ export function ComplaintUpdateSummary({ complaints }: { complaints: ComplaintRe
             return (
               <div
                 key={complaint.id}
-                className="rounded-[1.2rem] border border-success/15 bg-panel px-4 py-4"
+                className="rounded-lg border border-success/15 bg-panel px-4 py-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={getComplaintStateTone(complaint.state)}>
@@ -103,18 +103,18 @@ export function ComplaintUpdateSummary({ complaints }: { complaints: ComplaintRe
                     <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
                       {complaint.description}
                     </p>
-                    <div className="mt-3 rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
+                    <div className="mt-3 rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
                       <span className="font-semibold text-foreground">{trackingCopy.title}.</span>{" "}
                       {trackingCopy.nextStep}
                     </div>
                   </div>
 
                   <div className="space-y-3 text-sm leading-6 text-muted-foreground">
-                    <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3">
+                    <div className="rounded-lg border border-border bg-panel-muted px-4 py-3">
                       <span className="block font-semibold text-foreground">Acknowledged</span>
                       {formatDateTime(complaint.createdAt)}
                     </div>
-                    <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3">
+                    <div className="rounded-lg border border-border bg-panel-muted px-4 py-3">
                       <span className="flex items-center gap-2 font-semibold text-foreground">
                         {latestUpdate.state === "SUBMITTED" ? (
                           <CheckCircle2 className="h-4 w-4 text-success" />

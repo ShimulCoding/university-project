@@ -3,14 +3,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
-const cardVariants = cva("min-w-0 rounded-2xl border p-5 sm:p-6", {
+const cardVariants = cva("min-w-0 rounded-lg border p-5 sm:p-6", {
   variants: {
     tone: {
-      default: "border-border/80 bg-panel text-panel-foreground shadow-panel",
-      muted: "border-border/70 bg-panel-muted text-panel-foreground shadow-inset",
-      contrast:
-        "border-primary/15 bg-primary text-primary-foreground shadow-[0_24px_44px_rgba(15,23,42,0.18)]",
-      success: "border-success/20 bg-success-muted text-foreground shadow-panel",
+      default: "border-border bg-panel text-panel-foreground",
+      muted: "border-border bg-panel-muted text-panel-foreground",
+      contrast: "border-carbon bg-carbon text-carbon-foreground",
+      success: "border-success/30 bg-success-muted text-foreground",
     },
   },
   defaultVariants: {
@@ -39,7 +38,7 @@ export function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("break-words text-lg font-semibold leading-snug tracking-tight text-inherit", className)}
+      className={cn("break-words text-xl font-bold leading-snug text-inherit", className)}
       {...props}
     />
   );

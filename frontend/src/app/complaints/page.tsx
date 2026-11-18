@@ -88,7 +88,7 @@ function TrackingTimeline({ complaint }: { complaint: ComplaintRecord }) {
   const trackingEvents = getStudentTrackingEvents(complaint);
 
   return (
-    <div className="rounded-[1rem] border border-border/70 bg-panel px-4 py-4">
+    <div className="rounded-lg border border-border bg-panel px-4 py-4">
       <div className="data-kicker">Tracking timeline</div>
       <div className="mt-4 space-y-4">
         {trackingEvents.map((routing, index) => (
@@ -194,15 +194,15 @@ export default async function MyComplaintsPage({
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-3 pt-0 md:grid-cols-3">
-                <div className="rounded-[1rem] border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
+                <div className="rounded-lg border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
                   <span className="block font-semibold text-foreground">Submitted</span>
                   {formatDateTime(acknowledgedComplaint.createdAt)}
                 </div>
-                <div className="rounded-[1rem] border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
+                <div className="rounded-lg border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
                   <span className="block font-semibold text-foreground">Current status</span>
                   {complaintTrackingCopy[acknowledgedComplaint.state].title}
                 </div>
-                <div className="rounded-[1rem] border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
+                <div className="rounded-lg border border-success/15 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
                   <span className="block font-semibold text-foreground">Next step</span>
                   {complaintTrackingCopy[acknowledgedComplaint.state].nextStep}
                 </div>
@@ -264,21 +264,21 @@ export default async function MyComplaintsPage({
                       </CardHeader>
                       <CardContent className="space-y-4">
                         <div className="grid gap-3 md:grid-cols-3">
-                          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm text-muted-foreground">
+                          <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm text-muted-foreground">
                             Submitted {formatDateTime(complaint.createdAt)}
                           </div>
-                          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm text-muted-foreground">
+                          <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm text-muted-foreground">
                             {latestRouting
                               ? `${formatEnumLabel(latestRouting.state)} on ${formatDateTime(
                                   latestRouting.createdAt,
                                 )}`
                               : "Awaiting internal review update"}
                           </div>
-                          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm text-muted-foreground">
+                          <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm text-muted-foreground">
                             Evidence files: {complaint.evidence.length}
                           </div>
                         </div>
-                        <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+                        <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
                           <span className="font-semibold text-foreground">
                             {trackingCopy.title}.
                           </span>{" "}
@@ -286,7 +286,7 @@ export default async function MyComplaintsPage({
                         </div>
                         <TrackingTimeline complaint={complaint} />
                         {complaint.evidence.length > 0 ? (
-                          <div className="rounded-[1rem] border border-border/70 bg-panel px-4 py-4">
+                          <div className="rounded-lg border border-border bg-panel px-4 py-4">
                             <div className="data-kicker">Submitted evidence</div>
                             <div className="mt-3 grid gap-3">
                               {complaint.evidence.map((document) => (
@@ -321,7 +321,7 @@ export default async function MyComplaintsPage({
               <StudentSessionCard user={user} />
               <Card tone="muted">
                 <CardHeader>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/10 bg-primary/5 text-primary">
+                  <div className="text-primary">
                     <FileWarning className="h-5 w-5" />
                   </div>
                   <CardTitle className="mt-4 text-xl">Your privacy</CardTitle>

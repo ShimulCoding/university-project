@@ -49,7 +49,7 @@ function BudgetItemEditor({
       {items.map((item, index) => (
         <div
           key={index}
-          className="rounded-[1.15rem] border border-border/70 bg-panel-muted p-4"
+          className="rounded-lg border border-border bg-panel-muted p-4"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="text-sm font-semibold text-foreground">Budget item {index + 1}</div>
@@ -191,7 +191,7 @@ export function BudgetComposerForm({
           />
         </Field>
         <BudgetItemEditor items={items} setItems={setItems} onChangeStart={clearFeedback} />
-        <label className="flex items-center gap-3 rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3 text-sm text-muted-foreground">
+        <label className="flex items-center gap-3 rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm text-muted-foreground">
           <input
             type="checkbox"
             checked={shouldSubmit}
@@ -333,7 +333,7 @@ export function BudgetStateForm({
           </>
         ) : null}
         {availableOptions.length === 0 && guidanceMessage ? (
-          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
+          <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
             {guidanceMessage}
           </div>
         ) : null}

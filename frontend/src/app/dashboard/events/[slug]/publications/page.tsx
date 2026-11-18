@@ -1,7 +1,7 @@
 import { ListPagination } from "@/components/ui/list-pagination";
 import { queryPage } from "@/lib/api/list";
 import Link from "next/link";
-import { ShieldAlert, Globe, CheckCircle2, AlertTriangle, ArrowRight, XCircle, Database, Lock, Eye } from "lucide-react";
+import { ShieldAlert, Globe, CheckCircle2, AlertTriangle, ArrowRight, XCircle, Lock, Eye } from "lucide-react";
 
 import { getCurrentUser } from "@/lib/api/student";
 import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
@@ -141,7 +141,7 @@ export default async function EventDashboardPublicationsPage({
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Financial <span className="text-success">Publications</span>
+              Financial Publications
             </h1>
 
             <p className="text-muted-foreground text-lg leading-relaxed font-normal">
@@ -151,14 +151,14 @@ export default async function EventDashboardPublicationsPage({
 
           <Link
             href={`/financial-summaries/${slug}`}
-            className="flex items-center gap-3 rounded-2xl border border-success/15 bg-panel px-6 py-5 shadow-panel hover:bg-success/5 hover:border-success/30 transition-all group"
+            className="flex items-center gap-3 rounded-2xl border border-success/15 bg-panel px-6 py-5 hover:bg-success/5 hover:border-success/30 transition-colors group"
           >
             <div>
-              <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-1">Public reporting</div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1">Public reporting</div>
               <div className="text-base font-semibold text-foreground group-hover:text-success transition-colors">Financial reports</div>
               <div className="text-xs text-muted-foreground font-normal mt-1">View the live transparent portal</div>
             </div>
-            <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-success group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-success group-hover:translate-x-1 transition-colors" />
           </Link>
         </div>
       </section>
@@ -167,10 +167,7 @@ export default async function EventDashboardPublicationsPage({
 
         {/* LEFT COLUMN: SELECTED REPORT SNAPSHOT */}
         <div className="space-y-8">
-          <Card className="border-border/40 shadow-panel bg-panel relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-              <Database className="w-64 h-64" />
-            </div>
+          <Card className="border-border bg-panel relative overflow-hidden">
             <CardHeader className="pb-4">
               <Badge variant="success" className="w-fit text-xs px-2 py-1 mb-2">Public summary preview</Badge>
               <CardTitle className="text-3xl tracking-tight mt-1">
@@ -187,20 +184,20 @@ export default async function EventDashboardPublicationsPage({
                 <div className="space-y-6">
                   {/* METRICS ROW */}
                   <div className="grid gap-4 xl:grid-cols-3">
-                    <div className="rounded-xl border border-success/20 bg-success/5 px-5 py-4 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-success mb-2">Total Collected</div>
+                    <div className="rounded-xl border border-success/20 bg-success/5 px-5 py-4">
+                      <div className="text-xs font-semibold text-success mb-2">Total Collected</div>
                       <div className="text-2xl font-semibold text-success tracking-tight">
                         {formatMoney(selectedReport.totalIncome)}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-5 py-4 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-destructive mb-2">Total Spent</div>
+                    <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-5 py-4">
+                      <div className="text-xs font-semibold text-destructive mb-2">Total Spent</div>
                       <div className="text-2xl font-semibold text-destructive tracking-tight">
                         {formatMoney(selectedReport.totalExpense)}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-primary/20 bg-primary/5 px-5 py-4 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-primary/80 mb-2">Closing Balance</div>
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 px-5 py-4">
+                      <div className="text-xs font-semibold text-primary/80 mb-2">Closing Balance</div>
                       <div className="text-2xl font-semibold text-primary tracking-tight">
                         {formatMoney(selectedReport.closingBalance)}
                       </div>
@@ -208,27 +205,27 @@ export default async function EventDashboardPublicationsPage({
                   </div>
 
                   {/* POSTURE PANEL */}
-                  <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
+                  <div className="rounded-xl border border-border bg-panel p-5">
                     <div className="flex items-center gap-2 mb-4 flex-wrap">
-                      <Badge variant={getReconciliationStateTone(selectedReport.status)} className="text-xs px-2 py-0.5 shadow-sm">
+                      <Badge variant={getReconciliationStateTone(selectedReport.status)} className="text-xs px-2 py-0.5">
                         Recon {formatEnumLabel(selectedReport.status)}
                       </Badge>
-                      <Badge variant={getEventStatusTone(selectedReport.event.status)} className="text-xs px-2 py-0.5 shadow-sm">
+                      <Badge variant={getEventStatusTone(selectedReport.event.status)} className="text-xs px-2 py-0.5">
                         Event {formatEnumLabel(selectedReport.event.status)}
                       </Badge>
                       {publishedForSelected && (
-                        <Badge variant={getPublicSummaryStateTone(publishedForSelected.status)} className="text-xs px-2 py-0.5 shadow-sm">
+                        <Badge variant={getPublicSummaryStateTone(publishedForSelected.status)} className="text-xs px-2 py-0.5">
                           {formatEnumLabel(publishedForSelected.status)}
                         </Badge>
                       )}
                       {selectedReport.isStale && (
-                        <Badge variant="danger" className="text-xs px-2 py-0.5 shadow-sm border-destructive/30 bg-destructive/10 text-destructive">
+                        <Badge variant="danger" className="text-xs px-2 py-0.5 border-destructive/30 bg-destructive/10 text-destructive">
                           Data Stale
                         </Badge>
                       )}
                     </div>
 
-                    <div className="space-y-3 text-sm text-muted-foreground font-normal leading-relaxed border-t border-border/30 pt-4">
+                    <div className="space-y-3 text-sm text-muted-foreground font-normal leading-relaxed border-t border-border pt-4">
                       <div className="flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4 text-success" />
                         <span>Finalized on <span className="font-mono text-foreground font-medium">{formatDateTime(selectedReport.finalizedAt)}</span></span>
@@ -299,10 +296,10 @@ export default async function EventDashboardPublicationsPage({
 
           {/* ACTIVE QUEUE & LATEST PUBLICATIONS */}
           <div className="grid gap-6 sm:grid-cols-2">
-            <Card className="border-border/40 shadow-panel bg-panel">
-              <CardHeader className="border-b border-border/30 bg-muted/10 pb-4">
+            <Card className="border-border bg-panel">
+              <CardHeader className="border-b border-border pb-4">
                 <div className="flex items-center gap-2 mb-2">
-                  <Badge variant="info" className="text-xs px-2 py-0.5 shadow-sm">Finalized Queue</Badge>
+                  <Badge variant="info" className="text-xs px-2 py-0.5">Finalized Queue</Badge>
                 </div>
                 <CardTitle className="text-lg tracking-tight">Published summaries</CardTitle>
               </CardHeader>
@@ -321,7 +318,7 @@ export default async function EventDashboardPublicationsPage({
                         <Link
                           key={report.id}
                           href={`${buildRelativeHref(basePath, sParams, { reportId: report.id })}#details-panel`}
-                          className={`block p-4 transition-colors ${isSelected ? "bg-primary/5 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`block p-4 transition-colors ${isSelected ? "bg-primary/5 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                           aria-current={isSelected ? "page" : undefined}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
@@ -347,10 +344,10 @@ export default async function EventDashboardPublicationsPage({
             </Card>
 
             {latestPublishedSummaries.length > 0 && (
-              <Card className="border-border/40 shadow-panel bg-panel">
-                <CardHeader className="border-b border-border/30 bg-success/5 pb-4">
+              <Card className="border-border bg-panel">
+                <CardHeader className="border-b border-border bg-success/5 pb-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="success" className="text-xs px-2 py-0.5 shadow-sm">Live Broadcasts</Badge>
+                    <Badge variant="success" className="text-xs px-2 py-0.5">Live Broadcasts</Badge>
                   </div>
                   <CardTitle className="text-lg tracking-tight">Public reports</CardTitle>
                 </CardHeader>
@@ -364,7 +361,7 @@ export default async function EventDashboardPublicationsPage({
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                           <div className="font-semibold text-sm text-foreground group-hover:text-success transition-colors">{summary.event.title}</div>
-                          <Badge variant={getPublicSummaryStateTone(summary.status)} className="text-xs px-1.5 py-0 shadow-sm">
+                          <Badge variant={getPublicSummaryStateTone(summary.status)} className="text-xs px-1.5 py-0">
                             {formatEnumLabel(summary.status)}
                           </Badge>
                         </div>
@@ -375,7 +372,7 @@ export default async function EventDashboardPublicationsPage({
                     ))}
                   </div>
                   {historicalPublishedSnapshotCount > 0 && (
-                    <div className="p-4 bg-muted/20 text-xs text-muted-foreground italic text-center border-t border-border/30">
+                    <div className="p-4 bg-muted/20 text-xs text-muted-foreground italic text-center border-t border-border">
                       +{historicalPublishedSnapshotCount} earlier publication(s) retained in history.
                     </div>
                   )}
@@ -387,14 +384,14 @@ export default async function EventDashboardPublicationsPage({
 
         {/* RIGHT COLUMN: COMPLIANCE BOUNDARY */}
         <div className="space-y-6">
-          <Card className="border-border/40 shadow-panel bg-panel">
+          <Card className="border-border bg-panel">
             <CardHeader className="pb-4">
-              <Badge variant="warning" className="w-fit text-xs px-2 py-0.5 mb-2 shadow-sm">Compliance Protocol</Badge>
+              <Badge variant="warning" className="w-fit text-xs px-2 py-0.5 mb-2">Compliance Protocol</Badge>
               <CardTitle className="text-lg tracking-tight">Before you publish</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {publicationChecklist.map((item, index) => (
-                <div key={item} className="flex items-start gap-3 rounded-lg border border-border/50 bg-panel px-3 py-3 text-xs leading-5 text-muted-foreground">
+                <div key={item} className="flex items-start gap-3 rounded-lg border border-border bg-panel px-3 py-3 text-xs leading-5 text-muted-foreground">
                   <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
                     {index + 1}
                   </div>
@@ -404,10 +401,7 @@ export default async function EventDashboardPublicationsPage({
             </CardContent>
           </Card>
 
-          <Card className="border-success/20 shadow-panel bg-panel relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-4 opacity-[0.03] pointer-events-none">
-              <CheckCircle2 className="w-24 h-24" />
-            </div>
+          <Card className="border-success/20 bg-panel relative overflow-hidden">
             <CardHeader className="pb-4">
               <CardTitle className="text-lg tracking-tight text-success flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4" /> Included in public reports
@@ -422,10 +416,7 @@ export default async function EventDashboardPublicationsPage({
             </CardContent>
           </Card>
 
-          <Card className="border-destructive/20 shadow-panel shadow-danger/5 bg-panel relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-4 opacity-[0.03] pointer-events-none">
-              <XCircle className="w-24 h-24" />
-            </div>
+          <Card className="border-destructive/20 shadow-danger/5 bg-panel relative overflow-hidden">
             <CardHeader className="pb-4">
               <CardTitle className="text-lg tracking-tight text-destructive flex items-center gap-2">
                 <XCircle className="w-4 h-4" /> Kept private

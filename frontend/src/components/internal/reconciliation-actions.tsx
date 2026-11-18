@@ -45,7 +45,7 @@ export function ReconciliationGenerateForm({
           />
         </Field>
         {!hasEligibleEvents ? (
-          <div className="rounded-[1rem] border border-warning/20 bg-warning-muted px-4 py-3 text-sm text-warning">
+          <div className="rounded-lg border border-warning/20 bg-warning-muted px-4 py-3 text-sm text-warning">
             Reconciliation can only be generated after an event is completed or closed.
           </div>
         ) : null}

@@ -100,7 +100,7 @@ export function BudgetRequestForm({
               onChange={clearFeedback}
             />
           </Field>
-          <label className="flex items-center gap-3 rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3 text-sm text-muted-foreground">
+          <label className="flex items-center gap-3 rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm text-muted-foreground">
             <input
               type="checkbox"
               checked={submitNow}
@@ -213,7 +213,7 @@ export function ExpenseRequestForm({
               onChange={clearFeedback}
             />
           </Field>
-          <label className="flex items-center gap-3 rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3 text-sm text-muted-foreground">
+          <label className="flex items-center gap-3 rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm text-muted-foreground">
             <input
               type="checkbox"
               checked={submitNow}
@@ -450,7 +450,7 @@ export function ExpenseRecordStatePanel({
       </CardHeader>
       <CardContent className="grid gap-4 pt-0">
         {allowSettle ? (
-          <div className="grid gap-3 rounded-[1rem] border border-border/70 bg-panel-muted p-4">
+          <div className="grid gap-3 rounded-lg border border-border bg-panel-muted p-4">
             <Field label="Settlement date">
               <Input
                 type="date"
@@ -479,7 +479,7 @@ export function ExpenseRecordStatePanel({
           </div>
         ) : null}
         {allowVoid ? (
-          <div className="grid gap-3 rounded-[1rem] border border-border/70 bg-panel-muted p-4">
+          <div className="grid gap-3 rounded-lg border border-border bg-panel-muted p-4">
             <Field label="Void reason">
               <Textarea
                 rows={3}

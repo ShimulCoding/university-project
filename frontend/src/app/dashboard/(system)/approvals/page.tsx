@@ -1,7 +1,7 @@
 import { ListPagination } from "@/components/ui/list-pagination";
 import { queryPage } from "@/lib/api/list";
 import Link from "next/link";
-import { AlertTriangle, SearchSlash, ShieldAlert, CheckSquare, ClipboardCheck, Clock, FileText, Banknote } from "lucide-react";
+import { AlertTriangle, SearchSlash, ShieldAlert, CheckSquare, Clock, FileText, Banknote } from "lucide-react";
 
 import {
   getBudgetRequest,
@@ -81,7 +81,7 @@ export default async function ApprovalsPage({
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Approval <span className="text-success">Decisions</span>
+              Approval Decisions
             </h1>
 
             <p className="text-muted-foreground text-lg leading-relaxed font-normal">
@@ -130,8 +130,8 @@ export default async function ApprovalsPage({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
 
           {/* DECISION QUEUE TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+          <Card className="border-border bg-panel overflow-hidden flex flex-col h-full">
+            <CardHeader className="border-b border-border pb-5">
               <CardTitle className="text-xl tracking-tight">Authorization Queue</CardTitle>
               <CardDescription>Select a pending proposal to review its justification, evidence, and execute a binding decision.</CardDescription>
             </CardHeader>
@@ -147,12 +147,12 @@ export default async function ApprovalsPage({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Proposal</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Event</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Amount</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Stage</TableHead>
+                      <TableHead className="px-6">Proposal</TableHead>
+                      <TableHead>Event</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-center">Stage</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -161,7 +161,7 @@ export default async function ApprovalsPage({
                       return (
                         <TableRow
                           key={`${item.entityType}-${item.entityId}`}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`transition-colors ${isSelected ? "bg-highlight-soft hover:bg-highlight-soft border-l-4 border-l-primary" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                         >
                           <TableCell className="align-top px-6 py-4">
                             <Link
@@ -202,13 +202,10 @@ export default async function ApprovalsPage({
               <div key={`${selectedItem.entityType}-${selectedItem.entityId}`} className="space-y-6">
 
                 {/* PROPOSAL DETAIL CARD */}
-                <Card className="border-primary/20 shadow-panel bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                    <ClipboardCheck className="w-40 h-40" />
-                  </div>
+                <Card className="border-primary/20 bg-panel relative overflow-hidden">
                   <CardHeader className="pb-4">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <Badge variant={getRequestStateTone(selectedItem.state)} className="text-xs px-2 py-1 shadow-sm">
+                      <Badge variant={getRequestStateTone(selectedItem.state)} className="text-xs px-2 py-1">
                         {formatEnumLabel(selectedItem.state)}
                       </Badge>
                       <Badge variant="neutral" className="text-xs px-2 py-1">
@@ -223,8 +220,8 @@ export default async function ApprovalsPage({
 
                   <CardContent className="space-y-5">
                     {/* EXECUTIVE SUMMARY */}
-                    <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                    <div className="rounded-xl border border-border bg-panel p-5">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                         <FileText className="h-3 w-3" /> Executive Summary
                       </div>
                       <div className="text-base font-semibold text-foreground">
@@ -237,16 +234,16 @@ export default async function ApprovalsPage({
 
                     {/* METRICS GRID */}
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-primary/80 mb-2">
+                      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-primary/80 mb-2">
                           <Banknote className="h-3 w-3" /> Total Requested
                         </div>
                         <div className="text-2xl font-semibold text-primary tracking-tight">
                           {formatMoney(selectedItem.amount)}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                           <Clock className="h-3 w-3" /> Submitted On
                         </div>
                         <div className="font-mono text-sm text-foreground mt-3">
@@ -256,7 +253,7 @@ export default async function ApprovalsPage({
                     </div>
 
                     {/* AUTHOR INFO */}
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground bg-muted/30 rounded-lg px-4 py-3">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground rounded-lg px-4 py-3">
                       <span className="font-medium">Requested by <span className="font-semibold text-foreground">{selectedItem.requestedBy?.fullName ?? "Unknown"}</span></span>
                     </div>
 

@@ -79,7 +79,7 @@ export default async function IncomeRecordsPage({
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Income <span className="text-success">Records</span>
+              Income Records
             </h1>
 
             <p className="text-muted-foreground text-lg leading-relaxed font-normal">
@@ -87,7 +87,7 @@ export default async function IncomeRecordsPage({
             </p>
 
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              <Badge variant="neutral" className="bg-panel border-border/50 text-sm py-1.5">
+              <Badge variant="neutral" className="bg-panel border-border text-sm py-1.5">
                 <TrendingUp className="w-4 h-4 mr-2 inline-block text-success" />
                 {incomeRecords.length} Registered entries
               </Badge>
@@ -123,8 +123,8 @@ export default async function IncomeRecordsPage({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
 
           {/* LEDGER TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+          <Card className="border-border bg-panel overflow-hidden flex flex-col h-full">
+            <CardHeader className="border-b border-border pb-5">
               <CardTitle className="text-xl tracking-tight">Revenue Entries</CardTitle>
               <CardDescription>Select an entry to review its supporting documents and verification status.</CardDescription>
             </CardHeader>
@@ -140,12 +140,12 @@ export default async function IncomeRecordsPage({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Source</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Event</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Amount</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Status</TableHead>
+                      <TableHead className="px-6">Source</TableHead>
+                      <TableHead>Event</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -154,7 +154,7 @@ export default async function IncomeRecordsPage({
                       return (
                         <TableRow
                           key={record.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`transition-colors ${isSelected ? "bg-highlight-soft hover:bg-highlight-soft border-l-4 border-l-primary" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                         >
                           <TableCell className="align-top px-6 py-4">
                             <Link
@@ -164,7 +164,7 @@ export default async function IncomeRecordsPage({
                             >
                               {record.sourceLabel}
                             </Link>
-                            <div className="mt-1 font-mono text-[11px] text-muted-foreground tracking-widest bg-muted/50 w-fit px-1.5 py-0.5 rounded">
+                            <div className="mt-1 font-mono text-xs text-muted-foreground bg-panel-muted w-fit px-1.5 py-0.5 rounded">
                               {formatEnumLabel(record.sourceType)}
                             </div>
                           </TableCell>
@@ -192,13 +192,10 @@ export default async function IncomeRecordsPage({
               <div key={selectedIncome.id} className="space-y-6">
 
                 {/* INCOME DETAIL CARD */}
-                <Card className="border-primary/20 shadow-panel bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                    <Wallet className="w-40 h-40" />
-                  </div>
+                <Card className="border-primary/20 bg-panel relative overflow-hidden">
                   <CardHeader className="pb-4">
                     <div className="flex items-center gap-2 mb-2">
-                      <Badge variant={getIncomeStateTone(selectedIncome.state)} className="text-xs px-2 py-1 shadow-sm">
+                      <Badge variant={getIncomeStateTone(selectedIncome.state)} className="text-xs px-2 py-1">
                         {formatEnumLabel(selectedIncome.state)}
                       </Badge>
                       <Badge variant="neutral" className="text-xs px-2 py-1">
@@ -212,8 +209,8 @@ export default async function IncomeRecordsPage({
                   </CardHeader>
 
                   <CardContent className="space-y-5">
-                    <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                    <div className="rounded-xl border border-border bg-panel p-5">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                         <Tag className="h-3 w-3" /> Source Identification
                       </div>
                       <div className="text-lg font-semibold text-foreground">
@@ -222,16 +219,16 @@ export default async function IncomeRecordsPage({
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                           <Wallet className="h-3 w-3" /> Amount Received
                         </div>
                         <div className="text-2xl font-semibold text-success tracking-tight">
                           {formatMoney(selectedIncome.amount)}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                           <CalendarDays className="h-3 w-3" /> Collection Date
                         </div>
                         <div className="font-mono text-sm text-foreground mt-3">
@@ -240,8 +237,8 @@ export default async function IncomeRecordsPage({
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                    <div className="rounded-xl border border-border bg-panel p-4">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                         <FileText className="h-3 w-3" /> Reference Notes
                       </div>
                       <div className="text-sm font-normal leading-relaxed text-foreground mt-2">
@@ -249,7 +246,7 @@ export default async function IncomeRecordsPage({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground bg-muted/30 rounded-lg px-4 py-3">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground rounded-lg px-4 py-3">
                       <span className="font-medium">Recorded {formatDateTime(selectedIncome.createdAt)}</span>
                       {selectedIncome.verifiedBy && (
                         <>

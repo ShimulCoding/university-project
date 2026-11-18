@@ -1,7 +1,7 @@
 import { ListPagination } from "@/components/ui/list-pagination";
 import { queryPage } from "@/lib/api/list";
 import Link from "next/link";
-import { AlertTriangle, SearchSlash, ShieldAlert, Fingerprint, Activity, TerminalSquare, UserCheck, Globe, Database, HardDrive } from "lucide-react";
+import { AlertTriangle, SearchSlash, ShieldAlert, Fingerprint, Activity, UserCheck, Globe, Database, HardDrive } from "lucide-react";
 
 import { getAuditLog, listAuditLogs } from "@/lib/api/internal";
 import { buildRelativeHref } from "@/lib/detail-query";
@@ -50,7 +50,7 @@ export default async function AuditPage({
 
           <div className="relative z-10 flex flex-col gap-6 max-w-3xl">
             <div className="flex items-center gap-3 flex-wrap">
-              <Badge variant="neutral" className="px-3 py-1 font-semibold border-border/50 bg-panel text-foreground">
+              <Badge variant="neutral" className="px-3 py-1 font-semibold border-border bg-panel text-foreground">
                 <Fingerprint className="w-3 h-3 mr-1.5 inline-block" />
                 System Integrity Log
               </Badge>
@@ -60,7 +60,7 @@ export default async function AuditPage({
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Security <span className="text-success">Audit Trail</span>
+              Security Audit Trail
             </h1>
 
             <p className="text-muted-foreground text-lg leading-relaxed font-normal">
@@ -104,8 +104,8 @@ export default async function AuditPage({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
 
           {/* LOG QUEUE TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+          <Card className="border-border bg-panel overflow-hidden flex flex-col h-full">
+            <CardHeader className="border-b border-border pb-5">
               <CardTitle className="text-xl tracking-tight">Activity history</CardTitle>
               <CardDescription>Select an activity entry to see its account, request details, and recorded changes.</CardDescription>
             </CardHeader>
@@ -121,12 +121,12 @@ export default async function AuditPage({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Operation</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Resource Target</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Authorized Actor</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Timestamp</TableHead>
+                      <TableHead className="px-6">Operation</TableHead>
+                      <TableHead>Resource Target</TableHead>
+                      <TableHead>Authorized Actor</TableHead>
+                      <TableHead className="text-right">Timestamp</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -135,7 +135,7 @@ export default async function AuditPage({
                       return (
                         <TableRow
                           key={log.id}
-                          className={`transition-colors ${isSelected ? "bg-foreground/5 hover:bg-foreground/10 border-l-2 border-l-foreground" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`transition-colors ${isSelected ? "bg-foreground/5 hover:bg-foreground/10 border-l-2 border-l-foreground" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                         >
                           <TableCell className="align-top px-6 py-4">
                             <Link
@@ -148,11 +148,11 @@ export default async function AuditPage({
                             <div className="mt-1 text-xs text-muted-foreground line-clamp-1">{log.summary}</div>
                           </TableCell>
                           <TableCell className="align-top py-4">
-                            <span className="font-mono text-[11px] font-semibold tracking-widest text-foreground bg-muted/50 px-1.5 py-0.5 rounded">
+                            <span className="font-mono text-xs font-semibold text-foreground bg-panel-muted px-1.5 py-0.5 rounded">
                               {log.entityType}
                             </span>
                             {log.entityId && (
-                              <div className="mt-1 text-xs font-mono text-muted-foreground tracking-wider">
+                              <div className="mt-1 text-xs font-mono text-muted-foreground">
                                 {log.entityId.substring(0, 13)}...
                               </div>
                             )}
@@ -176,16 +176,13 @@ export default async function AuditPage({
               <div key={selectedLog.id} className="space-y-6">
 
                 {/* LOG DETAIL CARD */}
-                <Card className="border-border/40 shadow-panel bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                    <TerminalSquare className="w-40 h-40" />
-                  </div>
+                <Card className="border-border bg-panel relative overflow-hidden">
                   <CardHeader className="pb-4">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <Badge variant="warning" className="text-xs font-mono px-2 py-1 shadow-sm">
+                      <Badge variant="warning" className="text-xs font-mono px-2 py-1">
                         {selectedLog.action}
                       </Badge>
-                      <Badge variant="neutral" className="text-xs px-2 py-1 bg-muted/50">
+                      <Badge variant="neutral" className="text-xs px-2 py-1 bg-panel-muted">
                         {selectedLog.entityType}
                       </Badge>
                     </div>
@@ -197,8 +194,8 @@ export default async function AuditPage({
 
                   <CardContent className="space-y-5">
                     {/* SUMMARY */}
-                    <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                    <div className="rounded-xl border border-border bg-panel p-5">
+                      <div className="text-xs font-semibold text-muted-foreground mb-2">
                         Execution Summary
                       </div>
                       <div className="text-sm font-medium text-foreground leading-relaxed">
@@ -208,8 +205,8 @@ export default async function AuditPage({
 
                     {/* IDENTITY & ROUTE GRID */}
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                           <UserCheck className="h-3 w-3" /> Principal Actor
                         </div>
                         <div className="font-semibold text-sm text-foreground">
@@ -219,8 +216,8 @@ export default async function AuditPage({
                           {selectedLog.actor?.email ?? "No binding email"}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                           <Database className="h-3 w-3" /> Request context
                         </div>
                         <div className="font-semibold text-sm text-foreground font-mono">
@@ -234,16 +231,16 @@ export default async function AuditPage({
 
                     {/* NETWORK ORIGIN GRID */}
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-muted/30 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                      <div className="rounded-xl border border-border p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                           <Globe className="h-3 w-3" /> Source IP address
                         </div>
                         <div className="break-all font-mono text-xs text-foreground mt-2">
                           {selectedLog.ipAddress ?? "Masked / Not recorded"}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-border/50 bg-muted/30 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                      <div className="rounded-xl border border-border p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                           <HardDrive className="h-3 w-3" /> Browser or client
                         </div>
                         <div className="break-all font-mono text-xs text-foreground mt-2 break-words leading-relaxed">
@@ -255,12 +252,12 @@ export default async function AuditPage({
                 </Card>
 
                 {/* PAYLOAD INSPECTOR */}
-                <Card className="border-border/40 shadow-panel bg-panel relative overflow-hidden">
-                  <CardHeader className="pb-3 border-b border-border/30">
+                <Card className="border-border bg-panel relative overflow-hidden">
+                  <CardHeader className="pb-3 border-b border-border">
                     <CardTitle className="text-lg tracking-tight">Recorded changes</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-4">
-                    <pre tabIndex={0} role="region" aria-label="Audit record metadata" className="focus-ring overflow-x-auto rounded-xl border border-border/50 bg-muted/50 p-4 text-xs font-mono leading-relaxed text-foreground shadow-inner">
+                    <pre tabIndex={0} role="region" aria-label="Audit record metadata" className="focus-ring overflow-x-auto rounded-xl border border-border bg-panel-muted p-4 text-xs font-mono leading-relaxed text-foreground shadow-inner">
                       {selectedLog.context
                         ? JSON.stringify(selectedLog.context, null, 2)
                         : "No additional details were recorded for this action."}

@@ -70,7 +70,7 @@ export default async function BudgetRequestsPage({
               </div>
 
               <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-                Budget <span className="text-success">Authorization</span>
+                Budget Authorization
               </h1>
 
               <p className="text-muted-foreground text-lg leading-relaxed font-normal">
@@ -78,7 +78,7 @@ export default async function BudgetRequestsPage({
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Badge variant="neutral" className="bg-panel border-border/50 text-sm py-1.5">
+                <Badge variant="neutral" className="bg-panel border-border text-sm py-1.5">
                   <ClipboardList className="w-4 h-4 mr-2 inline-block text-info" />
                   {budgets.length} Version(s)
                 </Badge>
@@ -98,14 +98,14 @@ export default async function BudgetRequestsPage({
 
             <Link
               href="/dashboard/budgets"
-              className="flex items-center gap-3 rounded-2xl border border-primary/15 bg-panel px-6 py-5 shadow-panel hover:bg-primary/5 hover:border-primary/30 transition-all group"
+              className="flex items-center gap-3 rounded-2xl border border-primary/15 bg-panel px-6 py-5 hover:bg-primary/5 hover:border-primary/30 transition-colors group"
             >
               <div>
-                <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-1">Quick Access</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-1">Quick Access</div>
                 <div className="text-base font-semibold text-foreground group-hover:text-primary transition-colors">Final Budgets</div>
                 <div className="text-xs text-muted-foreground font-normal mt-1">View approved &amp; active budgets</div>
               </div>
-              <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
+              <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-colors" />
             </Link>
           </div>
         </section>
@@ -144,8 +144,8 @@ export default async function BudgetRequestsPage({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
 
           {/* VERSION QUEUE TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+          <Card className="border-border bg-panel overflow-hidden flex flex-col h-full">
+            <CardHeader className="border-b border-border pb-5">
               <CardTitle className="text-xl tracking-tight">Version Queue</CardTitle>
               <CardDescription>Select a budget version to inspect its line-item composition and execute approval decisions.</CardDescription>
             </CardHeader>
@@ -161,12 +161,12 @@ export default async function BudgetRequestsPage({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Version</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Event</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Total</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Stage</TableHead>
+                      <TableHead className="px-6">Version</TableHead>
+                      <TableHead>Event</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                      <TableHead className="text-center">Stage</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -175,7 +175,7 @@ export default async function BudgetRequestsPage({
                       return (
                         <TableRow
                           key={budget.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`transition-colors ${isSelected ? "bg-highlight-soft hover:bg-highlight-soft border-l-4 border-l-primary" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                         >
                           <TableCell className="align-top px-6 py-4">
                             <Link
@@ -192,7 +192,7 @@ export default async function BudgetRequestsPage({
                           </TableCell>
                           <TableCell className="text-sm font-medium">{budget.event.title}</TableCell>
                           <TableCell className="text-right font-mono font-semibold">
-                            {budget.totalAmount ? formatMoney(budget.totalAmount) : <span className="text-muted-foreground text-xs font-sans uppercase tracking-wider">Pending</span>}
+                            {budget.totalAmount ? formatMoney(budget.totalAmount) : <span className="text-muted-foreground text-xs font-sans">Pending</span>}
                           </TableCell>
                           <TableCell className="text-center">
                             <Badge variant={getBudgetStateTone(budget.state)} className="text-xs px-2 py-0.5">
@@ -214,17 +214,14 @@ export default async function BudgetRequestsPage({
               <div key={selectedBudget.id} className="space-y-6">
 
                 {/* BUDGET DETAIL CARD */}
-                <Card className="border-primary/20 shadow-panel bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                    <FileSpreadsheet className="w-40 h-40" />
-                  </div>
+                <Card className="border-primary/20 bg-panel relative overflow-hidden">
                   <CardHeader className="pb-4">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <Badge variant={getBudgetStateTone(selectedBudget.state)} className="text-xs px-2 py-1 shadow-sm">
+                      <Badge variant={getBudgetStateTone(selectedBudget.state)} className="text-xs px-2 py-1">
                         {formatEnumLabel(selectedBudget.state)}
                       </Badge>
                       {selectedBudget.isActive && (
-                        <Badge variant="success" className="text-xs px-2 py-1 shadow-sm border-success/30 bg-success/10">
+                        <Badge variant="success" className="text-xs px-2 py-1 border-success/30 bg-success/10">
                           <CheckCircle2 className="w-3 h-3 mr-1" />Final Budget
                         </Badge>
                       )}
@@ -239,9 +236,9 @@ export default async function BudgetRequestsPage({
 
                   <CardContent className="space-y-5">
                     {/* TOTAL AMOUNT */}
-                    <div className="rounded-xl border border-success/20 bg-success/5 p-5 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-success mb-2">Proposed Allocation</div>
-                      <div className="text-3xl font-semibold text-success tracking-tight">
+                    <div className="rounded-xl border border-success/20 bg-success/5 p-5">
+                      <div className="text-xs font-semibold text-success mb-2">Proposed Allocation</div>
+                      <div className="print-money text-3xl text-success">
                         {selectedBudget.totalAmount ? formatMoney(selectedBudget.totalAmount) : "Pending"}
                       </div>
                       <div className="text-xs text-muted-foreground mt-2">
@@ -251,21 +248,21 @@ export default async function BudgetRequestsPage({
 
                     {/* LINE ITEMS */}
                     <div>
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-4">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-4">
                         <Tag className="h-3 w-3" /> Itemized Breakdown ({selectedBudget.items.length} line{selectedBudget.items.length !== 1 ? "s" : ""})
                       </div>
                       <div className="space-y-3">
                         {selectedBudget.items.map((item) => (
                           <div
                             key={item.id}
-                            className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm hover:bg-muted/20 transition-colors"
+                            className="rounded-xl border border-border bg-panel p-4 hover:bg-muted/20 transition-colors"
                           >
                             <div className="flex flex-wrap items-start justify-between gap-3">
                               <div className="flex-1 min-w-0">
                                 <div className="text-sm font-semibold text-foreground truncate">
                                   {item.label}
                                 </div>
-                                <div className="mt-1 font-mono text-[11px] text-muted-foreground tracking-widest bg-muted/50 w-fit px-1.5 py-0.5 rounded">
+                                <div className="mt-1 font-mono text-xs text-muted-foreground bg-panel-muted w-fit px-1.5 py-0.5 rounded">
                                   {item.category}
                                 </div>
                               </div>
@@ -274,7 +271,7 @@ export default async function BudgetRequestsPage({
                               </div>
                             </div>
                             {item.notes && (
-                              <div className="mt-3 text-xs leading-relaxed text-muted-foreground font-normal border-t border-border/30 pt-2">
+                              <div className="mt-3 text-xs leading-relaxed text-muted-foreground font-normal border-t border-border pt-2">
                                 {item.notes}
                               </div>
                             )}

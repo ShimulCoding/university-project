@@ -9,13 +9,11 @@ export function DashboardHeader({ user }: { user: UserProfile }) {
   return (
     <header className="workspace-context">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-panel text-success">
-          <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-        </div>
-        <div>
-          <div className="text-sm font-semibold">System Admin workspace</div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            Global governance · {user.fullName}
+        <ShieldCheck className="h-5 w-5 text-success" aria-hidden="true" />
+        <div className="min-w-0">
+          <div className="text-sm font-bold">System Admin workspace</div>
+          <div className="text-sm text-muted-foreground">
+            Global governance, {user.fullName}
           </div>
         </div>
       </div>

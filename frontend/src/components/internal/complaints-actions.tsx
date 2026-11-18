@@ -70,7 +70,7 @@ export function ComplaintWorkflowPanel({
       </CardHeader>
       <CardContent className="grid gap-4 pt-0">
         {!canManage ? (
-          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
+          <div className="rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
             Complaint workflow controls are disabled for this session.
           </div>
         ) : null}

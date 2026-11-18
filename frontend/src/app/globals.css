@@ -2,44 +2,57 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Fanfold ledger.
+  The machine prints the record in ribbon ink on green-bar paper. People mark it up:
+  blue pen for actions, yellow highlighter for what matters now, red pencil for problems.
+*/
 @layer base {
   :root {
-    --canvas: 45 25% 97%;
-    --background: 45 25% 97%;
-    --foreground: 195 33% 14%;
-    --panel: 0 0% 100%;
-    --panel-foreground: 195 33% 14%;
-    --panel-muted: 45 20% 95%;
-    --card: 0 0% 100%;
-    --card-foreground: 221 39% 16%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 221 39% 16%;
-    --primary: 195 40% 15%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 44 18% 92%;
-    --secondary-foreground: 195 33% 18%;
-    --muted: 44 18% 92%;
-    --muted-foreground: 195 12% 39%;
-    --accent: 160 35% 92%;
-    --accent-foreground: 164 48% 23%;
-    --success: 164 48% 26%;
-    --success-foreground: 160 57% 97%;
-    --success-muted: 170 45% 92%;
-    --warning: 32 79% 32%;
-    --warning-foreground: 31 78% 17%;
-    --warning-muted: 44 100% 93%;
-    --destructive: 2 56% 44%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 44 15% 85%;
-    --input: 44 15% 79%;
-    --ring: 164 48% 26%;
-    --info: 203 68% 32%;
-    --radius: 1rem;
+    --canvas: 103 28% 95%;
+    --background: 103 28% 95%;
+    --foreground: 232 47% 16%;
+    --carbon: 232 47% 16%;
+    --carbon-foreground: 100 60% 99%;
+    --carbon-muted: 228 30% 80%;
+    --panel: 100 60% 99%;
+    --panel-foreground: 232 47% 16%;
+    --panel-muted: 115 29% 91%;
+    --card: 100 60% 99%;
+    --card-foreground: 232 47% 16%;
+    --popover: 100 60% 99%;
+    --popover-foreground: 232 47% 16%;
+    --primary: 230 76% 43%;
+    --primary-hover: 231 77% 35%;
+    --primary-foreground: 100 60% 99%;
+    --secondary: 113 19% 92%;
+    --secondary-foreground: 228 39% 20%;
+    --muted: 113 19% 92%;
+    --muted-foreground: 226 20% 35%;
+    --accent: 230 75% 94%;
+    --accent-foreground: 231 73% 38%;
+    --highlight: 50 100% 65%;
+    --highlight-soft: 52 100% 87%;
+    --success: 158 82% 22%;
+    --success-foreground: 100 60% 99%;
+    --success-muted: 139 42% 88%;
+    --warning: 38 100% 26%;
+    --warning-foreground: 39 100% 15%;
+    --warning-muted: 48 100% 85%;
+    --destructive: 350 82% 39%;
+    --destructive-foreground: 100 60% 99%;
+    --border: 120 13% 80%;
+    --input: 144 6% 48%;
+    --ring: 230 76% 43%;
+    --info: 207 82% 34%;
+    --radius: 0.375rem;
+    --sprocket-pitch: 26px;
   }
 
   html {
     @apply scroll-smooth;
-    scroll-padding-top: 6rem;
+    scroll-padding-top: 5.5rem;
+    -webkit-text-size-adjust: 100%;
   }
 
   * {
@@ -47,13 +60,14 @@
   }
 
   *::selection {
-    background: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
+    background: hsl(var(--highlight));
+    color: hsl(var(--foreground));
   }
 
   body {
     @apply bg-canvas text-foreground antialiased;
-    font-family: var(--font-sans, "Segoe UI"), sans-serif;
+    font-family: var(--font-sans, "Segoe UI"), "Segoe UI", sans-serif;
+    font-feature-settings: "tnum" on;
     text-rendering: optimizeLegibility;
   }
 
@@ -64,112 +78,181 @@
   button, input, select, textarea { font: inherit; }
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   input, select, textarea { font-size: max(1rem, 16px); }
-  :target { scroll-margin-top: 6rem; }
+  :target { scroll-margin-top: 5.5rem; }
   main { min-width: 0; }
   .grid > * { min-width: 0; }
   svg { flex-shrink: 0; }
-  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 4px; }
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
 
-  h1,
-  h2,
-  h3,
-  h4 {
-    @apply tracking-tight text-foreground;
+  h1, h2, h3, h4 {
+    @apply text-foreground;
+    font-stretch: 75%;
+    font-weight: 700;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
   }
 
-  h1,
-  h2 {
-    font-feature-settings: "ss01" on, "cv02" on, "cv11" on;
+  /* Every register reads as green-bar paper. Low specificity lets selected rows win. */
+  tbody > tr:where(:nth-child(even)) {
+    background-color: hsl(var(--panel-muted) / 0.62);
   }
 }
 
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
+  .text-balance { text-wrap: balance; }
+
+  .font-display {
+    font-stretch: 75%;
+    font-weight: 700;
+    letter-spacing: -0.012em;
   }
 
-  .surface-panel {
-    @apply rounded-2xl border border-border/80 bg-panel shadow-panel;
+  /* Machine-printed figures. Reserved for numbers people came to read. */
+  .print-figure {
+    font-family: var(--font-print), var(--font-mono), "Nirmala UI", monospace;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    overflow-wrap: anywhere;
   }
 
-  .surface-panel-strong {
-    @apply rounded-[1.5rem] border border-primary/10 bg-primary text-primary-foreground shadow-lift;
+  /* Exact money stays unambiguous: every digit and separator must read correctly. */
+  .print-money {
+    font-family: var(--font-mono), Consolas, "Nirmala UI", monospace;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.045em;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
   }
 
-  .surface-panel-muted {
-    @apply rounded-[1.5rem] border border-border/70 bg-panel-muted shadow-inset;
-  }
+  .surface-panel { @apply rounded-lg border border-border bg-panel; }
+  .surface-panel-strong { @apply rounded-lg bg-carbon text-carbon-foreground; }
+  .surface-panel-muted { @apply rounded-lg border border-border bg-panel-muted; }
 
   .focus-ring {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
   }
 
-  .section-shell {
-    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
-  }
+  .section-shell { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+  .page-tint { background: hsl(var(--canvas)); }
 
-  .page-tint {
-    background: hsl(var(--canvas));
-  }
+  .data-kicker { @apply text-xs font-semibold leading-5 text-muted-foreground; }
+  .headline-display { @apply font-display text-4xl leading-none sm:text-5xl lg:text-6xl; }
+  .metric-figure { @apply text-3xl font-semibold leading-none text-foreground tabular-nums break-words sm:text-4xl; }
+  .amount-figure { @apply text-xl font-semibold leading-tight text-foreground tabular-nums break-words sm:text-2xl; }
+  .subtle-divider { @apply h-px w-full bg-border; }
 
-  .page-grid {
-    background-image:
-      linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-    background-position: center;
-    background-size: 34px 34px;
-  }
-
-  .grid-fade {
-    background-size: 30px 30px;
-  }
-
-  .data-kicker {
-    @apply text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground;
-  }
-
-  .headline-display {
-    @apply font-display text-4xl leading-none sm:text-5xl lg:text-6xl;
-  }
-
-  .metric-figure {
-    @apply text-3xl font-semibold leading-none text-primary tabular-nums tracking-tight break-words sm:text-4xl;
-  }
-
-  .amount-figure {
-    @apply text-xl font-semibold leading-tight text-foreground tabular-nums tracking-tight break-words sm:text-2xl;
-  }
-
-  .subtle-divider {
-    @apply h-px w-full bg-gradient-to-r from-transparent via-border to-transparent;
+  .highlighted {
+    background: hsl(var(--highlight));
+    color: hsl(var(--foreground));
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
   }
 }
 
 @layer components {
-  .skip-link { @apply fixed left-4 top-4 z-[100] -translate-y-24 rounded-xl bg-primary px-5 py-3 font-semibold text-white shadow-lg focus:translate-y-0; }
-  .workspace-frame { @apply mx-auto grid w-full max-w-[1680px] gap-6 px-4 py-4 sm:px-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:px-8 lg:py-6; }
-  .workspace-nav { @apply rounded-2xl bg-primary p-4 text-white lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto; scrollbar-width: thin; scrollbar-color: #55716c transparent; }
-  .workspace-nav .focus-ring, .ledger-scene .focus-ring { --ring: 160 48% 65%; --canvas: 195 40% 15%; }
-  .workspace-link { @apply flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/75 transition-colors hover:bg-white/10 hover:text-white; }
-  .workspace-link[aria-current="page"] { @apply bg-white/10 font-semibold text-white; box-shadow: inset 3px 0 0 #91d1ba; }
-  .workspace-context { @apply flex min-w-0 flex-wrap items-center justify-between gap-4 border-b border-border pb-5; }
+  .skip-link { @apply fixed left-4 top-4 z-[100] -translate-y-24 rounded-lg bg-carbon px-5 py-3 font-semibold text-carbon-foreground focus:translate-y-0; }
+
+  /* Workspace frame */
+  .workspace-frame { @apply mx-auto grid w-full max-w-[1680px] gap-6 px-4 py-4 sm:px-6 lg:grid-cols-[252px_minmax(0,1fr)] lg:gap-8 lg:px-6 lg:py-5; }
+  .workspace-nav {
+    @apply relative rounded-lg bg-carbon p-4 text-carbon-foreground lg:sticky lg:top-5 lg:max-h-[calc(100dvh-2.5rem)] lg:overflow-y-auto lg:pl-8;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--carbon-muted) / 0.5) transparent;
+  }
+  @media (min-width: 1024px) {
+    .workspace-nav {
+      background-image: radial-gradient(circle at 50% 50%, hsl(var(--canvas) / 0.2) 0 3.5px, transparent 4px);
+      background-size: 20px var(--sprocket-pitch);
+      background-repeat: repeat-y;
+      background-position: 4px 6px;
+      background-attachment: local;
+    }
+  }
+  .workspace-nav .focus-ring, .ledger-scene .focus-ring, .carbon-band .focus-ring { --ring: 50 100% 65%; --canvas: 232 47% 16%; }
+  .workspace-link { @apply flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-carbon-foreground/80 transition-colors hover:bg-carbon-foreground/10 hover:text-carbon-foreground; }
+  .workspace-link[aria-current="page"] { @apply bg-highlight font-semibold text-foreground hover:bg-highlight hover:text-foreground; }
+  .workspace-context { @apply flex min-w-0 flex-wrap items-center justify-between gap-4 border-b border-border pb-4; }
   .workspace-content { @apply min-w-0 space-y-6; }
-  .workspace-intro { @apply relative rounded-2xl border border-border/70 bg-panel p-5 sm:p-7; }
-  .workspace-intro p { @apply text-sm font-normal leading-7; }
-  .public-intro { @apply relative border-b border-border pt-10 pb-10 sm:pt-14 sm:pb-12; }
-  .editorial-rule { @apply flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-success; }
-  .editorial-rule::before { content: ''; @apply h-px w-8 bg-success; }
-  .ledger-scene { background: radial-gradient(ellipse at 90% 10%, #315950, transparent 65%), #172f36; }
-  .ledger-grid { background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px); background-size: 36px 36px; }
-  .page-intro { @apply relative border-b border-border pb-8; }
+  .workspace-intro { @apply relative border-b-2 border-foreground pb-6; }
+  .workspace-intro p { @apply max-w-[68ch] text-base font-normal leading-7; }
+  .workspace-intro h1 { @apply font-display text-4xl leading-[1.02] lg:text-5xl; }
+
+  /* Public page openings */
+  .public-intro { @apply relative border-b-2 border-foreground pb-8 pt-10 sm:pb-10 sm:pt-14; }
+  .page-intro { @apply relative border-b-2 border-foreground pb-7; }
+  .editorial-rule { @apply text-sm font-semibold text-primary; }
+
+  /* Dark sign-in and footer bands */
+  .ledger-scene, .carbon-band { background-color: hsl(var(--carbon)); color: hsl(var(--carbon-foreground)); }
+  .ledger-grid { display: none; }
+
+  /* Sprocket rail: the punched edge of continuous stationery */
+  .sprocket-rail {
+    background-image: radial-gradient(circle at 50% 50%, hsl(var(--canvas)) 0 4.5px, hsl(var(--foreground) / 0.22) 4.75px 5.25px, transparent 5.75px);
+    background-size: 100% var(--sprocket-pitch);
+    background-repeat: repeat-y;
+  }
+
+  /* The printout */
+  .fanfold {
+    @apply relative border-x border-border bg-panel;
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) 26px;
+  }
+  .fanfold-body { @apply min-w-0 border-x border-dashed border-border; }
+  .fanfold-row { @apply flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-4 py-3 sm:px-6; }
+  .fanfold-row:nth-child(odd) { background-color: hsl(var(--panel-muted)); }
+  .fanfold-tear {
+    height: 9px;
+    background-image: linear-gradient(90deg, hsl(var(--foreground) / 0.4) 55%, transparent 55%);
+    background-size: 9px 1.5px;
+    background-repeat: repeat-x;
+    background-position: left center;
+  }
+
+  .printer { @apply relative isolate; }
+  .printer-head { @apply relative z-10 mx-auto h-4 rounded-t-md bg-carbon; }
+  .printer-head::after {
+    content: "";
+    @apply absolute inset-x-3 bottom-1 h-[3px] rounded-full;
+    background: hsl(var(--canvas) / 0.32);
+  }
+  .printer-window { overflow: hidden; }
+
+  /* Ticket: event listing with a tear-off date stub */
+  .ticket {
+    @apply relative grid min-w-0 rounded-lg border border-border bg-panel transition-[border-color,box-shadow] duration-150;
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+  }
+  @media (min-width: 640px) { .ticket { grid-template-columns: 7rem minmax(0, 1fr); } }
+  .ticket:hover, .ticket:focus-within { @apply border-foreground shadow-lift; }
+  .ticket-stub {
+    @apply relative flex flex-col items-center justify-start rounded-l-lg bg-panel-muted px-2 py-5 text-center;
+    border-right: 2px dashed hsl(var(--border));
+  }
+
+  /* Register progress steps */
+  .step-mark { @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border-[1.5px] text-xs font-bold; }
 }
 
+/* One orchestrated moment: paper feeds from the printer, then the balance is highlighted. */
 @media (prefers-reduced-motion: no-preference) {
-  main { animation: page-arrive .45s ease-out both; }
-  @keyframes page-arrive { from { opacity: .6; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .printer-feed { animation: paper-feed 1.5s steps(16, end) 0.15s both; }
+  .highlight-swipe {
+    background-image: linear-gradient(hsl(var(--highlight)), hsl(var(--highlight)));
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+    animation: highlight-swipe 0.5s cubic-bezier(0.3, 0.7, 0.3, 1) 1.75s forwards;
+  }
+  @keyframes paper-feed { from { transform: translateY(-101%); } to { transform: translateY(0); } }
+  @keyframes highlight-swipe { to { background-size: 100% 100%; } }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .highlight-swipe { background-color: hsl(var(--highlight)); }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 @media (max-width: 639px) {

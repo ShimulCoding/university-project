@@ -35,7 +35,7 @@ function ResetPasswordContent() {
       <main id="main-content" tabIndex={-1} className="flex min-h-[65vh] items-center justify-center px-4 py-12">
         <Card className="max-w-md w-full">
           <CardHeader>
-            <h1 className="font-display text-3xl font-normal">Checking reset link</h1>
+            <h1 className="font-display text-3xl">Checking reset link</h1>
             <CardDescription role="status">Preparing your password reset form...</CardDescription>
           </CardHeader>
         </Card>
@@ -48,10 +48,10 @@ function ResetPasswordContent() {
       <main id="main-content" tabIndex={-1} className="flex min-h-[65vh] items-center justify-center px-4 py-12">
         <Card className="max-w-md w-full">
           <CardHeader>
-            <div role="alert" className="flex h-11 w-11 items-center justify-center rounded-2xl border border-destructive/10 bg-destructive/5 text-destructive">
+            <div role="alert" className="text-destructive">
               <ShieldAlert className="h-5 w-5" />
             </div>
-            <h1 className="mt-3 font-display text-3xl font-normal">Invalid reset link</h1>
+            <h1 className="mt-3 font-display text-3xl">Invalid reset link</h1>
             <CardDescription>
               This password reset link is invalid or missing the secure token. Please request a new link from the sign-in page.
             </CardDescription>
@@ -81,10 +81,10 @@ function ResetPasswordForm({ token }: { token: string }) {
       <main id="main-content" tabIndex={-1} className="flex min-h-[65vh] items-center justify-center px-4 py-12">
         <Card className="max-w-md w-full">
           <CardHeader>
-            <div role="status" className="flex h-11 w-11 items-center justify-center rounded-2xl border border-success/10 bg-success-muted text-success">
+            <div role="status" className="text-success">
               <CheckCircle className="h-5 w-5" />
             </div>
-            <h1 className="mt-3 font-display text-3xl font-normal">Password reset successfully</h1>
+            <h1 className="mt-3 font-display text-3xl">Password reset successfully</h1>
             <CardDescription>{successMessage}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -125,10 +125,10 @@ function ResetPasswordForm({ token }: { token: string }) {
     <main id="main-content" tabIndex={-1} className="flex min-h-[65vh] items-center justify-center px-4 py-12">
       <Card className="max-w-md w-full">
         <CardHeader>
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/10 bg-primary/5 text-primary">
+          <div className="text-primary">
             <KeyRound className="h-5 w-5" />
           </div>
-          <h1 className="mt-3 font-display text-3xl font-normal">Set new password</h1>
+          <h1 className="mt-3 font-display text-3xl">Set new password</h1>
           <CardDescription>Enter a new secure password for your account.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -149,7 +149,7 @@ function ResetPasswordForm({ token }: { token: string }) {
             </Field>
 
             {errorMessage && newPassword.length >= 8 && (
-              <div role="alert" className="rounded-[1rem] border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              <div role="alert" className="rounded-lg border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive">
                 {errorMessage}
               </div>
             )}

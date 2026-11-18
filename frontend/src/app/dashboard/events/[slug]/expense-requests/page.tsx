@@ -109,7 +109,7 @@ export default async function EventExpenseRequestsPage({
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Expense <span className="text-success">Requests</span>
+              Expense Requests
             </h1>
 
             <p className="text-muted-foreground text-lg leading-relaxed font-normal">
@@ -117,7 +117,7 @@ export default async function EventExpenseRequestsPage({
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Badge variant="neutral" className="bg-panel border-border/50 text-sm py-1.5">
+              <Badge variant="neutral" className="bg-panel border-border text-sm py-1.5">
                 <TrendingDown className="w-4 h-4 mr-2 inline-block text-destructive" />
                 {expenseRequests.length} Request(s)
               </Badge>
@@ -159,8 +159,8 @@ export default async function EventExpenseRequestsPage({
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
 
           {/* REQUEST QUEUE TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
+          <Card className="border-border bg-panel overflow-hidden flex flex-col h-full">
+            <CardHeader className="border-b border-border pb-5">
               <CardTitle className="text-xl tracking-tight">Expenditure Queue</CardTitle>
               <CardDescription>Select a request to review its justification, linked settlements, and approval history.</CardDescription>
             </CardHeader>
@@ -176,12 +176,12 @@ export default async function EventExpenseRequestsPage({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Purpose</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Category</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Amount</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Stage</TableHead>
+                      <TableHead className="px-6">Purpose</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-center">Stage</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -190,7 +190,7 @@ export default async function EventExpenseRequestsPage({
                       return (
                         <TableRow
                           key={request.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
+                          className={`transition-colors ${isSelected ? "bg-highlight-soft hover:bg-highlight-soft border-l-4 border-l-primary" : "hover:bg-muted/30 border-l-4 border-l-transparent"}`}
                         >
                           <TableCell className="align-top px-6 py-4">
                             <Link
@@ -202,7 +202,7 @@ export default async function EventExpenseRequestsPage({
                             </Link>
                           </TableCell>
                           <TableCell>
-                            <span className="font-mono text-[11px] text-muted-foreground tracking-widest bg-muted/50 px-1.5 py-0.5 rounded">
+                            <span className="font-mono text-xs text-muted-foreground bg-panel-muted px-1.5 py-0.5 rounded">
                               {request.category}
                             </span>
                           </TableCell>
@@ -229,13 +229,10 @@ export default async function EventExpenseRequestsPage({
               <div key={selectedRequest.id} className="space-y-6">
 
                 {/* REQUEST DETAIL CARD */}
-                <Card className="border-primary/20 shadow-panel bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                    <Receipt className="w-40 h-40" />
-                  </div>
+                <Card className="border-primary/20 bg-panel relative overflow-hidden">
                   <CardHeader className="pb-4">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <Badge variant={getRequestStateTone(selectedRequest.state)} className="text-xs px-2 py-1 shadow-sm">
+                      <Badge variant={getRequestStateTone(selectedRequest.state)} className="text-xs px-2 py-1">
                         {formatEnumLabel(selectedRequest.state)}
                       </Badge>
                       <Badge variant="neutral" className="text-xs px-2 py-1">
@@ -250,8 +247,8 @@ export default async function EventExpenseRequestsPage({
 
                   <CardContent className="space-y-5">
                     {/* PURPOSE & JUSTIFICATION */}
-                    <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
+                    <div className="rounded-xl border border-border bg-panel p-5">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3">
                         <FileText className="h-3 w-3" /> Purpose &amp; Justification
                       </div>
                       <div className="text-base font-semibold text-foreground">
@@ -264,16 +261,16 @@ export default async function EventExpenseRequestsPage({
 
                     {/* AMOUNT & DATE */}
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-destructive mb-2">
+                      <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-destructive mb-2">
                           <TrendingDown className="h-3 w-3" /> Requested Amount
                         </div>
                         <div className="text-2xl font-semibold text-destructive tracking-tight">
                           {formatMoney(selectedRequest.amount)}
                         </div>
                       </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
+                      <div className="rounded-xl border border-border bg-panel p-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                           <CalendarDays className="h-3 w-3" /> Filed On
                         </div>
                         <div className="font-mono text-sm text-foreground mt-3">
@@ -285,14 +282,14 @@ export default async function EventExpenseRequestsPage({
                     {/* LINKED EXPENSE RECORDS */}
                     {selectedRequest.expenseRecords.length > 0 && (
                       <div>
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-4">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-4">
                           <Tag className="h-3 w-3" /> Linked Settlements ({selectedRequest.expenseRecords.length})
                         </div>
                         <div className="space-y-3">
                           {selectedRequest.expenseRecords.map((record) => (
                             <div
                               key={record.id}
-                              className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm hover:bg-muted/20 transition-colors"
+                              className="rounded-xl border border-border bg-panel p-4 hover:bg-muted/20 transition-colors"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="font-semibold text-foreground text-sm">{record.category}</div>
@@ -327,10 +324,7 @@ export default async function EventExpenseRequestsPage({
                   />
                   </>
                 ) : !canSubmitRequests ? (
-                  <Card className="border-border/40 bg-panel shadow-panel relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-4 opacity-[0.03] pointer-events-none">
-                      <ShieldAlert className="w-24 h-24" />
-                    </div>
+                  <Card className="border-border bg-panel relative overflow-hidden">
                     <CardHeader>
                       <Badge variant="warning" className="w-fit mb-3 text-xs px-2 py-1">Restricted</Badge>
                       <CardTitle className="text-xl tracking-tight">Read-only overview</CardTitle>

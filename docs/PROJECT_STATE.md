@@ -117,7 +117,7 @@
 
 ## UI Architecture
 
-- Public pages use an editorial layout with warm neutral surfaces, deep ink, jade accents and Fraunces headings. Public Sans supports operational text; financial identifiers use IBM Plex Mono.
+- The interface uses the Fanfold Ledger system: green-bar paper surfaces, ribbon-ink text, blue-pen actions, yellow-highlighter current state and red-pencil problems. Instrument Sans carries text and condensed headings. Doto is limited to dates, counts and the 404 numeral; exact money always uses IBM Plex Mono because Doto's decimal point can be misread. See `ui-design-review.md`.
 - Shared controls provide explicit borders, visible focus, associated labels/help/errors, password visibility and consistent target sizes. Client select controls preserve IDs through the server/client rendering boundary.
 - Public navigation uses a native mobile disclosure menu. System Admin and event teams share a responsive workspace sidebar, with separate scopes, role-filtered navigation and clear account context.
 - The home ledger uses actual published amounts. Public directories include validated search/status filters; archived and draft events are not offered as public status filters.

@@ -3,6 +3,9 @@ import { developmentOrigins } from "./src/lib/security/development-origins";
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  experimental: {
+    agentUpgrade: "security",
+  },
   reactStrictMode: true,
   poweredByHeader: false,
   allowedDevOrigins: developmentOrigins(process.env.NEXT_DEV_ALLOWED_ORIGINS),

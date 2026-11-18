@@ -13,12 +13,12 @@ const lock = JSON.parse(await readFile("../package-lock.json", "utf8"));
 let checks = 0;
 function check(action) { action(); checks++; }
 function fixedNext(version) { return /^16\.4\.(?:[1-9]\d*)$/.test(version); }
-check(() => assert.equal(manifest.dependencies.next, "16.4.1"));
-check(() => assert.equal(manifest.devDependencies["eslint-config-next"], "16.4.1"));
+check(() => assert.equal(manifest.dependencies.next, "16.4.6"));
+check(() => assert.equal(manifest.devDependencies["eslint-config-next"], "16.4.6"));
 check(() => assert(fixedNext(require("next/package.json").version)));
 for (const version of ["16.4.0", "16.3.9", "16.4.1-canary.0", "^16.4.1"])
   check(() => assert.equal(fixedNext(version), false));
-check(() => assert.equal(lock.packages["node_modules/next"].version, "16.4.1"));
+check(() => assert.equal(lock.packages["node_modules/next"].version, "16.4.6"));
 check(() => assert.equal(require("next/package.json").optionalDependencies.sharp, "^0.35.5"));
 const sharp = require("sharp");
 check(() => assert.equal(sharp.versions.sharp, "0.35.5"));

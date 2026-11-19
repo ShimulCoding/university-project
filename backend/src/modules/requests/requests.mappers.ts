@@ -115,6 +115,7 @@ export const expenseRecordDetailInclude = Prisma.validator<Prisma.ExpenseRecordI
       title: true,
       slug: true,
       status: true,
+      directPaymentRequired: true,
     },
   },
   recordedBy: {

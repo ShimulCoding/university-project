@@ -8,15 +8,20 @@ import { authenticate } from "../../middlewares/authenticate";
 import { authorizeOperationalUpload, uploadAdmission, uploadRateLimiter } from "../../middlewares/upload-guard";
 import { validateRequest } from "../../middlewares/validate-request";
 import { asyncHandler } from "../../utils/async-handler";
+import { requireFinancialRequestKey } from "../../utils/financial-idempotency";
 import { directPaymentsController } from "./direct-payments.controller";
 import { assertQuotationUploadAccess } from "./services/expense-routes.service";
 import {
   addQuotationSchema,
   checkVendorSchema,
+  closeOutSchema,
   decideVendorSchema,
   eventIdParamSchema,
+  paymentIdParamSchema,
   proposeVendorSchema,
   quotationIdParamSchema,
+  recordPaymentSchema,
+  rejectPaymentSchema,
   setRouteSchema,
 } from "./direct-payments.validation";
 
@@ -24,6 +29,10 @@ const router = Router();
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fields: 10, parts: 12, fieldSize: 16 * 1024, files: 1, fileSize: uploadRules.SUPPORTING_DOCUMENT.maxFileSizeBytes },
+});
+const paymentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fields: 12, parts: 14, fieldSize: 16 * 1024, files: 2, fileSize: uploadRules.SUPPORTING_DOCUMENT.maxFileSizeBytes },
 });
 
 // Authorization is enforced per event in the services. There are no PATCH routes because payout details are immutable.
@@ -48,5 +57,18 @@ router.post(
   asyncHandler(directPaymentsController.addQuotation),
 );
 router.delete("/quotations/:quotationId", validateRequest(quotationIdParamSchema), asyncHandler(directPaymentsController.deleteQuotation));
+router.post("/expense-requests/:expenseRequestId/close-out", validateRequest(closeOutSchema), asyncHandler(directPaymentsController.closeOut));
+router.post(
+  "/payments",
+  authorizeOperationalUpload([RoleCode.FINANCIAL_CONTROLLER]),
+  requireFinancialRequestKey,
+  uploadRateLimiter,
+  uploadAdmission,
+  paymentUpload.fields([{ name: "invoiceDocument", maxCount: 1 }, { name: "paymentProof", maxCount: 1 }]),
+  validateRequest(recordPaymentSchema),
+  asyncHandler(directPaymentsController.recordPayment),
+);
+router.post("/payments/:expenseRecordId/confirm", validateRequest(paymentIdParamSchema), asyncHandler(directPaymentsController.confirmPayment));
+router.post("/payments/:expenseRecordId/reject", validateRequest(rejectPaymentSchema), asyncHandler(directPaymentsController.rejectPayment));
 
 export { router as directPaymentsRouter };

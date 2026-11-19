@@ -35,3 +35,53 @@ export function mapEventVendor(row: EventVendorRow, viewer: AuthenticatedUser) {
     },
   };
 }
+
+const paymentDocumentSelect = { id: true, originalName: true, mimeType: true, sizeBytes: true } satisfies Prisma.SupportingDocumentSelect;
+type PaymentDocumentRow = Prisma.SupportingDocumentGetPayload<{ select: typeof paymentDocumentSelect }>;
+
+export const directPaymentInclude = {
+  documents: { select: paymentDocumentSelect },
+  vendorInvoice: { include: { documents: { select: paymentDocumentSelect } } },
+} satisfies Prisma.ExpenseRecordInclude;
+export type DirectPaymentRow = Prisma.ExpenseRecordGetPayload<{ include: typeof directPaymentInclude }>;
+
+function mapPaymentDocument(document: PaymentDocumentRow | undefined) {
+  if (!document) return null;
+  return {
+    id: document.id,
+    originalName: document.originalName,
+    mimeType: document.mimeType,
+    sizeBytes: Number(document.sizeBytes),
+    viewPath: `/documents/${document.id}/open`,
+  };
+}
+
+export function mapDirectPayment(row: DirectPaymentRow) {
+  const invoice = row.vendorInvoice;
+  return {
+    id: row.id,
+    eventId: row.eventId,
+    expenseRequestId: row.expenseRequestId,
+    amount: row.amount.toFixed(2),
+    category: row.category,
+    description: row.description,
+    state: row.state,
+    paidAt: row.paidAt,
+    paymentMethod: row.paymentMethod,
+    transactionReference: row.transactionReference,
+    recordedById: row.recordedById,
+    confirmedById: row.confirmedById,
+    confirmedAt: row.confirmedAt,
+    createdAt: row.createdAt,
+    proofDocument: mapPaymentDocument(row.documents[0]),
+    invoice: invoice
+      ? {
+          id: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          invoiceDate: invoice.invoiceDate.toISOString().slice(0, 10),
+          totalAmount: invoice.totalAmount.toFixed(2),
+          document: mapPaymentDocument(invoice.documents[0]),
+        }
+      : null,
+  };
+}

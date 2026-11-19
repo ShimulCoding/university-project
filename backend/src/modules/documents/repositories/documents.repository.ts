@@ -29,6 +29,9 @@ export const documentsRepository = {
         budgetRequest: { select: { eventId: true } },
         expenseRequest: { select: { eventId: true } },
         expenseRecord: { select: { eventId: true } },
+        expenseQuotation: { select: { expenseRequest: { select: { eventId: true } } } },
+        vendorInvoice: { select: { eventId: true } },
+        cashAdvanceLine: { select: { cashAdvance: { select: { eventId: true } } } },
         complaint: {
           select: {
             eventId: true,

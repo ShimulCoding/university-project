@@ -48,6 +48,9 @@ function resolveDocumentEventId(document: DocumentWithParents): string | undefin
   if (document.budgetRequest?.eventId) return document.budgetRequest.eventId;
   if (document.expenseRequest?.eventId) return document.expenseRequest.eventId;
   if (document.expenseRecord?.eventId) return document.expenseRecord.eventId;
+  if (document.expenseQuotation) return document.expenseQuotation.expenseRequest.eventId;
+  if (document.vendorInvoice) return document.vendorInvoice.eventId;
+  if (document.cashAdvanceLine) return document.cashAdvanceLine.cashAdvance.eventId;
   if (document.complaint?.eventId) return document.complaint.eventId;
   return undefined;
 }

@@ -105,14 +105,26 @@ export async function cleanupFixtures(): Promise<void> {
   const advances = await prisma.cashAdvance.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } });
   const lines = await prisma.cashAdvanceLine.findMany({ where: { cashAdvanceId: { in: advances.map((a) => a.id) } }, select: { id: true } });
   const invoices = await prisma.vendorInvoice.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } });
-  // Request and quotation documents cascade with their parents, so remove the stored files first.
   const requests = await prisma.expenseRequest.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } });
+  const records = await prisma.expenseRecord.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } });
+  // Some documents cascade with their parents, so remove every stored file first.
   const stored = await prisma.supportingDocument.findMany({
-    where: { OR: [{ expenseRequestId: { in: requests.map((r) => r.id) } }, { expenseQuotation: { expenseRequestId: { in: requests.map((r) => r.id) } } }] },
+    where: { OR: [
+      { expenseRequestId: { in: requests.map((r) => r.id) } },
+      { expenseQuotation: { expenseRequestId: { in: requests.map((r) => r.id) } } },
+      { expenseRecordId: { in: records.map((r) => r.id) } },
+      { vendorInvoiceId: { in: invoices.map((i) => i.id) } },
+      { cashAdvanceLineId: { in: lines.map((l) => l.id) } },
+    ] },
     select: { relativePath: true },
   });
   await Promise.all(stored.map((doc) => storageProvider.removeFile(doc.relativePath).catch(() => undefined)));
-  await prisma.supportingDocument.deleteMany({ where: { OR: [{ cashAdvanceLineId: { in: lines.map((l) => l.id) } }, { vendorInvoiceId: { in: invoices.map((i) => i.id) } }] } });
+  await prisma.supportingDocument.deleteMany({ where: { OR: [
+    { cashAdvanceLineId: { in: lines.map((l) => l.id) } },
+    { vendorInvoiceId: { in: invoices.map((i) => i.id) } },
+    { expenseRecordId: { in: records.map((r) => r.id) } },
+  ] } });
+  await prisma.financialIdempotency.deleteMany({ where: { eventId: { in: eventIds } } });
   await prisma.expenseRecord.deleteMany({ where: { eventId: { in: eventIds } } });
   await prisma.cashAdvanceLine.deleteMany({ where: { id: { in: lines.map((l) => l.id) } } });
   await prisma.cashAdvance.deleteMany({ where: { id: { in: advances.map((a) => a.id) } } });

@@ -86,6 +86,13 @@ function assertExpenseRecordManagementPermissions(viewer: AuthenticatedUser, eve
   );
 }
 
+// Controlled events pay vendors through the direct payment flow, which needs an invoice, proof and approver confirmation.
+function assertLegacyExpenseRecordsAllowed(event: { directPaymentRequired: boolean }) {
+  if (event.directPaymentRequired) {
+    throw new AppError(409, "This event records vendor payments through the direct payment flow.");
+  }
+}
+
 function assertHasAnyFinanceReadAssignment(viewer: AuthenticatedUser) {
   assertAnyEventScopedAccess(
     viewer,
@@ -164,8 +171,12 @@ export async function assertRequestUploadAccess(
   } else {
     const event = await eventsRepository.findById(target.eventId);
     if (!event) throw new AppError(404, "Event not found.");
-    if (target.kind === "record") assertExpenseRecordManagementPermissions(actor, event.id);
-    else assertRequestSubmissionPermissions(actor, event.id);
+    if (target.kind === "record") {
+      assertExpenseRecordManagementPermissions(actor, event.id);
+      assertLegacyExpenseRecordsAllowed(event);
+    } else {
+      assertRequestSubmissionPermissions(actor, event.id);
+    }
   }
 }
 
@@ -637,6 +648,7 @@ export const requestsService = {
           throw new AppError(404, "Event not found.");
         }
         assertExpenseRecordManagementPermissions(actor, event.id);
+        assertLegacyExpenseRecordsAllowed(event);
         const replayId = await findFinancialReplay(tx, submission);
         if (replayId) {
           const original = await requestsRepository.findExpenseRecordById(replayId, tx);
@@ -731,6 +743,7 @@ export const requestsService = {
         throw new AppError(404, "Expense record not found.");
       }
       assertExpenseRecordManagementPermissions(actor, existingRecord.eventId);
+      assertLegacyExpenseRecordsAllowed(existingRecord.event);
       if (existingRecord.state === ExpenseRecordState.VOIDED) {
         throw new AppError(409, "Voided expense records cannot be settled.");
       }
@@ -787,6 +800,9 @@ export const requestsService = {
       assertExpenseRecordManagementPermissions(actor, existingRecord.eventId);
       if (existingRecord.state === ExpenseRecordState.VOIDED) {
         throw new AppError(409, "Expense record is already voided.");
+      }
+      if (existingRecord.event.directPaymentRequired && existingRecord.state !== ExpenseRecordState.RECORDED) {
+        throw new AppError(409, "A confirmed payment can only be rejected by the approver.");
       }
       const staleReason = `Settled expense record ${existingRecord.id} was voided; reconciliation must be regenerated.`;
       const staledAt = new Date();

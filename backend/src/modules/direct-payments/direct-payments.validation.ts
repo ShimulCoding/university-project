@@ -5,6 +5,9 @@ import { moneyField } from "../../utils/money-validation";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
+// Plain ASCII only, so invisible or look-alike characters cannot disguise a duplicate.
+const documentReference = (max: number) => text(max).regex(/^[A-Za-z0-9][A-Za-z0-9 ._/#:-]*$/, "Use letters, digits, spaces and . _ / # : - only.");
+
 export const eventIdParamSchema = z.object({
   params: z.object({ eventId: z.string().cuid() }),
 });
@@ -66,4 +69,33 @@ export const addQuotationSchema = z.object({
 
 export const quotationIdParamSchema = z.object({
   params: z.object({ quotationId: z.string().cuid() }),
+});
+
+// Multipart fields arrive as strings. A payment time must carry its offset, because the Dhaka date decides the rules.
+export const recordPaymentSchema = z.object({
+  body: z.object({
+    expenseRequestId: z.string().cuid(),
+    invoiceNumber: documentReference(80),
+    invoiceDate: z.iso.date().transform((value) => new Date(`${value}T00:00:00.000Z`)),
+    invoiceTotal: moneyField,
+    amount: moneyField,
+    paymentMethod: z.nativeEnum(VendorPayoutMethod),
+    transactionReference: documentReference(120),
+    paidAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
+    description: text(2000),
+  }).strict(),
+});
+
+export const paymentIdParamSchema = z.object({
+  params: z.object({ expenseRecordId: z.string().cuid() }),
+});
+
+export const rejectPaymentSchema = z.object({
+  params: z.object({ expenseRecordId: z.string().cuid() }),
+  body: z.object({ reason: text(1000) }).strict(),
+});
+
+export const closeOutSchema = z.object({
+  params: z.object({ expenseRequestId: z.string().cuid() }),
+  body: z.object({ reason: text(1000) }).strict(),
 });

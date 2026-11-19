@@ -76,7 +76,7 @@ export async function assertExpenseRequestReadyToSubmit(request: SubmittableRequ
   }
 
   const eventVendor = request.eventVendorId
-    ? await tx.eventVendor.findUnique({ where: { id: request.eventVendorId }, select: { eventId: true, state: true } })
+    ? await tx.eventVendor.findUnique({ where: { id: request.eventVendorId }, select: { eventId: true, state: true, vendor: { select: { legalName: true } } } })
     : null;
   if (!eventVendor || eventVendor.eventId !== request.eventId || eventVendor.state !== EventVendorState.APPROVED) {
     throw new AppError(409, "A vendor request needs an approved vendor for this event.");
@@ -90,6 +90,9 @@ export async function assertExpenseRequestReadyToSubmit(request: SubmittableRequ
   const selected = quotations.filter((quotation) => quotation.selected);
   const [chosen] = selected;
   if (selected.length !== 1 || !chosen) throw new AppError(409, "Select exactly one quotation.");
+  if (normalizeName(chosen.supplierName) !== normalizeName(eventVendor.vendor.legalName)) {
+    throw new AppError(409, "The selected quotation must come from the vendor being paid.");
+  }
   if (!chosen.amount.eq(request.amount)) throw new AppError(409, "The request amount must equal the selected quotation.");
 
   const prior = await countedTotal(tx, request, {
@@ -209,13 +212,13 @@ export const expenseRoutesService = {
           entityType: "ExpenseQuotation",
           entityId: quotation.id,
           summary: `Added quotation from ${quotation.supplierName}`,
-          context: { expenseRequestId, amount: quotation.amount.toString(), selected: quotation.selected, documentId: document.id },
+          context: { expenseRequestId, amount: quotation.amount.toFixed(2), selected: quotation.selected, documentId: document.id },
           ...metadata,
         }, tx);
         return {
           id: quotation.id,
           supplierName: quotation.supplierName,
-          amount: quotation.amount.toString(),
+          amount: quotation.amount.toFixed(2),
           selected: quotation.selected,
           createdAt: quotation.createdAt,
           document: {
@@ -253,7 +256,7 @@ export const expenseRoutesService = {
         entityType: "ExpenseQuotation",
         entityId: quotation.id,
         summary: `Removed quotation from ${quotation.supplierName}`,
-        context: { expenseRequestId: quotation.expenseRequestId, amount: quotation.amount.toString(), selected: quotation.selected },
+        context: { expenseRequestId: quotation.expenseRequestId, amount: quotation.amount.toFixed(2), selected: quotation.selected },
         ...metadata,
       }, tx);
       return quotation.documents;

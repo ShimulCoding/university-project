@@ -46,8 +46,13 @@ function quoteForm(supplierName: string, amount: string, selected: boolean, labe
   return form;
 }
 
-const quote = (team: Team, id: string, supplier: string, amount: string, selected: boolean, label?: string) =>
-  api(team.manager, "POST", `/direct-payments/expense-requests/${id}/quotations`, quoteForm(supplier, amount, selected, label));
+// "SELF" quotes under the legal name of the vendor the request pays; the submit rule ties the selected quotation to that vendor.
+async function quote(team: Team, id: string, supplier: string, amount: string, selected: boolean, label?: string) {
+  const name = supplier === "SELF"
+    ? (await prisma.expenseRequest.findUniqueOrThrow({ where: { id }, include: { eventVendor: { include: { vendor: true } } } })).eventVendor!.vendor.legalName
+    : supplier;
+  return api(team.manager, "POST", `/direct-payments/expense-requests/${id}/quotations`, quoteForm(name, amount, selected, label ?? name));
+}
 const setRoute = (team: Team, id: string, body: Record<string, unknown>) => api(team.manager, "PATCH", `/direct-payments/expense-requests/${id}/route`, body);
 const submit = (team: Team, id: string) => api(team.manager, "POST", `/requests/expense-requests/${id}/submit`);
 
@@ -82,14 +87,14 @@ test("a vendor request needs a quotation", async () => {
 test("the amount must equal the selected quotation", async () => {
   const team = await createControlledEvent();
   const id = await vendorDraft(team, "900.00", await vendor(team));
-  await quote(team, id, "Alpha", "1000.00", true);
+  await quote(team, id, "SELF", "1000.00", true);
   assert.equal((await submit(team, id)).status, 409);
 });
 
 test("three different suppliers are required at the threshold", async () => {
   const team = await createControlledEvent();
   const id = await vendorDraft(team, "10000.00", await vendor(team));
-  await quote(team, id, "Alpha", "10000.00", true);
+  await quote(team, id, "SELF", "10000.00", true);
   await quote(team, id, "Beta", "10500.00", false);
   assert.equal((await submit(team, id)).status, 409);
   assert.equal((await quote(team, id, "Beta", "10600.00", false)).status, 409, "same supplier twice");
@@ -116,11 +121,23 @@ test("splitting across requests still needs three quotes", async () => {
   const vendorId = await vendor(team);
   await prisma.expenseRequest.create({ data: { eventId: team.eventId, requestedById: team.manager.id, amount: "6000.00", category: "Stage", purpose: "First part", state: RequestState.APPROVED, route: "VENDOR", eventVendorId: vendorId } });
   const id = await vendorDraft(team, "4000.00", vendorId);
-  await quote(team, id, "Alpha", "4000.00", true);
+  await quote(team, id, "SELF", "4000.00", true);
   assert.equal((await submit(team, id)).status, 409);
   const otherCategory = await vendorDraft(team, "4000.00", vendorId, "Catering");
-  await quote(team, otherCategory, "Alpha", "4000.00", true);
+  await quote(team, otherCategory, "SELF", "4000.00", true);
   assert.equal((await submit(team, otherCategory)).status, 200);
+});
+
+test("the selected quotation must come from the vendor being paid", async () => {
+  const team = await createControlledEvent();
+  const id = await vendorDraft(team, "1000.00", await vendor(team));
+  await quote(team, id, "Alpha", "1000.00", true);
+  const res = await submit(team, id);
+  assert.equal(res.status, 409);
+  assert.match(res.body.message, /vendor being paid/);
+  await prisma.expenseQuotation.deleteMany({ where: { expenseRequestId: id } });
+  await quote(team, id, "SELF", "1000.00", true);
+  assert.equal((await submit(team, id)).status, 200);
 });
 
 test("a dearer choice needs a written reason", async () => {
@@ -128,7 +145,7 @@ test("a dearer choice needs a written reason", async () => {
   const vendorId = await vendor(team);
   const id = await vendorDraft(team, "1200.00", vendorId);
   await quote(team, id, "Alpha", "1000.00", false);
-  await quote(team, id, "Beta", "1200.00", true);
+  await quote(team, id, "SELF", "1200.00", true);
   assert.equal((await submit(team, id)).status, 409);
   assert.equal((await setRoute(team, id, { route: "VENDOR", eventVendorId: vendorId, lowestQuoteJustification: "Beta delivers on site" })).status, 200);
   assert.equal((await submit(team, id)).status, 200);
@@ -138,9 +155,11 @@ test("selecting a quotation clears the flag on the others", async () => {
   const team = await createControlledEvent();
   const id = await vendorDraft(team, "1000.00", await vendor(team));
   await quote(team, id, "Alpha", "1000.00", true);
-  await quote(team, id, "Beta", "1100.00", true);
+  await quote(team, id, "SELF", "1100.00", true);
   const rows = await prisma.expenseQuotation.findMany({ where: { expenseRequestId: id } });
-  assert.deepEqual(rows.filter((r) => r.selected).map((r) => r.supplierName), ["Beta"]);
+  const chosen = rows.filter((r) => r.selected);
+  assert.equal(chosen.length, 1);
+  assert.notEqual(chosen[0]!.supplierName, "Alpha");
 });
 
 test("a cash request stays within the advance limit", async () => {
@@ -211,7 +230,7 @@ test("the request response shows route and quotations without payout details", a
   assert.equal(body.route, "VENDOR");
   assert.match(body.eventVendor.vendor.legalName, /^Vendor /);
   assert.equal(body.quotations.length, 1);
-  assert.equal(body.quotations[0].amount, "1000");
+  assert.equal(body.quotations[0].amount, "1000.00");
   assert.equal(body.quotations[0].document.relativePath, undefined);
   assert.doesNotMatch(JSON.stringify(body), /payoutAccount|bankName/);
 });

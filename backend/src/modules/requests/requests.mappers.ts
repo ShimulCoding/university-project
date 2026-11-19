@@ -238,7 +238,7 @@ export function mapExpenseRequest(request: ExpenseRequestWithContext) {
     quotations: request.quotations.map((quotation) => ({
       id: quotation.id,
       supplierName: quotation.supplierName,
-      amount: quotation.amount.toString(),
+      amount: quotation.amount.toFixed(2),
       selected: quotation.selected,
       createdAt: quotation.createdAt,
       document: quotation.documents[0] ? mapSafeDocument(quotation.documents[0]) : null,

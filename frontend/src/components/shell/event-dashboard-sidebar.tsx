@@ -16,9 +16,10 @@ export function EventDashboardSidebar({
   const links = eventDashboardNavigation
     .filter(
       (item) =>
-        admin
+        (!item.controlledOnly || event.directPaymentRequired) &&
+        (admin
           ? !item.eventRolesOnly
-          : eventRoles.some((role) => item.roles.includes(role)),
+          : eventRoles.some((role) => item.roles.includes(role))),
     )
     .map((item) => ({
       ...item,

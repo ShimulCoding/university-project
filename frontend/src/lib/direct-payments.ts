@@ -11,6 +11,7 @@ const paymentMethodLabels: Record<string, string> = {
   BANK_TRANSFER: "Bank transfer",
   BKASH: "bKash",
   NAGAD: "Nagad",
+  CASH_ADVANCE: "Cash advance",
 };
 
 export function vendorStateLabel(state: string) {
@@ -46,4 +47,21 @@ function isGreater(left: string, right: string) {
 export function needsLowestQuoteJustification(quotations: readonly { amount: string; selected: boolean }[]): boolean {
   const chosen = quotations.find((quotation) => quotation.selected);
   return chosen ? quotations.some((other) => isGreater(chosen.amount, other.amount)) : false;
+}
+
+// What is left to explain on a cash advance: issued, less accepted receipts, less cash handed back.
+export function advanceBalance(issued: string, accepted: readonly string[], returned: string): { remaining: string; balanced: boolean } {
+  const remaining = sumExactMoney([issued, `-${sumExactMoney(accepted)}`, `-${returned}`]);
+  return { remaining, balanced: remaining === "0.00" };
+}
+
+const blockerActions: Record<string, string> = {
+  PAYMENT_AWAITING_CONFIRMATION: "Confirm or reject the waiting payments",
+  CASH_ADVANCE_OPEN: "Settle every open cash advance",
+  EXPENSE_REQUEST_AWAITING_DECISION: "Decide the expense requests still waiting",
+  APPROVED_REQUEST_UNRESOLVED: "Pay or close out each approved request",
+};
+
+export function blockerActionLabel(code: string): string {
+  return blockerActions[code] ?? "Resolve this before finalizing";
 }

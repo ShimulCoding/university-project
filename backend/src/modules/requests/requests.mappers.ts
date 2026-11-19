@@ -121,8 +121,19 @@ export const expenseRecordDetailInclude = Prisma.validator<Prisma.ExpenseRecordI
   recordedBy: {
     select: actorSummarySelect,
   },
+  confirmedBy: {
+    select: actorSummarySelect,
+  },
   documents: {
     select: safeSupportingDocumentSelect,
+  },
+  vendorInvoice: {
+    select: {
+      invoiceNumber: true,
+      invoiceDate: true,
+      totalAmount: true,
+      documents: { select: safeSupportingDocumentSelect },
+    },
   },
   expenseRequest: {
     include: {
@@ -149,7 +160,8 @@ function mapSafeDocument(
   document:
     | BudgetRequestWithContext["documents"][number]
     | ExpenseRequestWithContext["documents"][number]
-    | ExpenseRecordWithContext["documents"][number],
+    | ExpenseRecordWithContext["documents"][number]
+    | NonNullable<ExpenseRecordWithContext["vendorInvoice"]>["documents"][number],
 ) {
   return {
     id: document.id,
@@ -269,6 +281,20 @@ export function mapExpenseRecord(record: ExpenseRecordWithContext) {
     description: record.description,
     state: record.state,
     paidAt: record.paidAt ?? null,
+    // Direct payment details; all null for a record made by hand on an uncontrolled event.
+    paymentMethod: record.paymentMethod,
+    transactionReference: record.transactionReference,
+    confirmedAt: record.confirmedAt,
+    voidReason: record.voidReason,
+    confirmedBy: mapRequestedBy(record.confirmedBy),
+    invoice: record.vendorInvoice
+      ? {
+          invoiceNumber: record.vendorInvoice.invoiceNumber,
+          invoiceDate: record.vendorInvoice.invoiceDate.toISOString().slice(0, 10),
+          totalAmount: record.vendorInvoice.totalAmount.toFixed(2),
+          documents: record.vendorInvoice.documents.map(mapSafeDocument),
+        }
+      : null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     event: mapEventSummary(record.event),

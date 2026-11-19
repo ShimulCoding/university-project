@@ -7,6 +7,7 @@ import type {
   ComplaintQueueItem,
   ComplaintRecord,
   ExpenseRecord,
+  CashAdvanceRecord,
   EventVendorRecord,
   ExpenseRequestRecord,
   IncomeRecord,
@@ -183,4 +184,11 @@ export async function listEventVendors(eventId: string) {
     `/direct-payments/events/${eventId}/vendors`,
   );
   return response.eventVendors;
+}
+
+export async function listCashAdvances(eventId: string) {
+  const response = await apiFetchServer<{ cashAdvances: CashAdvanceRecord[] }>(
+    `/direct-payments/events/${eventId}/cash-advances`,
+  );
+  return response.cashAdvances;
 }

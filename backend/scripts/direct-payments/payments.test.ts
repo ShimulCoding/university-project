@@ -849,3 +849,24 @@ test("close-out needs a reason and no pending payment", async () => {
   assert.equal((await closeOut(team.finance, id)).status, 409, "a request closes once");
   assert.equal((await pay(team.finance, paymentForm(id, { amount: "100.00" }))).status, 409, "no payment after close-out");
 });
+
+test("the expense record screens carry the payment details", async () => {
+  const team = await createControlledEvent();
+  const { id } = await approvedRequest(team);
+  const voided = await paid(team, id, { amount: "400.00", transactionReference: "TRX-DETAIL-1", invoiceNumber: "INV-DETAIL-1", invoiceTotal: "1000.00" });
+  assert.equal((await reject(team.approver, voided.id, "Wrong account")).status, 200);
+  const settled = await paid(team, id, { amount: "600.00", invoiceTotal: "1000.00" });
+  assert.equal((await confirm(team.approver, settled.id)).status, 200);
+
+  const rejectedView = (await api(team.finance, "GET", `/requests/expense-records/${voided.id}`)).body.expenseRecord;
+  assert.equal(rejectedView.paymentMethod, "BANK_TRANSFER");
+  assert.equal(rejectedView.transactionReference, "TRX-DETAIL-1");
+  assert.equal(rejectedView.voidReason, "Wrong account");
+  assert.equal(rejectedView.invoice.invoiceNumber, "INV-DETAIL-1");
+
+  const settledView = (await api(team.finance, "GET", `/requests/expense-records/${settled.id}`)).body.expenseRecord;
+  assert.equal(settledView.confirmedBy.id, team.approver.id, "the confirming person is named");
+  assert.ok(settledView.confirmedAt);
+  assert.equal(settledView.voidReason, null);
+  assert.equal(settledView.documents.length, 1, "the proof stays a document of the record");
+});

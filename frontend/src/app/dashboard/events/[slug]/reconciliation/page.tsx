@@ -35,6 +35,7 @@ import {
   ReconciliationActionPanel,
   ReconciliationGenerateForm,
 } from "@/components/internal/reconciliation-actions";
+import { CloseBlockers, generalWarnings } from "@/components/internal/direct-payments/close-blockers";
 import { FilterCard } from "@/components/internal/filter-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -385,7 +386,7 @@ export default async function EventReconciliationPage({
                 </Card>
 
                 {/* WARNINGS */}
-                {selectedReport.warnings.length > 0 ? (
+                {generalWarnings(selectedReport.warnings).length > 0 ? (
                   <Card className="border-warning/20 shadow-warning/5 bg-panel relative overflow-hidden">
                     <CardHeader className="pb-4">
                       <CardTitle className="text-lg tracking-tight text-warning flex items-center gap-2">
@@ -393,7 +394,7 @@ export default async function EventReconciliationPage({
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3 pt-0">
-                      {selectedReport.warnings.map((warning, index) => (
+                      {generalWarnings(selectedReport.warnings).map((warning, index) => (
                         <div
                           key={`${warning.code}-${index}`}
                           className="rounded-xl border border-warning/20 bg-warning/5 px-4 py-3"
@@ -414,7 +415,7 @@ export default async function EventReconciliationPage({
                       ))}
                     </CardContent>
                   </Card>
-                ) : (
+                ) : selectedReport.warnings.length > 0 ? null : (
                   <StatePanel
                     icon={CheckCircle2}
                     title="No warnings in this report"
@@ -422,6 +423,8 @@ export default async function EventReconciliationPage({
                     tone="success"
                   />
                 )}
+
+                <CloseBlockers warnings={selectedReport.warnings} />
 
                 {/* ACTION PANEL */}
                 {(canManage || canFinalize) && !selectedReport.isStale ? (

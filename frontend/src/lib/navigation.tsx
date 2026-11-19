@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Archive,
+  Banknote,
   BadgeCheck,
   BookOpenText,
   BriefcaseBusiness,
@@ -97,6 +98,8 @@ export type DashboardNavigationItem = {
   roles: AppRole[];
   /** Hidden from System Admin, whose global role carries no event operational permission. */
   eventRolesOnly?: boolean;
+  /** Shown only on events where the university pays vendors directly. */
+  controlledOnly?: boolean;
 };
 
 export const dashboardNavigation: DashboardNavigationItem[] = [
@@ -161,6 +164,15 @@ export const eventDashboardNavigation: DashboardNavigationItem[] = [
     icon: Store,
     roles: ["EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER", "ORGANIZATIONAL_APPROVER"],
     eventRolesOnly: true,
+  },
+  {
+    href: "/cash-advances",
+    label: "Cash advances",
+    description: "Cash issued to organizers and its receipts",
+    icon: Banknote,
+    roles: ["EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER", "ORGANIZATIONAL_APPROVER"],
+    eventRolesOnly: true,
+    controlledOnly: true,
   },
   {
     href: "/expense-requests",

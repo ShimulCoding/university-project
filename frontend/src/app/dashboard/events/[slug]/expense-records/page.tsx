@@ -22,6 +22,8 @@ import {
 } from "@/lib/format";
 import type { ManagedEvent } from "@/types";
 import { ExpenseRecordForm, ExpenseRecordStatePanel } from "@/components/internal/requests-actions";
+import { CloseOutForm, PaymentForm } from "@/components/internal/direct-payments/payment-form";
+import { PaymentDecision, PaymentDetails, isPaymentAwaitingConfirmation } from "@/components/internal/direct-payments/payment-review";
 import { FilterCard } from "@/components/internal/filter-card";
 import { SupportingDocumentList } from "@/components/internal/supporting-document-list";
 import { Badge } from "@/components/ui/badge";
@@ -74,6 +76,10 @@ export default async function EventExpenseRecordsPage({
   }
 
   const canManageExpenseRecords = eventRoles.includes("FINANCIAL_CONTROLLER");
+  // On a controlled event finance pays vendors directly and the Approver confirms, so the manual settle and void controls stay hidden.
+  const controlled = event.directPaymentRequired;
+  const canSeeEvidence = eventRoles.includes("FINANCIAL_CONTROLLER") || eventRoles.includes("ORGANIZATIONAL_APPROVER");
+  const canConfirmPayments = controlled && eventRoles.includes("ORGANIZATIONAL_APPROVER");
 
   try {
     const [expenseRecords, expenseRequests, activeBudgets] = await Promise.all([
@@ -300,8 +306,17 @@ export default async function EventExpenseRecordsPage({
                   </CardContent>
                 </Card>
 
-                <SupportingDocumentList documents={selectedRecord.documents} />
-                {canManageExpenseRecords ? (
+                {controlled ? (
+                  <>
+                    <PaymentDetails record={selectedRecord} canSeeEvidence={canSeeEvidence} />
+                    {canConfirmPayments && isPaymentAwaitingConfirmation(selectedRecord) ? (
+                      <PaymentDecision key={selectedRecord.id} expenseRecordId={selectedRecord.id} />
+                    ) : null}
+                  </>
+                ) : (
+                  <SupportingDocumentList documents={selectedRecord.documents} />
+                )}
+                {controlled ? null : canManageExpenseRecords ? (
                   <ExpenseRecordStatePanel key={selectedRecord.id}
                     expenseRecordId={selectedRecord.id}
                     allowSettle={selectedRecord.state === "RECORDED"}
@@ -324,7 +339,14 @@ export default async function EventExpenseRecordsPage({
         </div>
 
         {canManageExpenseRecords ? (
-          <ExpenseRecordForm events={eventsArray} expenseRequests={expenseRequests} budgets={activeBudgets} />
+          controlled ? (
+            <>
+              <PaymentForm requests={expenseRequests.filter((request) => request.route === "VENDOR")} />
+              <CloseOutForm requests={expenseRequests} />
+            </>
+          ) : (
+            <ExpenseRecordForm events={eventsArray} expenseRequests={expenseRequests} budgets={activeBudgets} />
+          )
         ) : null}
       <ListPagination pagination={expenseRecords.pagination} />
         </div>

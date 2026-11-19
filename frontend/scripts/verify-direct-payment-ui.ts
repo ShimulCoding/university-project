@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canReviewVendor, needsLowestQuoteJustification, paymentMethodLabel, quotationsRequired, vendorStateLabel } from "../src/lib/direct-payments";
+import { advanceBalance, blockerActionLabel, canReviewVendor, needsLowestQuoteJustification, paymentMethodLabel, quotationsRequired, vendorStateLabel } from "../src/lib/direct-payments";
 
 test("three quotations start at the threshold", () => {
   assert.equal(quotationsRequired("9999.99", "0.00"), 1);
@@ -37,6 +37,7 @@ test("labels use plain words", () => {
   assert.equal(paymentMethodLabel("BANK_TRANSFER"), "Bank transfer");
   assert.equal(paymentMethodLabel("BKASH"), "bKash");
   assert.equal(paymentMethodLabel("NAGAD"), "Nagad");
+  assert.equal(paymentMethodLabel("CASH_ADVANCE"), "Cash advance");
 });
 
 test("a dearer choice than the lowest quotation needs a written reason", () => {
@@ -46,4 +47,30 @@ test("a dearer choice than the lowest quotation needs a written reason", () => {
   assert.equal(needsLowestQuoteJustification([quote("900.00", true), quote("900", false)]), false);
   assert.equal(needsLowestQuoteJustification([quote("900.00", false), quote("950.10", false)]), false);
   assert.equal(needsLowestQuoteJustification([]), false);
+});
+
+test("the balance shows what is left to explain", () => {
+  assert.deepEqual(advanceBalance("500.00", ["300.00", "100.00"], "50.00"), { remaining: "50.00", balanced: false });
+});
+
+test("an exact balance can be settled", () => {
+  assert.equal(advanceBalance("500.00", ["450.00"], "50.00").balanced, true);
+  assert.equal(advanceBalance("500", [], "0").remaining, "500.00");
+});
+
+test("the balance never uses floating point", () => {
+  assert.deepEqual(advanceBalance("0.30", ["0.10", "0.20"], "0.00"), { remaining: "0.00", balanced: true });
+  assert.equal(advanceBalance("100.00", ["99.99"], "0.00").remaining, "0.01");
+});
+
+test("an overspent advance shows a negative balance and cannot settle", () => {
+  assert.deepEqual(advanceBalance("100.00", ["120.00"], "0.00"), { remaining: "-20.00", balanced: false });
+});
+
+test("each close blocker names the next action", () => {
+  assert.equal(blockerActionLabel("PAYMENT_AWAITING_CONFIRMATION"), "Confirm or reject the waiting payments");
+  assert.equal(blockerActionLabel("CASH_ADVANCE_OPEN"), "Settle every open cash advance");
+  assert.equal(blockerActionLabel("EXPENSE_REQUEST_AWAITING_DECISION"), "Decide the expense requests still waiting");
+  assert.equal(blockerActionLabel("APPROVED_REQUEST_UNRESOLVED"), "Pay or close out each approved request");
+  assert.equal(blockerActionLabel("SOMETHING_NEW"), "Resolve this before finalizing");
 });

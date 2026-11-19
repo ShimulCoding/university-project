@@ -431,6 +431,46 @@ export type EventVendorRecord = {
   };
 };
 
+export type CashAdvanceState = "ISSUED" | "SUBMITTED" | "RETURNED_FOR_CORRECTION" | "SETTLED";
+export type CashLineState = "SUBMITTED" | "ACCEPTED" | "REJECTED";
+export type ReceiptCheckOutcome = "PENDING" | "CONFIRMED" | "NOT_CONFIRMED" | "UNREACHABLE";
+
+export type CashAdvanceLineRecord = {
+  id: string;
+  description: string;
+  merchantName: string;
+  merchantPhone: string;
+  receiptNumber: string | null;
+  receiptDate: string;
+  amount: string;
+  state: CashLineState;
+  decisionNote: string | null;
+  drawnAt: string | null;
+  createdAt: string;
+  receipt: { id: string; originalName: string; mimeType: string; sizeBytes: number; viewPath: string } | null;
+  // Left out of the custodian's response until the advance is settled.
+  checkSelected?: boolean;
+  checkOutcome?: ReceiptCheckOutcome | null;
+  checkNote?: string | null;
+};
+
+export type CashAdvanceRecord = {
+  id: string;
+  eventId: string;
+  expenseRequestId: string;
+  custodianId: string;
+  amount: string;
+  state: CashAdvanceState;
+  issueReference: string;
+  returnedAmount: string;
+  returnReference: string | null;
+  issuedAt: string;
+  submittedAt: string | null;
+  settledAt: string | null;
+  sendBackNote?: string | null;
+  lines: CashAdvanceLineRecord[];
+};
+
 export type ExpenseRecord = {
   id: string;
   amount: string;
@@ -438,6 +478,18 @@ export type ExpenseRecord = {
   description: string;
   state: ExpenseRecordState;
   paidAt: string | null;
+  // Direct payment details. All null for a record made by hand on an uncontrolled event.
+  paymentMethod: VendorPayoutMethod | "CASH_ADVANCE" | null;
+  transactionReference: string | null;
+  confirmedAt: string | null;
+  voidReason: string | null;
+  confirmedBy: ActorSummary | null;
+  invoice: {
+    invoiceNumber: string;
+    invoiceDate: string;
+    totalAmount: string;
+    documents: SupportingDocumentSummary[];
+  } | null;
   createdAt: string;
   updatedAt: string;
   event: EventSummary;
@@ -506,7 +558,7 @@ export type ReconciliationBreakdownLine = PublicFinancialSummaryBreakdownLine;
 
 export type ReconciliationWarning = {
   code: string;
-  severity: "info" | "warning";
+  severity: "info" | "warning" | "blocking";
   message: string;
   count?: number;
 };

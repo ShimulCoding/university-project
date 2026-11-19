@@ -19,6 +19,7 @@ import { cleanupStoredUploads, storeValidatedUploads } from "../../../utils/uplo
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
 import { eventsRepository } from "../../events/repositories/events.repository";
+import { publicRepository } from "../../public/repositories/public.repository";
 import { rolesRepository } from "../../roles/repositories/roles.repository";
 import {
   mapComplaintForReview,
@@ -155,6 +156,30 @@ function getActorComplaintRoleCode(
   return undefined;
 }
 
+// A concern can only target a line the public can see: the event's currently published summary.
+async function assertExpenseInPublishedSummary(eventId: string | undefined, expenseRecordId: string, db: DbClient) {
+  if (!eventId) {
+    throw new AppError(400, "A concern about an expense must name its event.");
+  }
+
+  const notFound = new AppError(404, "Expense line not found in the published summary.");
+  const summary = await publicRepository.findPublishedSummaryByEventLookup(eventId, db);
+  const lines = (summary?.payload as { expenseBreakdown?: unknown } | null)?.expenseBreakdown;
+  const listed =
+    Array.isArray(lines) &&
+    lines.some((line) => (line as { key?: unknown } | null)?.key === `expense-${expenseRecordId}`);
+
+  if (!listed) {
+    throw notFound;
+  }
+
+  const record = await db.expenseRecord.findFirst({ where: { id: expenseRecordId, eventId }, select: { id: true } });
+
+  if (!record) {
+    throw notFound;
+  }
+}
+
 async function getRoleIdByCode(roleCode: ComplaintRoutingRoleCode | undefined, db: DbClient) {
   if (!roleCode) {
     return undefined;
@@ -264,11 +289,15 @@ export const complaintsService = {
             throw new AppError(404, "Event not found.");
           }
         }
+        if (input.expenseRecordId) {
+          await assertExpenseInPublishedSummary(input.eventId, input.expenseRecordId, tx);
+        }
         const complaint = await (async () => {
           const createdComplaint = await complaintsRepository.createComplaint({
             subject: input.subject,
             description: input.description,
             eventId: input.eventId,
+            expenseRecordId: input.expenseRecordId,
             submittedById: actor.id,
           }, tx);
           await complaintsRepository.createRoutingHistory({

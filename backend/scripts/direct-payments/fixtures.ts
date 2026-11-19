@@ -124,6 +124,7 @@ export async function cleanupFixtures(): Promise<void> {
     { vendorInvoiceId: { in: invoices.map((i) => i.id) } },
     { expenseRecordId: { in: records.map((r) => r.id) } },
   ] } });
+  await prisma.complaint.deleteMany({ where: { OR: [{ eventId: { in: eventIds } }, { submittedById: { in: userIds } }] } });
   await prisma.financialIdempotency.deleteMany({ where: { eventId: { in: eventIds } } });
   await prisma.expenseRecord.deleteMany({ where: { eventId: { in: eventIds } } });
   await prisma.cashAdvanceLine.deleteMany({ where: { id: { in: lines.map((l) => l.id) } } });

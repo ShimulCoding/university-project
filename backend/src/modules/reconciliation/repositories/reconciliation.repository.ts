@@ -190,6 +190,10 @@ export const reconciliationRepository = {
         description: true,
         state: true,
         expenseRequestId: true,
+        paidAt: true,
+        paymentMethod: true,
+        vendorInvoice: { select: { vendor: { select: { legalName: true } } } },
+        cashAdvanceLine: { select: { merchantName: true } },
       },
     });
   },

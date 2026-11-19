@@ -11,6 +11,7 @@ type CreateComplaintData = {
   description: string;
   submittedById: string;
   eventId?: string | undefined;
+  expenseRecordId?: string | undefined;
 };
 
 type CreateComplaintRoutingData = {
@@ -211,6 +212,7 @@ export const complaintsRepository = {
         description: data.description.trim(),
         submittedById: data.submittedById,
         ...(data.eventId ? { eventId: data.eventId } : {}),
+        ...(data.expenseRecordId ? { expenseRecordId: data.expenseRecordId } : {}),
       },
       include: complaintDetailInclude,
     });

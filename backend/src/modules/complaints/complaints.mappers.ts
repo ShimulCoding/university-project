@@ -127,6 +127,7 @@ function buildSharedComplaintShape(complaint: ComplaintWithContext) {
     subject: complaint.subject,
     description: complaint.description,
     state: complaint.state,
+    expenseRecordId: complaint.expenseRecordId ?? null,
     createdAt: complaint.createdAt,
     updatedAt: complaint.updatedAt,
     event: mapEventSummary(complaint.event),

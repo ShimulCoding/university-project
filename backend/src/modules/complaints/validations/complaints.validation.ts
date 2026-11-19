@@ -20,6 +20,7 @@ export const complaintIdParamSchema = z.object({
 export const createComplaintSchema = z.object({
   body: z.object({
     eventId: z.string().cuid().optional(),
+    expenseRecordId: z.string().cuid().optional(),
     subject: z.string().trim().min(3).max(200),
     description: z.string().trim().min(10).max(5000),
   }),

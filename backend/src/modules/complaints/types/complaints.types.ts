@@ -11,6 +11,7 @@ export type ComplaintQueueFilters = PaginationInput & {
 
 export type CreateComplaintInput = {
   eventId?: string | undefined;
+  expenseRecordId?: string | undefined;
   subject: string;
   description: string;
 };

@@ -66,6 +66,9 @@ function parsePayload(value: Prisma.JsonValue | null): PublicFinancialSummaryPay
   };
 }
 
+const cuidShape = /^c[a-z0-9]{20,31}$/;
+const paymentTypes = ["BANK_TRANSFER", "BKASH", "NAGAD", "CASH"];
+
 function parseBreakdownLines(value: unknown): PublicFinancialSummaryBreakdownLine[] {
   if (!Array.isArray(value)) {
     return [];
@@ -85,6 +88,18 @@ function parseBreakdownLines(value: unknown): PublicFinancialSummaryBreakdownLin
         segment: String(record.segment ?? "OTHER"),
         amount: String(record.amount ?? "0.00"),
         recordCount: Number(record.recordCount ?? 0),
+        ...(typeof record.expenseRecordId === "string" && cuidShape.test(record.expenseRecordId)
+          ? { expenseRecordId: record.expenseRecordId }
+          : {}),
+        ...(typeof record.vendorName === "string" && record.vendorName.trim()
+          ? { vendorName: record.vendorName }
+          : {}),
+        ...(typeof record.paymentType === "string" && paymentTypes.includes(record.paymentType)
+          ? { paymentType: record.paymentType as PublicFinancialSummaryBreakdownLine["paymentType"] }
+          : {}),
+        ...(typeof record.paidOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(record.paidOn)
+          ? { paidOn: record.paidOn }
+          : {}),
       };
     })
     .filter((line): line is PublicFinancialSummaryBreakdownLine => line !== null);

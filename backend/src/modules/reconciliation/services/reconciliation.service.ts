@@ -25,6 +25,7 @@ import {
   countPossibleDuplicateReceipts,
   getDirectPaymentCloseBlockers,
 } from "../../direct-payments/close-blockers";
+import { dhakaDate } from "../../direct-payments/direct-payment-rules";
 import { eventsRepository } from "../../events/repositories/events.repository";
 import {
   getReconciliationPayload,
@@ -249,12 +250,25 @@ async function buildReconciliationPayload(
     const description = record.description.trim() || "Unspecified expense";
     const category = record.category.trim() || "Uncategorized";
 
+    const vendorName = record.vendorInvoice?.vendor.legalName ?? record.cashAdvanceLine?.merchantName;
+    // Only controlled events itemize payments; other events keep their existing payload shape.
+    const itemized =
+      event.directPaymentRequired && record.paymentMethod && record.paidAt && vendorName
+        ? {
+            expenseRecordId: record.id,
+            vendorName,
+            paymentType: record.paymentMethod === "CASH_ADVANCE" ? ("CASH" as const) : record.paymentMethod,
+            paidOn: dhakaDate(record.paidAt),
+          }
+        : {};
+
     expenseBreakdown.set(`expense-${record.id}`, {
       key: `expense-${record.id}`,
       label: description,
       segment: category,
       amount: decimalToMoney(record.amount),
       recordCount: 1,
+      ...itemized,
     });
   }
 

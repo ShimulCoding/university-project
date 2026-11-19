@@ -109,6 +109,9 @@ export async function cleanupFixtures(): Promise<void> {
   await prisma.cashAdvanceLine.deleteMany({ where: { id: { in: lines.map((l) => l.id) } } });
   await prisma.cashAdvance.deleteMany({ where: { id: { in: advances.map((a) => a.id) } } });
   await prisma.vendorInvoice.deleteMany({ where: { id: { in: invoices.map((i) => i.id) } } });
+  // Vendors are shared across events: remove the links first, then every vendor this run created.
+  await prisma.eventVendor.deleteMany({ where: { eventId: { in: eventIds } } });
+  await prisma.vendor.deleteMany({ where: { createdById: { in: userIds }, eventVendors: { none: {} }, invoices: { none: {} } } });
   await prisma.event.deleteMany({ where: { id: { in: eventIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   eventIds.length = 0;

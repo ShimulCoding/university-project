@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { SummaryPdfDownloadButton } from "@/components/public/summary-pdf-download-button";
 import { getPublicFinancialSummary } from "@/lib/api/public";
 import { ApiError } from "@/lib/api/shared";
+import { expenseLineDetails } from "@/lib/direct-payments";
 import { formatDate, formatEnumLabel, formatMoney } from "@/lib/format";
 import { PublicPageShell } from "@/components/shell/public-page-shell";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +57,7 @@ export default async function PublicFinancialSummaryDetailsPage({
     const summary = await getPublicFinancialSummary(eventLookup);
     const collected = Number(summary.totals.collected);
     const spent = Number(summary.totals.spent);
+    const itemizedLines = (summary.payload?.expenseBreakdown ?? []).filter((line) => line.expenseRecordId);
     const spentShare = collected > 0 ? Math.min(100, (spent / collected) * 100) : 0;
 
     return (
@@ -149,6 +151,52 @@ export default async function PublicFinancialSummaryDetailsPage({
                   </Table>
                 </div>
               </div>
+
+              {itemizedLines.length > 0 ? (
+                <div>
+                  <h2 className="font-display text-4xl leading-none">Itemized spending</h2>
+                  <p className="mt-2 max-w-[62ch] text-base leading-7 text-muted-foreground">
+                    Each expense paid for this event. If something looks wrong, tell us about that line.
+                  </p>
+                  <div className="mt-5">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Item</TableHead>
+                          <TableHead>Category</TableHead>
+                          <TableHead>Vendor or merchant</TableHead>
+                          <TableHead>Paid by</TableHead>
+                          <TableHead>Paid on</TableHead>
+                          <TableHead className="text-right">Amount</TableHead>
+                          <TableHead>Concern</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {itemizedLines.map((line) => {
+                          const details = expenseLineDetails(line, summary.event.id);
+                          return (
+                            <TableRow key={line.key}>
+                              <TableCell className="font-semibold">{line.label}</TableCell>
+                              <TableCell>{line.segment}</TableCell>
+                              <TableCell>{details.vendor ?? "Not recorded"}</TableCell>
+                              <TableCell>{details.paymentType ?? "Not recorded"}</TableCell>
+                              <TableCell className="whitespace-nowrap">{details.paidOn ? formatDate(details.paidOn) : "Not recorded"}</TableCell>
+                              <TableCell className="print-money whitespace-nowrap text-right font-bold">{formatMoney(line.amount)}</TableCell>
+                              <TableCell>
+                                {details.concernHref ? (
+                                  <Link href={details.concernHref} className="focus-ring whitespace-nowrap rounded-sm font-semibold underline underline-offset-4">
+                                    Report a concern<span className="sr-only"> about {line.label}</span>
+                                  </Link>
+                                ) : null}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              ) : null}
 
               <IncomePieChart
                 title="Where the money came from"

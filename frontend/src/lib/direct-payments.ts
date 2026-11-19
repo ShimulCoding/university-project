@@ -1,4 +1,5 @@
 import { sumExactMoney } from "./format";
+import type { PublicFinancialSummaryBreakdownLine } from "../types";
 
 const vendorStateLabels: Record<string, string> = {
   PROPOSED: "Waiting for finance check",
@@ -12,6 +13,7 @@ const paymentMethodLabels: Record<string, string> = {
   BKASH: "bKash",
   NAGAD: "Nagad",
   CASH_ADVANCE: "Cash advance",
+  CASH: "Cash",
 };
 
 export function vendorStateLabel(state: string) {
@@ -64,4 +66,16 @@ const blockerActions: Record<string, string> = {
 
 export function blockerActionLabel(code: string): string {
   return blockerActions[code] ?? "Resolve this before finalizing";
+}
+
+// What a published expense line adds on the public page. Older summaries carry none of it.
+export function expenseLineDetails(line: PublicFinancialSummaryBreakdownLine, eventId: string) {
+  return {
+    vendor: line.vendorName ?? null,
+    paymentType: line.paymentType ? paymentMethodLabel(line.paymentType) : null,
+    paidOn: line.paidOn ?? null,
+    concernHref: line.expenseRecordId
+      ? `/complaints/new?eventId=${encodeURIComponent(eventId)}&expenseRecordId=${encodeURIComponent(line.expenseRecordId)}`
+      : null,
+  };
 }

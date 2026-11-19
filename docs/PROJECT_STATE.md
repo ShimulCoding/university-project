@@ -202,3 +202,11 @@
 - The project audit suite passed 80 checks; flow, finance, governance, event-scope and existing demo-runtime checks passed without reseeding the existing database.
 - Screenshots were inspected locally. Screenshot output is ignored and is not committed. Microsoft Edge was the browser used; physical devices, other browser engines, assistive-technology certification and production deployment remain outside this verification.
 - Registry-enabled production dependency audit remains clear. Full audit remains nonzero for the seven previously documented development entries associated with `braces`; no forced downgrade/major migration was performed.
+
+## Direct Vendor Payment (2026-11-19)
+
+- Finance pays approved vendors directly. `ExpenseRecord` stays the single spending ledger and events carry `directPaymentRequired` (existing events exempt). See `architecture-decisions.md` section 8 and `superpowers/specs/2026-11-19-direct-vendor-payment-design.md`.
+- The public summary lists each published expense line with item, category, amount, payment date, payment type and vendor or merchant, with a "Report a concern" link that opens the complaint form for that line. Older summaries render as before.
+- Verification commands: backend `verify:direct-payment-rules`, `verify:direct-payments` (serial, needs a disposable database), frontend `verify:direct-payment-ui`. Never run the payment suites against a real database.
+- Verified: direct-payment rules 10/10, direct-payment suites 170/170, project audit (81 checks), finance, event-workspaces (96 checks) and financial replay (62 checks) against an isolated local database; frontend client, PDF, UI and direct-payment UI (15 tests) checks, type check, lint on touched files and production build.
+- Not verified: no page was rendered in a browser and no browser interaction was run for the new screens; sign-in return from the concern link was reasoned from the existing flow (the query string stays on the page), not exercised; the browser design suite was not re-run; no deployment, and production migrations were not applied.

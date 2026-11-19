@@ -66,6 +66,10 @@ export type PublicFinancialSummaryBreakdownLine = {
   segment: string;
   amount: string;
   recordCount: number;
+  expenseRecordId?: string;
+  vendorName?: string;
+  paymentType?: "BANK_TRANSFER" | "BKASH" | "NAGAD" | "CASH";
+  paidOn?: string;
 };
 
 export type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger";

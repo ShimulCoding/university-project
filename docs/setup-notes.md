@@ -165,6 +165,16 @@ npm run verify:event-workspaces --workspace backend
 
 This creates temporary uniquely named accounts/events/evidence and removes its own fixtures. It does not require demo reseeding. It verifies role and document isolation, governance concurrency, account/profile authorization and request return/edit/resubmit behavior.
 
+Direct vendor payment checks run against an isolated local database only (never a real or shared one). Point the backend environment at a disposable, migrated database with the role catalog initialized, then run:
+
+```powershell
+npm run verify:direct-payment-rules --workspace backend
+npm run verify:direct-payments --workspace backend
+npm run verify:direct-payment-ui --workspace frontend
+```
+
+The payment suites create their own fixtures and run one file at a time. The frontend check needs no database.
+
 To add eight rendered frontend checks, start the built backend and frontend, then run:
 
 ```powershell

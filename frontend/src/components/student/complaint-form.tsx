@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 type ComplaintFieldErrors = Partial<Record<"eventId" | "subject" | "description" | "evidence", string>>;
 
-export function ComplaintForm({ events }: { events: PublicEvent[] }) {
+export function ComplaintForm({ events, expenseRecordId = "", expenseLabel = null }: { events: PublicEvent[]; expenseRecordId?: string; expenseLabel?: string | null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -66,6 +66,11 @@ export function ComplaintForm({ events }: { events: PublicEvent[] }) {
       formData.set("eventId", selectedEventId);
     }
 
+    // The concern is about one published expense line; the backend checks it belongs to the event.
+    if (expenseRecordId && selectedEventId) {
+      formData.set("expenseRecordId", expenseRecordId);
+    }
+
     try {
       setIsSubmitting(true);
       setErrorMessage(null);
@@ -99,6 +104,11 @@ export function ComplaintForm({ events }: { events: PublicEvent[] }) {
       </CardHeader>
       <CardContent>
         <form ref={formRef} className="grid gap-5" onSubmit={handleSubmit}>
+          {expenseRecordId ? (
+            <p className="rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm leading-6">
+              This concern is about {expenseLabel ? <strong>{expenseLabel}</strong> : "one expense line"} on the published financial summary. Describe what looks wrong with it.
+            </p>
+          ) : null}
           <Field
             label="Related event"
             description="Optional. Choose an event if your complaint is tied to a specific activity."

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { advanceBalance, blockerActionLabel, canReviewVendor, needsLowestQuoteJustification, paymentMethodLabel, quotationsRequired, vendorStateLabel } from "../src/lib/direct-payments";
+import type { PublicFinancialSummaryBreakdownLine } from "../src/types";
+import { advanceBalance, blockerActionLabel, canReviewVendor, expenseLineDetails, needsLowestQuoteJustification, paymentMethodLabel, quotationsRequired, vendorStateLabel } from "../src/lib/direct-payments";
 
 test("three quotations start at the threshold", () => {
   assert.equal(quotationsRequired("9999.99", "0.00"), 1);
@@ -73,4 +74,26 @@ test("each close blocker names the next action", () => {
   assert.equal(blockerActionLabel("EXPENSE_REQUEST_AWAITING_DECISION"), "Decide the expense requests still waiting");
   assert.equal(blockerActionLabel("APPROVED_REQUEST_UNRESOLVED"), "Pay or close out each approved request");
   assert.equal(blockerActionLabel("SOMETHING_NEW"), "Resolve this before finalizing");
+});
+
+const olderLine: PublicFinancialSummaryBreakdownLine = { key: "expense-1", label: "Tea", segment: "Food", amount: "10.00", recordCount: 1 };
+const itemizedLine: PublicFinancialSummaryBreakdownLine = { ...olderLine, expenseRecordId: "c1", vendorName: "Rahim Traders", paymentType: "BKASH", paidOn: "2026-11-19" };
+
+test("an older summary line has no extra details", () => {
+  assert.deepEqual(expenseLineDetails(olderLine, "e1"), { vendor: null, paymentType: null, paidOn: null, concernHref: null });
+});
+
+test("an itemized line links to a concern about it", () => {
+  const details = expenseLineDetails(itemizedLine, "e1");
+  assert.match(details.concernHref!, /expenseRecordId=c1/);
+  assert.equal(details.concernHref, "/complaints/new?eventId=e1&expenseRecordId=c1");
+  assert.equal(details.vendor, "Rahim Traders");
+  assert.equal(details.paymentType, "bKash");
+  assert.equal(details.paidOn, "2026-11-19");
+});
+
+test("cash reads as Cash and ids are encoded in the link", () => {
+  const details = expenseLineDetails({ ...itemizedLine, expenseRecordId: "a b&c", paymentType: "CASH" }, "e/1");
+  assert.equal(details.paymentType, "Cash");
+  assert.equal(details.concernHref, "/complaints/new?eventId=e%2F1&expenseRecordId=a%20b%26c");
 });

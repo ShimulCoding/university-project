@@ -1,6 +1,8 @@
 import { AlertTriangle, FileWarning } from "lucide-react";
 
 import { apiOptions } from "@/lib/api/list";
+import { getPublicFinancialSummary } from "@/lib/api/public";
+import { formatMoney } from "@/lib/format";
 import type { PublicEvent } from "@/types";
 import { getCurrentUser, listMyComplaints } from "@/lib/api/student";
 import { ApiError } from "@/lib/api/shared";
@@ -15,9 +17,28 @@ import { StatePanel } from "@/components/ui/state-panel";
 
 export const dynamic = "force-dynamic";
 
-export default async function ComplaintSubmissionPage() {
+export default async function ComplaintSubmissionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ expenseRecordId?: string | string[]; eventId?: string | string[] }>;
+}) {
+  const query = await searchParams;
+  const expenseRecordId = typeof query.expenseRecordId === "string" ? query.expenseRecordId : "";
+  const queryEventId = typeof query.eventId === "string" ? query.eventId : "";
   try {
     const [user, events] = await Promise.all([getCurrentUser(), apiOptions<PublicEvent>("/events", "events")]);
+    // Name the expense line from the published summary; the form still works if it cannot be found.
+    let expenseLabel: string | null = null;
+    const concernEvent = expenseRecordId ? events.find((event) => event.id === queryEventId) : undefined;
+    if (concernEvent) {
+      try {
+        const summary = await getPublicFinancialSummary(concernEvent.slug);
+        const line = summary.payload?.expenseBreakdown.find((item) => item.expenseRecordId === expenseRecordId);
+        if (line) expenseLabel = `${line.label}, ${formatMoney(line.amount)} (${concernEvent.title})`;
+      } catch {
+        expenseLabel = null;
+      }
+    }
     const complaints = user ? await listMyComplaints() : [];
 
     return (
@@ -46,7 +67,7 @@ export default async function ComplaintSubmissionPage() {
                   description="Complaint submission requires a private session because evidence, routing history, and complaint details are protected."
                 />
               ) : (
-                <ComplaintForm events={events} />
+                <ComplaintForm events={events} expenseRecordId={expenseRecordId} expenseLabel={expenseLabel} />
               )}
             </div>
 

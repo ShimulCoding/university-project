@@ -65,3 +65,10 @@
 - Shimul commits with explicit `--author="Shimul <shimulc17@gmail.com>"`
 - Nayem commits with explicit `--author`
 - `main` stays stable and short-lived branches are recommended for larger work
+
+## 8. Direct Vendor Payment
+- Finance pays approved vendors directly; organizers no longer receive cash for spending. A cash advance is the controlled exception and must be settled.
+- `ExpenseRecord` stays the single spending ledger. Payments, advances and reconciliation all post to it, so public summaries and reports keep one source of truth.
+- Each event has `directPaymentRequired`. New events default to direct payment; existing events are exempt and keep their earlier workflow.
+- Published expense lines show item, category, amount, payment date, payment type and vendor or merchant. Payout accounts, transaction references, phone numbers and custodian names are never public. Signed-in students can raise a complaint on one published line.
+- Design and rules: `superpowers/specs/2026-11-19-direct-vendor-payment-design.md`.

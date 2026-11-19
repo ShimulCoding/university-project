@@ -35,7 +35,7 @@ import type { StoredUpload } from "../../../utils/upload-utils";
 import { auditService } from "../../audit/services/audit.service";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
-import { assertControlledEvent } from "../direct-payments.access";
+import { assertBooksOpen, assertControlledEvent } from "../direct-payments.access";
 import { directPaymentInclude, mapDirectPayment } from "../direct-payments.mappers";
 import { dhakaDate, fitsWithinLimit, normalizeReference } from "../direct-payment-rules";
 
@@ -165,7 +165,7 @@ async function createPayment(
   const request = await tx.expenseRequest.findUnique({
     where: { id: input.expenseRequestId },
     include: {
-      event: { select: { directPaymentRequired: true } },
+      event: { select: { directPaymentRequired: true, status: true } },
       eventVendor: { include: { vendor: true } },
       approvalDecisions: {
         where: { decision: ApprovalDecisionType.APPROVED },
@@ -177,6 +177,7 @@ async function createPayment(
   });
   if (!request || request.eventId !== eventId) throw new AppError(403, financeOnly);
   assertControlledEvent(request.event);
+  assertBooksOpen(request.event);
 
   const [approval] = request.approvalDecisions;
   if (request.state !== RequestState.APPROVED || request.route !== ExpenseRoute.VENDOR || !approval) {
@@ -381,8 +382,9 @@ export const paymentsService = {
       if (payment.cashAdvanceLineId) throw new AppError(409, "A cash advance receipt cannot be rejected here.");
       if (!payment.vendorInvoiceId) throw new AppError(409, "Only a vendor payment can be rejected here.");
       if (payment.state === ExpenseRecordState.VOIDED) throw new AppError(409, "This payment is already voided.");
+      assertBooksOpen(await tx.event.findUniqueOrThrow({ where: { id: payment.eventId }, select: { status: true } }));
 
-      await tx.expenseRecord.update({ where: { id: payment.id }, data: { state: ExpenseRecordState.VOIDED } });
+      await tx.expenseRecord.update({ where: { id: payment.id }, data: { state: ExpenseRecordState.VOIDED, voidReason: reason } });
       // The proof row stays as history; releasing its hash lets the true file back onto the corrected payment.
       const released = await tx.supportingDocument.updateMany({
         where: { expenseRecordId: payment.id, contentSha256: { not: null } },

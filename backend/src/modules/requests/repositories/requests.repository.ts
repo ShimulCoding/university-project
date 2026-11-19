@@ -34,6 +34,7 @@ type CreateSupportingDocumentData = {
 type UpdateExpenseRecordStateData = {
   state: ExpenseRecordState;
   paidAt?: Date | null | undefined;
+  voidReason?: string | undefined;
 };
 
 function buildRequestWhere(filters: RequestFilters): Prisma.BudgetRequestWhereInput {
@@ -387,8 +388,17 @@ export const requestsRepository = {
       data: {
         state: input.state,
         ...(input.paidAt !== undefined ? { paidAt: input.paidAt } : {}),
+        ...(input.voidReason !== undefined ? { voidReason: input.voidReason } : {}),
       },
       include: expenseRecordDetailInclude,
+    });
+  },
+
+  // The proof row stays as history; releasing its hash lets the true file back onto the corrected payment.
+  releaseExpenseRecordEvidence(expenseRecordId: string, db: DbClient = prisma) {
+    return db.supportingDocument.updateMany({
+      where: { expenseRecordId, contentSha256: { not: null } },
+      data: { contentSha256: null },
     });
   },
 };

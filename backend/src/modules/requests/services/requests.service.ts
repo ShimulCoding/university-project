@@ -801,15 +801,18 @@ export const requestsService = {
       if (existingRecord.state === ExpenseRecordState.VOIDED) {
         throw new AppError(409, "Expense record is already voided.");
       }
-      if (existingRecord.event.directPaymentRequired && existingRecord.state !== ExpenseRecordState.RECORDED) {
+      const controlled = existingRecord.event.directPaymentRequired;
+      if (controlled && existingRecord.state !== ExpenseRecordState.RECORDED) {
         throw new AppError(409, "A confirmed payment can only be rejected by the approver.");
       }
       const staleReason = `Settled expense record ${existingRecord.id} was voided; reconciliation must be regenerated.`;
       const staledAt = new Date();
-      const { record, staleReportCount } = await (async () => {
+      const { record, staleReportCount, releasedProofHashes } = await (async () => {
         const voidedRecord = await requestsRepository.updateExpenseRecordState(expenseRecordId, {
           state: ExpenseRecordState.VOIDED,
+          ...(controlled ? { voidReason: input.reason } : {}),
         }, tx);
+        const released = controlled ? await requestsRepository.releaseExpenseRecordEvidence(expenseRecordId, tx) : null;
         const staleResult = await reconciliationRepository.markReportsStaleForEvent({
             eventId: existingRecord.eventId,
             reason: staleReason,
@@ -818,6 +821,7 @@ export const requestsService = {
         return {
           record: voidedRecord,
           staleReportCount: staleResult.count,
+          releasedProofHashes: released?.count,
         };
       })();
       await auditService.record({
@@ -832,6 +836,7 @@ export const requestsService = {
           nextState: record.state,
           reason: input.reason,
           staleReconciliationReports: staleReportCount,
+          ...(releasedProofHashes !== undefined ? { releasedProofHashes } : {}),
         },
         ...auditMetadata,
       }, tx);

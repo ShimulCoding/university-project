@@ -72,6 +72,7 @@ export function mapDirectPayment(row: DirectPaymentRow) {
     recordedById: row.recordedById,
     confirmedById: row.confirmedById,
     confirmedAt: row.confirmedAt,
+    voidReason: row.voidReason,
     createdAt: row.createdAt,
     proofDocument: mapPaymentDocument(row.documents[0]),
     invoice: invoice

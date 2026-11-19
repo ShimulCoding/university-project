@@ -114,6 +114,7 @@ test("finance records a payment that does not count yet", async () => {
   const payment = await paid(team, id);
   assert.equal(payment.state, "RECORDED");
   assert.equal(payment.amount, "1000.00");
+  assert.equal((payment as { voidReason?: string | null }).voidReason, null, "a live payment has no void reason");
   const row = await prisma.expenseRecord.findUniqueOrThrow({ where: { id: payment.id } });
   assert.equal(row.category, "Stage", "the category comes from the expense request");
   assert.equal(row.expenseRequestId, id);
@@ -322,20 +323,23 @@ test("the same reference may be used by another payment method", async () => {
   await paid(team, bkash.id, { transactionReference: reference, paymentMethod: "BKASH" });
 });
 
+// Nothing here is simulated: the refusal can only come from the database's partial unique index.
 test("simultaneous duplicate references give one payment and a clear refusal", async () => {
   const team = await createControlledEvent();
-  const first = await approvedRequest(team);
-  const second = await approvedRequest(team);
-  const reference = `TRX-${unique()}`;
-  const before = storedFileCount();
-  const results = await Promise.all([
-    pay(team.finance, paymentForm(first.id, { transactionReference: reference })),
-    pay(team.finance, paymentForm(second.id, { transactionReference: reference })),
-  ]);
-  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409], JSON.stringify(results.map((r) => r.body)));
-  const refused = results.find((r) => r.status === 409)!;
-  assert.match(refused.body.message, /transaction reference|changed concurrently/i);
-  assert.equal(storedFileCount(), before + 2, "the refused payment leaves no file behind");
+  for (let round = 1; round <= 5; round += 1) {
+    const first = await approvedRequest(team);
+    const second = await approvedRequest(team);
+    const reference = `TRX-${unique()}`;
+    const before = storedFileCount();
+    const results = await Promise.all([
+      pay(team.finance, paymentForm(first.id, { transactionReference: reference })),
+      pay(team.finance, paymentForm(second.id, { transactionReference: reference })),
+    ]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [201, 409], JSON.stringify(results.map((r) => r.body)));
+    assert.match(results.find((r) => r.status === 409)!.body.message, /transaction reference/i);
+    assert.equal(storedFileCount(), before + 2, "the refused payment leaves no file behind");
+    assert.equal(await prisma.expenseRecord.count({ where: { normalizedTransactionReference: normalizeReference(reference) } }), 1);
+  }
 });
 
 test("simultaneous use of one invoice number or file gives one payment", async () => {
@@ -525,6 +529,8 @@ test("rejecting frees the reference for correction", async () => {
   const rejected = await reject(team.approver, payment.id);
   assert.equal(rejected.status, 200, JSON.stringify(rejected.body));
   assert.equal(rejected.body.payment.state, "VOIDED");
+  assert.equal(rejected.body.payment.voidReason, "Reference does not match the statement", "the response carries the reason");
+  assert.equal((await prisma.expenseRecord.findUniqueOrThrow({ where: { id: payment.id } })).voidReason, "Reference does not match the statement");
   const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "direct_payments.reject", entityId: payment.id } });
   assert.equal((audit.context as { reason?: string }).reason, "Reference does not match the statement");
   const proof = await prisma.supportingDocument.findUniqueOrThrow({ where: { id: payment.proofDocument.id } });
@@ -590,6 +596,68 @@ test("old expense routes are closed for controlled events", async () => {
   assert.equal((await api(team.finance, "POST", `/requests/expense-records/${recorded.id}/void`, { reason: "Recorded by mistake" })).status, 200, "void still works before confirmation");
 });
 
+test("voiding a recorded payment frees its proof and reference for correction", async () => {
+  const team = await createControlledEvent();
+  const { id } = await approvedRequest(team);
+  const reference = `TRX-${unique()}`;
+  const invoiceNumber = `INV-${unique()}`;
+  const proofFile = `%voided-proof-${randomUUID()}`;
+  const payment = await paid(team, id, { transactionReference: reference, invoiceNumber, paymentProof: pdf(proofFile) });
+  const voided = await api(team.finance, "POST", `/requests/expense-records/${payment.id}/void`, { reason: "Typed the wrong amount" });
+  assert.equal(voided.status, 200, JSON.stringify(voided.body));
+  const row = await prisma.expenseRecord.findUniqueOrThrow({ where: { id: payment.id } });
+  assert.equal(row.state, "VOIDED");
+  assert.equal(row.voidReason, "Typed the wrong amount");
+  const proof = await prisma.supportingDocument.findUniqueOrThrow({ where: { id: payment.proofDocument.id } });
+  assert.equal(proof.contentSha256, null, "the voided proof releases its hash and keeps its row");
+  const corrected = await paid(team, id, { transactionReference: reference, invoiceNumber, paymentProof: pdf(proofFile), invoiceDocument: null });
+  assert.equal(corrected.state, "RECORDED");
+  assert.equal(corrected.invoice.id, payment.invoice.id);
+});
+
+test("closed books refuse payments and rejections", async () => {
+  for (const status of ["CLOSED", "ARCHIVED"] as const) {
+    const team = await createControlledEvent();
+    const { id } = await approvedRequest(team);
+    const payment = await paid(team, id, { invoiceTotal: "400.00", amount: "400.00" });
+    await prisma.event.update({ where: { id: team.eventId }, data: { status } });
+    const files = storedFileCount();
+    const refused = await pay(team.finance, paymentForm(id, { amount: "100.00" }));
+    assert.equal(refused.status, 409, `${status}: ${JSON.stringify(refused.body)}`);
+    assert.match(refused.body.message, /closed|archived/i);
+    assert.equal(storedFileCount(), files, "a refused payment leaves no file behind");
+    const rejected = await reject(team.approver, payment.id);
+    assert.equal(rejected.status, 409, `${status}: ${JSON.stringify(rejected.body)}`);
+    assert.match(rejected.body.message, /closed|archived/i);
+    const row = await prisma.expenseRecord.findUniqueOrThrow({ where: { id: payment.id } });
+    assert.equal(row.state, "RECORDED");
+    assert.equal(row.voidReason, null);
+    assert.notEqual((await prisma.supportingDocument.findUniqueOrThrow({ where: { id: payment.proofDocument.id } })).contentSha256, null, "a refused rejection keeps the proof hash");
+  }
+});
+
+test("a retry still returns the original after the books close", async () => {
+  const team = await createControlledEvent();
+  const { id } = await approvedRequest(team);
+  const key = randomUUID();
+  const fields = { invoiceDocument: pdf(`invoice-${key}`), paymentProof: pdf(`proof-${key}`), invoiceNumber: `INV-${key.slice(0, 8)}`, transactionReference: `TRX-${key.slice(0, 8)}`, paidAt: new Date().toISOString() };
+  const first = await pay(team.finance, paymentForm(id, fields), key);
+  assert.equal(first.status, 201, JSON.stringify(first.body));
+  await prisma.event.update({ where: { id: team.eventId }, data: { status: "CLOSED" } });
+  const retry = await pay(team.finance, paymentForm(id, fields), key);
+  assert.equal(retry.status, 201, JSON.stringify(retry.body));
+  assert.equal(retry.body.payment.id, first.body.payment.id);
+});
+
+test("a completed event stays open for payments", async () => {
+  const team = await createControlledEvent();
+  const { id } = await approvedRequest(team);
+  await prisma.event.update({ where: { id: team.eventId }, data: { status: "COMPLETED" } });
+  const payment = await paid(team, id);
+  const rejected = await reject(team.approver, payment.id);
+  assert.equal(rejected.status, 200, JSON.stringify(rejected.body));
+});
+
 test("uncontrolled events keep the old expense routes", async () => {
   const team = await createControlledEvent();
   await prisma.event.update({ where: { id: team.eventId }, data: { directPaymentRequired: false } });
@@ -604,6 +672,7 @@ test("uncontrolled events keep the old expense routes", async () => {
   const settled = await api(team.finance, "POST", `/requests/expense-records/${created.body.expenseRecord.id}/settle`, {});
   assert.equal(settled.status, 200, JSON.stringify(settled.body));
   assert.equal((await api(team.finance, "POST", `/requests/expense-records/${created.body.expenseRecord.id}/void`, { reason: "Entered twice" })).status, 200);
+  assert.equal((await prisma.expenseRecord.findUniqueOrThrow({ where: { id: created.body.expenseRecord.id } })).voidReason, null, "uncontrolled voids keep today's behaviour");
 });
 
 test("invoice documents respect event scope", async () => {

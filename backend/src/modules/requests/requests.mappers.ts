@@ -59,6 +59,7 @@ export const expenseRequestDetailInclude = Prisma.validator<Prisma.ExpenseReques
       title: true,
       slug: true,
       status: true,
+      directPaymentRequired: true,
     },
   },
   requestedBy: {
@@ -89,6 +90,21 @@ export const expenseRequestDetailInclude = Prisma.validator<Prisma.ExpenseReques
     orderBy: {
       createdAt: "desc",
     },
+  },
+  // Vendor name only: payout account details never travel on the request response.
+  eventVendor: {
+    select: { id: true, state: true, vendor: { select: { legalName: true } } },
+  },
+  quotations: {
+    select: {
+      id: true,
+      supplierName: true,
+      amount: true,
+      selected: true,
+      createdAt: true,
+      documents: { select: safeSupportingDocumentSelect },
+    },
+    orderBy: { createdAt: "asc" },
   },
 });
 
@@ -214,6 +230,19 @@ export function mapExpenseRequest(request: ExpenseRequestWithContext) {
     purpose: request.purpose,
     justification: request.justification ?? null,
     state: request.state,
+    route: request.route,
+    lowestQuoteJustification: request.lowestQuoteJustification,
+    eventVendor: request.eventVendor
+      ? { id: request.eventVendor.id, state: request.eventVendor.state, vendor: { legalName: request.eventVendor.vendor.legalName } }
+      : null,
+    quotations: request.quotations.map((quotation) => ({
+      id: quotation.id,
+      supplierName: quotation.supplierName,
+      amount: quotation.amount.toString(),
+      selected: quotation.selected,
+      createdAt: quotation.createdAt,
+      document: quotation.documents[0] ? mapSafeDocument(quotation.documents[0]) : null,
+    })),
     createdAt: request.createdAt,
     updatedAt: request.updatedAt,
     event: mapEventSummary(request.event),

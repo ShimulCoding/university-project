@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { DocumentCategory } from "@prisma/client";
 
 import { storageProvider } from "../storage";
@@ -11,6 +13,8 @@ export type StoredUpload = {
   sizeBytes: number;
   storedName: string;
   relativePath: string;
+  // SHA-256 of the stored bytes; only direct-payment flows persist it.
+  contentSha256: string;
 };
 
 type UploadRule = {
@@ -95,6 +99,7 @@ export async function storeValidatedUpload(
     sizeBytes: file.size,
     storedName: storedFile.storedName,
     relativePath: storedFile.relativePath,
+    contentSha256: createHash("sha256").update(file.buffer).digest("hex"),
   };
 }
 

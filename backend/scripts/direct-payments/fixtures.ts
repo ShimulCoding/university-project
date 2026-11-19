@@ -5,6 +5,7 @@ import { EventStatus, RoleCode } from "@prisma/client";
 import { createApp } from "../../src/app";
 import { env } from "../../src/config/env";
 import { prisma } from "../../src/config/prisma";
+import { storageProvider } from "../../src/storage";
 import { signAccessToken } from "../../src/utils/tokens";
 import type { AuthenticatedUser } from "../../src/types/auth";
 import { createFixtureMfa } from "../helpers/mfa-fixtures";
@@ -22,7 +23,7 @@ function assertLocalDatabase() {
   assert(env.NODE_ENV !== "production" && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(env.DATABASE_URL).hostname), "Local database required");
 }
 
-async function createActor(label: string, eventId: string, roleCode: RoleCode | "SYSTEM_ADMIN" | "GENERAL_STUDENT"): Promise<Actor> {
+export async function createActor(label: string, eventId: string, roleCode: RoleCode | "SYSTEM_ADMIN" | "GENERAL_STUDENT"): Promise<Actor> {
   assertLocalDatabase();
   const user = await prisma.user.create({ data: { fullName: `Direct payment ${label}`, email: `dp-${label}-${randomUUID()}-${run}@example.invalid`, passwordHash: "fixture-not-a-login" } });
   userIds.push(user.id);
@@ -104,6 +105,13 @@ export async function cleanupFixtures(): Promise<void> {
   const advances = await prisma.cashAdvance.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } });
   const lines = await prisma.cashAdvanceLine.findMany({ where: { cashAdvanceId: { in: advances.map((a) => a.id) } }, select: { id: true } });
   const invoices = await prisma.vendorInvoice.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } });
+  // Request and quotation documents cascade with their parents, so remove the stored files first.
+  const requests = await prisma.expenseRequest.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } });
+  const stored = await prisma.supportingDocument.findMany({
+    where: { OR: [{ expenseRequestId: { in: requests.map((r) => r.id) } }, { expenseQuotation: { expenseRequestId: { in: requests.map((r) => r.id) } } }] },
+    select: { relativePath: true },
+  });
+  await Promise.all(stored.map((doc) => storageProvider.removeFile(doc.relativePath).catch(() => undefined)));
   await prisma.supportingDocument.deleteMany({ where: { OR: [{ cashAdvanceLineId: { in: lines.map((l) => l.id) } }, { vendorInvoiceId: { in: invoices.map((i) => i.id) } }] } });
   await prisma.expenseRecord.deleteMany({ where: { eventId: { in: eventIds } } });
   await prisma.cashAdvanceLine.deleteMany({ where: { id: { in: lines.map((l) => l.id) } } });

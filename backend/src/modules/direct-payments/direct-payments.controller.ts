@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 
 import { getRequestMetadata } from "../../utils/request-metadata";
+import { expenseRoutesService } from "./services/expense-routes.service";
 import { vendorsService } from "./services/vendors.service";
 
 export const directPaymentsController = {
@@ -37,5 +38,31 @@ export const directPaymentsController = {
       getRequestMetadata(request),
     );
     response.status(200).json({ eventVendor });
+  },
+
+  async setRoute(request: Request, response: Response) {
+    const expenseRequest = await expenseRoutesService.setRoute(
+      request.auth!.user,
+      String(request.params.expenseRequestId),
+      request.body,
+      getRequestMetadata(request),
+    );
+    response.status(200).json({ expenseRequest });
+  },
+
+  async addQuotation(request: Request, response: Response) {
+    const quotation = await expenseRoutesService.addQuotation(
+      request.auth!.user,
+      String(request.params.expenseRequestId),
+      request.body,
+      request.file,
+      getRequestMetadata(request),
+    );
+    response.status(201).json({ quotation });
+  },
+
+  async deleteQuotation(request: Request, response: Response) {
+    await expenseRoutesService.deleteQuotation(request.auth!.user, String(request.params.quotationId), getRequestMetadata(request));
+    response.status(200).json({ deleted: true });
   },
 };

@@ -24,6 +24,7 @@ import { sanitizeNullableText } from "../../../utils/text-utils";
 import { cleanupStoredUploads, storeValidatedUploads } from "../../../utils/upload-utils";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
+import { assertExpenseRequestReadyToSubmit } from "../../direct-payments/services/expense-routes.service";
 import { eventsRepository } from "../../events/repositories/events.repository";
 import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
 import {
@@ -117,7 +118,7 @@ function assertRequestAccess(
   assertInternalFinanceReadPermissions(viewer, eventId);
 }
 
-function assertRequestOwnership(
+export function assertRequestOwnership(
   viewer: AuthenticatedUser,
   eventId: string,
   requestedById: string | null | undefined,
@@ -129,7 +130,7 @@ function assertRequestOwnership(
   assertRequestSubmissionPermissions(viewer, eventId);
 }
 
-function assertEditableRequestState(state: RequestState) {
+export function assertEditableRequestState(state: RequestState) {
   if (state !== RequestState.DRAFT && state !== RequestState.RETURNED) {
     throw new AppError(409, "Only draft or returned requests can be changed.");
   }
@@ -422,12 +423,17 @@ export const requestsService = {
     const storedUploads = await storeValidatedUploads(files, { category: DocumentCategory.SUPPORTING_DOCUMENT, destinationDir: documentDirectories.SUPPORTING_DOCUMENT, rule: uploadRules.SUPPORTING_DOCUMENT });
     try {
       return await governanceTransaction(async (tx) => {
-        if (!files || files.length === 0) {
-          throw new AppError(400, "Expense requests require at least one supporting document.");
-        }
         const event = await eventsRepository.findById(input.eventId, tx);
         if (!event) {
           throw new AppError(404, "Event not found.");
+        }
+        if (event.directPaymentRequired) {
+          // A controlled request needs its route and quotations first, so it can only start as a draft.
+          if (input.submit !== false) {
+            throw new AppError(409, "Create a draft, choose its payment route, then submit it.");
+          }
+        } else if (!files || files.length === 0) {
+          throw new AppError(400, "Expense requests require at least one supporting document.");
         }
         assertRequestSubmissionPermissions(actor, event.id);
         const request = await (async () => {
@@ -494,7 +500,7 @@ export const requestsService = {
         assertRequestOwnership(actor, existingRequest.eventId, existingRequest.requestedById);
         assertEditableRequestState(existingRequest.state);
         assertUpdatePayloadOrFile(input, files && files.length > 0 ? files[0] : undefined, "expense request");
-        if ((!files || files.length === 0) && existingRequest.documents.length === 0) {
+        if (!existingRequest.event.directPaymentRequired && (!files || files.length === 0) && existingRequest.documents.length === 0) {
           throw new AppError(400, "Expense requests require at least one supporting document.");
         }
         const request = await (async () => {
@@ -556,7 +562,9 @@ export const requestsService = {
       }
       assertRequestOwnership(actor, existingRequest.eventId, existingRequest.requestedById);
       assertEditableRequestState(existingRequest.state);
-      if (existingRequest.documents.length === 0) {
+      if (existingRequest.event.directPaymentRequired) {
+        await assertExpenseRequestReadyToSubmit(existingRequest, tx);
+      } else if (existingRequest.documents.length === 0) {
         throw new AppError(400, "Expense requests require at least one supporting document.");
       }
       const request = await requestsRepository.updateExpenseRequestState(expenseRequestId, RequestState.SUBMITTED, tx);

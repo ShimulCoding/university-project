@@ -28,10 +28,10 @@ export const documentsRepository = {
         incomeRecord: { select: { eventId: true } },
         budgetRequest: { select: { eventId: true } },
         expenseRequest: { select: { eventId: true } },
-        expenseRecord: { select: { eventId: true } },
+        expenseRecord: { select: { eventId: true, paymentMethod: true } },
         expenseQuotation: { select: { expenseRequest: { select: { eventId: true } } } },
         vendorInvoice: { select: { eventId: true } },
-        cashAdvanceLine: { select: { cashAdvance: { select: { eventId: true } } } },
+        cashAdvanceLine: { select: { cashAdvance: { select: { eventId: true, custodianId: true } } } },
         complaint: {
           select: {
             eventId: true,

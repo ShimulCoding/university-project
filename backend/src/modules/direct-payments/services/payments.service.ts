@@ -38,6 +38,7 @@ import { reconciliationRepository } from "../../reconciliation/repositories/reco
 import { assertBooksOpen, assertControlledEvent } from "../direct-payments.access";
 import { directPaymentInclude, mapDirectPayment } from "../direct-payments.mappers";
 import { dhakaDate, fitsWithinLimit, normalizeReference } from "../direct-payment-rules";
+import { releaseVoidedPaymentEvidence } from "./payment-evidence";
 
 type Client = Prisma.TransactionClient;
 
@@ -132,12 +133,12 @@ async function assertPaymentFits(
     throw new AppError(409, "Payments on this request cannot exceed the approved amount.");
   }
 
-  // An invoice counts once however many instalments share it, and not at all once its payments are voided.
+  // An invoice counts once however many instalments share it, and not at all once it is released.
   const otherInvoices = await tx.vendorInvoice.aggregate({
     _sum: { totalAmount: true },
     where: {
       expenseRequestId: request.id,
-      expenseRecords: { some: { state: notVoided } },
+      voidedAt: null,
       ...(invoice ? { id: { not: invoice.id } } : {}),
     },
   });
@@ -198,8 +199,8 @@ async function createPayment(
   if (paidOn > dhakaDate(new Date())) throw new AppError(409, "The payment date cannot be in the future.");
 
   const normalizedInvoiceNumber = normalizeReference(input.invoiceNumber);
-  const existingInvoice = await tx.vendorInvoice.findUnique({
-    where: { vendorId_normalizedInvoiceNumber: { vendorId: eventVendor.vendorId, normalizedInvoiceNumber } },
+  const existingInvoice = await tx.vendorInvoice.findFirst({
+    where: { vendorId: eventVendor.vendorId, normalizedInvoiceNumber, voidedAt: null },
   });
   if (existingInvoice) {
     if (existingInvoice.expenseRequestId !== request.id) throw new AppError(409, "This invoice number already belongs to another expense request.");
@@ -343,6 +344,7 @@ export const paymentsService = {
       if (!payment.vendorInvoiceId) throw new AppError(409, "Only a vendor payment can be confirmed here.");
       if (payment.state !== ExpenseRecordState.RECORDED) throw new AppError(409, "Only a payment awaiting confirmation can be confirmed.");
       if (payment.recordedById === actor.id) throw new AppError(409, "The account that recorded this payment cannot confirm it.");
+      assertBooksOpen(payment.event);
 
       const confirmedAt = new Date();
       await tx.expenseRecord.update({
@@ -382,14 +384,10 @@ export const paymentsService = {
       if (payment.cashAdvanceLineId) throw new AppError(409, "A cash advance receipt cannot be rejected here.");
       if (!payment.vendorInvoiceId) throw new AppError(409, "Only a vendor payment can be rejected here.");
       if (payment.state === ExpenseRecordState.VOIDED) throw new AppError(409, "This payment is already voided.");
-      assertBooksOpen(await tx.event.findUniqueOrThrow({ where: { id: payment.eventId }, select: { status: true } }));
+      assertBooksOpen(payment.event);
 
       await tx.expenseRecord.update({ where: { id: payment.id }, data: { state: ExpenseRecordState.VOIDED, voidReason: reason } });
-      // The proof row stays as history; releasing its hash lets the true file back onto the corrected payment.
-      const released = await tx.supportingDocument.updateMany({
-        where: { expenseRecordId: payment.id, contentSha256: { not: null } },
-        data: { contentSha256: null },
-      });
+      const released = await releaseVoidedPaymentEvidence(tx, payment);
       const stale = await reconciliationRepository.markReportsStaleForEvent({
         eventId: payment.eventId,
         reason: `Payment ${payment.id} was rejected; reconciliation must be regenerated.`,
@@ -407,7 +405,7 @@ export const paymentsService = {
           previousState: payment.state,
           nextState: ExpenseRecordState.VOIDED,
           amount: payment.amount.toFixed(2),
-          releasedProofHashes: released.count,
+          ...released,
           staleReconciliationReports: stale.count,
         },
         ...metadata,

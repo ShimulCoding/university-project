@@ -393,12 +393,4 @@ export const requestsRepository = {
       include: expenseRecordDetailInclude,
     });
   },
-
-  // The proof row stays as history; releasing its hash lets the true file back onto the corrected payment.
-  releaseExpenseRecordEvidence(expenseRecordId: string, db: DbClient = prisma) {
-    return db.supportingDocument.updateMany({
-      where: { expenseRecordId, contentSha256: { not: null } },
-      data: { contentSha256: null },
-    });
-  },
 };

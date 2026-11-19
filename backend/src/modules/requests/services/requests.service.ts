@@ -24,7 +24,9 @@ import { sanitizeNullableText } from "../../../utils/text-utils";
 import { cleanupStoredUploads, storeValidatedUploads } from "../../../utils/upload-utils";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
+import { assertBooksOpen } from "../../direct-payments/direct-payments.access";
 import { assertExpenseRequestReadyToSubmit } from "../../direct-payments/services/expense-routes.service";
+import { releaseVoidedPaymentEvidence } from "../../direct-payments/services/payment-evidence";
 import { eventsRepository } from "../../events/repositories/events.repository";
 import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
 import {
@@ -805,14 +807,15 @@ export const requestsService = {
       if (controlled && existingRecord.state !== ExpenseRecordState.RECORDED) {
         throw new AppError(409, "A confirmed payment can only be rejected by the approver.");
       }
+      if (controlled) assertBooksOpen(existingRecord.event);
       const staleReason = `Settled expense record ${existingRecord.id} was voided; reconciliation must be regenerated.`;
       const staledAt = new Date();
-      const { record, staleReportCount, releasedProofHashes } = await (async () => {
+      const { record, staleReportCount, releasedEvidence } = await (async () => {
         const voidedRecord = await requestsRepository.updateExpenseRecordState(expenseRecordId, {
           state: ExpenseRecordState.VOIDED,
           ...(controlled ? { voidReason: input.reason } : {}),
         }, tx);
-        const released = controlled ? await requestsRepository.releaseExpenseRecordEvidence(expenseRecordId, tx) : null;
+        const released = controlled ? await releaseVoidedPaymentEvidence(tx, existingRecord) : null;
         const staleResult = await reconciliationRepository.markReportsStaleForEvent({
             eventId: existingRecord.eventId,
             reason: staleReason,
@@ -821,7 +824,7 @@ export const requestsService = {
         return {
           record: voidedRecord,
           staleReportCount: staleResult.count,
-          releasedProofHashes: released?.count,
+          releasedEvidence: released,
         };
       })();
       await auditService.record({
@@ -836,7 +839,7 @@ export const requestsService = {
           nextState: record.state,
           reason: input.reason,
           staleReconciliationReports: staleReportCount,
-          ...(releasedProofHashes !== undefined ? { releasedProofHashes } : {}),
+          ...releasedEvidence,
         },
         ...auditMetadata,
       }, tx);

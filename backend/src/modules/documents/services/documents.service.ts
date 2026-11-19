@@ -34,6 +34,9 @@ const documentCategoryRoles: Record<DocumentCategory, RoleCode[]> = {
   ],
 };
 
+const paymentEvidenceRoles: RoleCode[] = [RoleCode.FINANCIAL_CONTROLLER, RoleCode.ORGANIZATIONAL_APPROVER];
+const cashCustodianRoles: RoleCode[] = [RoleCode.EVENT_ADMIN, RoleCode.EVENT_MANAGEMENT_USER];
+
 type DocumentWithParents = NonNullable<Awaited<ReturnType<typeof documentsRepository.findById>>>;
 
 /**
@@ -55,6 +58,19 @@ function resolveDocumentEventId(document: DocumentWithParents): string | undefin
   return undefined;
 }
 
+/** Roles for direct payment documents, which never open to a System Admin. Null for every other document. */
+function directPaymentDocumentRoles(document: DocumentWithParents): RoleCode[] | null {
+  if (document.vendorInvoice || document.cashAdvanceLine || document.expenseRecord?.paymentMethod) {
+    return paymentEvidenceRoles;
+  }
+  return document.expenseQuotation ? documentCategoryRoles[document.category] : null;
+}
+
+function isOwnCashReceipt(actor: AuthenticatedUser, document: DocumentWithParents, eventId: string) {
+  return document.cashAdvanceLine?.cashAdvance.custodianId === actor.id
+    && hasEventScopedRole(actor, eventId, cashCustodianRoles);
+}
+
 /**
  * Assert that the actor can access this document.
  *
@@ -71,6 +87,16 @@ function assertDocumentAccess(
   actor: AuthenticatedUser,
   document: DocumentWithParents,
 ) {
+  const directPaymentRoles = directPaymentDocumentRoles(document);
+  if (directPaymentRoles) {
+    const eventId = resolveDocumentEventId(document);
+    if (eventId && !isSystemAdmin(actor)
+      && (hasEventScopedRole(actor, eventId, directPaymentRoles) || isOwnCashReceipt(actor, document, eventId))) {
+      return;
+    }
+    throw new AppError(403, "You are not allowed to open this protected document.");
+  }
+
   const isStudentOwnedDocument =
     document.paymentProof?.registration?.participantId === actor.id ||
     document.complaint?.submittedById === actor.id;

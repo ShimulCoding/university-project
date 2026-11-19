@@ -40,6 +40,7 @@ const paymentDocumentSelect = { id: true, originalName: true, mimeType: true, si
 type PaymentDocumentRow = Prisma.SupportingDocumentGetPayload<{ select: typeof paymentDocumentSelect }>;
 
 export const directPaymentInclude = {
+  event: { select: { status: true } },
   documents: { select: paymentDocumentSelect },
   vendorInvoice: { include: { documents: { select: paymentDocumentSelect } } },
 } satisfies Prisma.ExpenseRecordInclude;
@@ -81,6 +82,7 @@ export function mapDirectPayment(row: DirectPaymentRow) {
           invoiceNumber: invoice.invoiceNumber,
           invoiceDate: invoice.invoiceDate.toISOString().slice(0, 10),
           totalAmount: invoice.totalAmount.toFixed(2),
+          voidedAt: invoice.voidedAt,
           document: mapPaymentDocument(invoice.documents[0]),
         }
       : null,

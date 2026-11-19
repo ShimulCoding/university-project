@@ -123,8 +123,11 @@ export function BudgetRequestForm({
 
 export function ExpenseRequestForm({
   events,
+  controlled = false,
 }: {
   events: EventOption[];
+  // Controlled events pay vendors through finance, so a request starts as a draft and is submitted later.
+  controlled?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement | null>(null);
   const [submitNow, setSubmitNow] = useState(true);
@@ -135,7 +138,9 @@ export function ExpenseRequestForm({
       <CardHeader>
         <CardTitle className="text-xl">Create expense request</CardTitle>
         <CardDescription>
-          Request expense approval before any actual settlement is recorded.
+          {controlled
+            ? "This event pays vendors through finance. Save a draft first, then choose its payment route and add quotations before you submit it."
+            : "Request expense approval before any actual settlement is recorded."}
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-0">
@@ -146,7 +151,7 @@ export function ExpenseRequestForm({
             event.preventDefault();
             const formData = new FormData(event.currentTarget);
 
-            if (submitNow) {
+            if (submitNow && !controlled) {
               formData.set("submit", "true");
             } else {
               formData.delete("submit");
@@ -156,7 +161,7 @@ export function ExpenseRequestForm({
               await postFormData("/requests/expense-requests", formData);
               formRef.current?.reset();
               setSubmitNow(true);
-            }, "Expense request created.");
+            }, controlled ? "Draft saved. Choose its payment route and add quotations, then submit it." : "Expense request created.");
           }}
         >
           <Field label="Event">
@@ -213,7 +218,7 @@ export function ExpenseRequestForm({
               onChange={clearFeedback}
             />
           </Field>
-          <label className="flex items-center gap-3 rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm text-muted-foreground">
+          {controlled ? null : <label className="flex items-center gap-3 rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm text-muted-foreground">
             <input
               type="checkbox"
               checked={submitNow}
@@ -223,10 +228,10 @@ export function ExpenseRequestForm({
               }}
             />
             Submit this request immediately after creation.
-          </label>
+          </label>}
           <FeedbackMessage feedback={feedback} />
           <Button type="submit" disabled={isPending}>
-            {isPending ? "Saving request..." : "Create expense request"}
+            {isPending ? "Saving request..." : controlled ? "Save draft request" : "Create expense request"}
           </Button>
         </form>
       </CardContent>

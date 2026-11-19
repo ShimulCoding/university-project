@@ -113,6 +113,8 @@ export function mapPublicEvent(event: EventWithManagementContext) {
 export function mapManageEvent(event: EventWithManagementContext) {
   return {
     ...buildSharedEventShape(event),
+    // The workspace needs this to decide whether expense requests go through the direct payment flow.
+    directPaymentRequired: event.directPaymentRequired,
     createdBy: event.createdBy
       ? {
           id: event.createdBy.id,

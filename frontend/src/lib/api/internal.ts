@@ -7,6 +7,7 @@ import type {
   ComplaintQueueItem,
   ComplaintRecord,
   ExpenseRecord,
+  EventVendorRecord,
   ExpenseRequestRecord,
   IncomeRecord,
   ManagedEvent,
@@ -175,4 +176,11 @@ export async function listAuditLogs(query?: { page?: string;
 export async function getAuditLog(auditLogId: string) {
   const response = await apiFetchServer<{ log: AuditLogRecord }>(`/audit/${auditLogId}`);
   return response.log;
+}
+
+export async function listEventVendors(eventId: string) {
+  const response = await apiFetchServer<{ eventVendors: EventVendorRecord[] }>(
+    `/direct-payments/events/${eventId}/vendors`,
+  );
+  return response.eventVendors;
 }

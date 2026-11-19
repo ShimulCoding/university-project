@@ -49,6 +49,14 @@ test("an organizer cannot see the payout account", async () => {
   assert.equal(asApprover.body.eventVendors[0].vendor.payoutAccountNumber, body.payoutAccountNumber);
 });
 
+test("the event workspace response says whether the event is controlled", async () => {
+  const team = await createControlledEvent();
+  const event = await prisma.event.findUniqueOrThrow({ where: { id: team.eventId }, select: { slug: true } });
+  const res = await api(team.manager, "GET", `/events/manage/${event.slug}`);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.event.directPaymentRequired, true);
+});
+
 test("the student and foreign-event finance are refused", async () => {
   const team = await createControlledEvent();
   const other = await createControlledEvent();

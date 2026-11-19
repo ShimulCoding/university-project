@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   ShieldEllipsis,
   WalletCards,
+  Store,
   Waypoints,
 } from "lucide-react";
 
@@ -94,6 +95,8 @@ export type DashboardNavigationItem = {
   description: string;
   icon: LucideIcon;
   roles: AppRole[];
+  /** Hidden from System Admin, whose global role carries no event operational permission. */
+  eventRolesOnly?: boolean;
 };
 
 export const dashboardNavigation: DashboardNavigationItem[] = [
@@ -150,6 +153,14 @@ export const eventDashboardNavigation: DashboardNavigationItem[] = [
     description: "Propose and track additional event funding",
     icon: Landmark,
     roles: ["EVENT_ADMIN", "FINANCIAL_CONTROLLER", "ORGANIZATIONAL_APPROVER", "EVENT_MANAGEMENT_USER"],
+  },
+  {
+    href: "/vendors",
+    label: "Vendors",
+    description: "Vendors paid directly by finance",
+    icon: Store,
+    roles: ["EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER", "ORGANIZATIONAL_APPROVER"],
+    eventRolesOnly: true,
   },
   {
     href: "/expense-requests",

@@ -269,6 +269,7 @@ export type EventSummary = {
 };
 
 export type ManagedEvent = PublicEvent & {
+  directPaymentRequired: boolean;
   createdBy: ActorSummary | null;
   teamMembers: Array<{
     id: string;
@@ -382,6 +383,10 @@ export type ExpenseRequestRecord = {
   purpose: string;
   justification: string | null;
   state: RequestState;
+  route: ExpenseRoute | null;
+  lowestQuoteJustification: string | null;
+  eventVendor: { id: string; state: VendorState; vendor: { legalName: string } } | null;
+  quotations: QuotationRecord[];
   createdAt: string;
   updatedAt: string;
   event: EventSummary;
@@ -389,6 +394,41 @@ export type ExpenseRequestRecord = {
   documents: SupportingDocumentSummary[];
   approvalDecisions: ApprovalDecisionRecord[];
   expenseRecords: ExpenseRecordSummary[];
+};
+
+export type ExpenseRoute = "VENDOR" | "CASH_ADVANCE";
+export type VendorState = "PROPOSED" | "FINANCE_CHECKED" | "APPROVED" | "REJECTED";
+export type VendorPayoutMethod = "BANK_TRANSFER" | "BKASH" | "NAGAD";
+
+export type QuotationRecord = {
+  id: string;
+  supplierName: string;
+  amount: string;
+  selected: boolean;
+  createdAt: string;
+  document: SupportingDocumentSummary | null;
+};
+
+// Payout fields are null unless the viewer is the event's Finance Controller or Approver.
+export type EventVendorRecord = {
+  id: string;
+  eventId: string;
+  state: VendorState;
+  checkNote: string | null;
+  checkedAt: string | null;
+  decisionNote: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  vendor: {
+    id: string;
+    legalName: string;
+    contactPhone: string;
+    payoutMethod: VendorPayoutMethod;
+    payoutAccountName: string | null;
+    payoutAccountNumber: string | null;
+    bankName: string | null;
+    bankBranch: string | null;
+  };
 };
 
 export type ExpenseRecord = {

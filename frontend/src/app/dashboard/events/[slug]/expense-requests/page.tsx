@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/api/student";
 import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
 import {
   getExpenseRequest,
+  listEventVendors,
   listExpenseRequests,
 } from "@/lib/api/internal";
 import { apiFetchServer } from "@/lib/api/server";
@@ -18,8 +19,10 @@ import {
   formatMoney,
   getExpenseRecordStateTone,
   getRequestStateTone,
+  sumExactMoney,
 } from "@/lib/format";
-import type { ManagedEvent } from "@/types";
+import type { EventVendorRecord, ManagedEvent } from "@/types";
+import { QuotationPanel, RouteSummary } from "@/components/internal/direct-payments/quotation-panel";
 import { ExpenseRequestForm, RequestEditForm, SubmitRequestButton } from "@/components/internal/requests-actions";
 import { DecisionHistoryCard } from "@/components/internal/decision-history-card";
 import { FilterCard } from "@/components/internal/filter-card";
@@ -89,6 +92,37 @@ export default async function EventExpenseRequestsPage({
     const pendingCount = expenseRequests.filter((r) => r.state === "SUBMITTED" || r.state === "PENDING_REVIEW").length;
 
     const basePath = `/dashboard/events/${slug}/expense-requests`;
+
+    // Controlled events pay vendors through finance, so the owner of an editable draft also needs the approved vendors.
+    const controlled = event.directPaymentRequired;
+    const editableByUser = Boolean(
+      selectedRequest &&
+        canSubmitRequests &&
+        selectedRequest.requestedBy?.id === user.id &&
+        (selectedRequest.state === "DRAFT" || selectedRequest.state === "RETURNED"),
+    );
+    let approvedVendors: EventVendorRecord[] = [];
+    if (controlled && editableByUser) {
+      try {
+        approvedVendors = (await listEventVendors(event.id)).filter((entry) => entry.state === "APPROVED");
+      } catch {
+        // The backend stays the authority; the route form explains that no vendor can be chosen.
+      }
+    }
+    // Same counting as finance: other submitted or approved requests for this vendor and category (this page only).
+    const countedStates = ["SUBMITTED", "PENDING_REVIEW", "APPROVED"];
+    const priorTotal = selectedRequest?.eventVendor
+      ? sumExactMoney(
+          expenseRequests
+            .filter((other) =>
+              other.id !== selectedRequest.id &&
+              other.route === "VENDOR" &&
+              other.eventVendor?.id === selectedRequest.eventVendor?.id &&
+              other.category.trim().toLowerCase() === selectedRequest.category.trim().toLowerCase() &&
+              countedStates.includes(other.state))
+            .map((other) => other.amount),
+        )
+      : "0.00";
 
     return (
       <div className="flex flex-col gap-6 pb-8">
@@ -310,6 +344,7 @@ export default async function EventExpenseRequestsPage({
                   </CardContent>
                 </Card>
 
+                {controlled && !editableByUser ? <RouteSummary request={selectedRequest} /> : null}
                 <SupportingDocumentList documents={selectedRequest.documents} />
                 <DecisionHistoryCard decisions={selectedRequest.approvalDecisions} />
 
@@ -317,6 +352,14 @@ export default async function EventExpenseRequestsPage({
                 selectedRequest.requestedBy?.id === user.id &&
                 (selectedRequest.state === "DRAFT" || selectedRequest.state === "RETURNED") ? (
                   <>
+                  {controlled ? (
+                    <QuotationPanel
+                      key={`${selectedRequest.id}-${selectedRequest.updatedAt}-${selectedRequest.quotations.length}`}
+                      request={selectedRequest}
+                      approvedVendors={approvedVendors}
+                      priorTotal={priorTotal}
+                    />
+                  ) : null}
                   <RequestEditForm key={selectedRequest.id + selectedRequest.updatedAt} request={selectedRequest} kind="expense-requests" />
                   <SubmitRequestButton
                     endpoint={`/requests/expense-requests/${selectedRequest.id}/submit`}
@@ -339,7 +382,7 @@ export default async function EventExpenseRequestsPage({
           </div>
         </div>
 
-        {canSubmitRequests ? <ExpenseRequestForm events={eventsArray} /> : null}
+        {canSubmitRequests ? <ExpenseRequestForm events={eventsArray} controlled={controlled} /> : null}
       <ListPagination pagination={expenseRequests.pagination} />
         </div>
     );

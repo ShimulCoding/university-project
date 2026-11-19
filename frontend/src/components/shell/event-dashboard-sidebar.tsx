@@ -15,7 +15,10 @@ export function EventDashboardSidebar({
   const admin = eventRoles.includes("SYSTEM_ADMIN");
   const links = eventDashboardNavigation
     .filter(
-      (item) => admin || eventRoles.some((role) => item.roles.includes(role)),
+      (item) =>
+        admin
+          ? !item.eventRolesOnly
+          : eventRoles.some((role) => item.roles.includes(role)),
     )
     .map((item) => ({
       ...item,

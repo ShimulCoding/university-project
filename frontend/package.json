@@ -9,6 +9,7 @@
     "lint": "eslint . --max-warnings=0",
     "verify:dev-glob": "node scripts/verify-dev-glob.mjs",
     "verify:client": "tsx scripts/verify-client-api.ts",
+    "verify:direct-payment-ui": "tsx --test scripts/verify-direct-payment-ui.ts",
     "verify:financial-submission": "tsx scripts/verify-financial-submission.ts",
     "verify:pdf": "tsx --tsconfig tsconfig.json scripts/verify-pdf.ts",
     "verify:ui": "tsx --tsconfig scripts/tsconfig.json scripts/verify-ui.tsx",

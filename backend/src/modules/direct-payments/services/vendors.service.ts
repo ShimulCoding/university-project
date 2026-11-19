@@ -8,6 +8,7 @@ import {
   assertEventScopedAccess,
   assertEventScopedOperationalAccess,
   eventScopedInternalRoles,
+  hasEventScopedRole,
 } from "../../../utils/event-scope";
 import { governanceTransaction } from "../../../utils/governance-transaction";
 import { auditService } from "../../audit/services/audit.service";
@@ -28,10 +29,26 @@ export type VendorProposal = {
   bankBranch?: string | undefined;
 };
 
-async function loadEventVendor(tx: Prisma.TransactionClient, eventVendorId: string) {
+// A caller with no team role on the row's event gets the same 404 as an unknown id, so ids cannot be probed.
+async function loadEventVendor(tx: Prisma.TransactionClient, actor: AuthenticatedUser, eventVendorId: string) {
   const row = await tx.eventVendor.findUnique({ where: { id: eventVendorId }, include: eventVendorInclude });
-  if (!row) throw new AppError(404, "Vendor not found.");
+  if (!row || !hasEventScopedRole(actor, row.eventId, [...eventScopedInternalRoles])) {
+    throw new AppError(404, "Vendor not found.");
+  }
   return row;
+}
+
+// A concurrent first proposal of the same account aborts the losing transaction with a unique violation.
+// Retrying the whole transaction lets it see the committed rows and reuse them.
+async function retryOnUniqueViolation<T>(action: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await action();
+    } catch (error) {
+      const unique = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+      if (!unique || attempt >= 5) throw error;
+    }
+  }
 }
 
 export const vendorsService = {
@@ -48,7 +65,7 @@ export const vendorsService = {
   async propose(actor: AuthenticatedUser, eventId: string, input: VendorProposal, metadata: AuditMetadata) {
     assertEventScopedOperationalAccess(actor, eventId, proposerRoles);
 
-    return governanceTransaction(async (tx) => {
+    return retryOnUniqueViolation(() => governanceTransaction(async (tx) => {
       const event = await tx.event.findUnique({ where: { id: eventId }, select: { id: true, directPaymentRequired: true } });
       if (!event) throw new AppError(404, "Event not found.");
       assertControlledEvent(event);
@@ -95,12 +112,12 @@ export const vendorsService = {
         ...metadata,
       }, tx);
       return { eventVendor: mapEventVendor(created, actor), created: true };
-    }, actor);
+    }, actor));
   },
 
   async check(actor: AuthenticatedUser, eventVendorId: string, input: { outcome: "CONFIRMED" | "REJECTED"; note: string }, metadata: AuditMetadata) {
     return governanceTransaction(async (tx) => {
-      const row = await loadEventVendor(tx, eventVendorId);
+      const row = await loadEventVendor(tx, actor, eventVendorId);
       assertEventScopedOperationalAccess(actor, row.eventId, [RoleCode.FINANCIAL_CONTROLLER]);
       if (row.state !== EventVendorState.PROPOSED) throw new AppError(409, "Only a proposed vendor can be checked.");
 
@@ -126,7 +143,7 @@ export const vendorsService = {
 
   async decide(actor: AuthenticatedUser, eventVendorId: string, input: { decision: "APPROVED" | "REJECTED"; note?: string | undefined }, metadata: AuditMetadata) {
     return governanceTransaction(async (tx) => {
-      const row = await loadEventVendor(tx, eventVendorId);
+      const row = await loadEventVendor(tx, actor, eventVendorId);
       assertEventScopedOperationalAccess(actor, row.eventId, [RoleCode.ORGANIZATIONAL_APPROVER]);
       if (row.state !== EventVendorState.FINANCE_CHECKED) throw new AppError(409, "The vendor must pass the finance check before a decision.");
       if (row.checkedById === actor.id) throw new AppError(409, "The account that checked this vendor cannot also approve it.");

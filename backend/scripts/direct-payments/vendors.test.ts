@@ -152,3 +152,30 @@ test("every transition writes an audit record", async () => {
     assert.equal(await prisma.auditLog.count({ where: { action, entityId: id } }), 1, action);
   }
 });
+
+test("direct ids do not reveal vendors in other events", async () => {
+  const team = await createControlledEvent();
+  const other = await createControlledEvent();
+  const created = await api(team.manager, "POST", `/direct-payments/events/${team.eventId}/vendors`, proposal());
+  const id = created.body.eventVendor.id;
+  const unknown = "c000000000000000000000000";
+  const check = { outcome: "CONFIRMED", note: "ok" };
+  const foreignCheck = await api(other.finance, "POST", `/direct-payments/event-vendors/${id}/check`, check);
+  const unknownCheck = await api(other.finance, "POST", `/direct-payments/event-vendors/${unknown}/check`, check);
+  assert.equal(foreignCheck.status, 404);
+  assert.deepEqual(foreignCheck.body, unknownCheck.body);
+  const foreignDecision = await api(other.approver, "POST", `/direct-payments/event-vendors/${id}/decision`, { decision: "APPROVED" });
+  const unknownDecision = await api(other.approver, "POST", `/direct-payments/event-vendors/${unknown}/decision`, { decision: "APPROVED" });
+  assert.equal(foreignDecision.status, 404);
+  assert.deepEqual(foreignDecision.body, unknownDecision.body);
+  assert.equal((await api(team.manager, "POST", `/direct-payments/event-vendors/${id}/check`, check)).status, 403);
+});
+
+test("simultaneous identical proposals resolve to one vendor and one link", async () => {
+  const team = await createControlledEvent();
+  const body = proposal();
+  const results = await Promise.all(Array.from({ length: 6 }, () => api(team.manager, "POST", `/direct-payments/events/${team.eventId}/vendors`, body)));
+  for (const res of results) assert.ok(res.status === 200 || res.status === 201, `status ${res.status}`);
+  assert.equal(await prisma.vendor.count({ where: { payoutAccountNumber: body.payoutAccountNumber } }), 1);
+  assert.equal(await prisma.eventVendor.count({ where: { eventId: team.eventId } }), 1);
+});

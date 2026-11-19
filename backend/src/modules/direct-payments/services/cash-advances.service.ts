@@ -348,6 +348,7 @@ export const cashAdvancesService = {
     return governanceTransaction(async (tx) => {
       const advance = await loadAdvance(tx, actor, cashAdvanceId);
       assertCustodian(actor, advance);
+      assertBooksOpen(advance.event);
       if (advance.state !== CashAdvanceState.ISSUED && advance.state !== CashAdvanceState.RETURNED_FOR_CORRECTION) {
         throw new AppError(409, "This advance has already been submitted.");
       }
@@ -361,7 +362,7 @@ export const cashAdvancesService = {
       await tx.cashAdvanceLine.updateMany({ where: { id: { in: picked } }, data: { checkSelected: true } });
       await tx.cashAdvance.update({
         where: { id: advance.id },
-        data: { state: CashAdvanceState.SUBMITTED, submittedAt: now },
+        data: { state: CashAdvanceState.SUBMITTED, submittedAt: now, sendBackNote: null },
       });
       // The audit trail records how many were drawn, never which, because organizers can read it.
       await auditService.record({
@@ -441,11 +442,12 @@ export const cashAdvancesService = {
     return governanceTransaction(async (tx) => {
       const advance = await loadAdvance(tx, actor, cashAdvanceId);
       assertReviewer(actor, advance, RoleCode.ORGANIZATIONAL_APPROVER);
+      assertBooksOpen(advance.event);
       assertAwaitingReview(advance);
 
       const updated = await tx.cashAdvance.update({
         where: { id: advance.id },
-        data: { state: CashAdvanceState.RETURNED_FOR_CORRECTION },
+        data: { state: CashAdvanceState.RETURNED_FOR_CORRECTION, sendBackNote: note },
         include: cashAdvanceInclude,
       });
       await auditService.record({

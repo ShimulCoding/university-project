@@ -84,6 +84,8 @@ export function mapCashAdvance(row: CashAdvanceRow, viewer: AuthenticatedUser) {
     returnReference: row.returnReference,
     returnReceivedById: row.returnReceivedById,
     submittedAt: row.submittedAt,
+    // The approver's reason is shown only while the custodian is correcting the advance.
+    ...(row.state === CashAdvanceState.RETURNED_FOR_CORRECTION ? { sendBackNote: row.sendBackNote } : {}),
     settledById: row.settledById,
     settledAt: row.settledAt,
     lines: row.lines.map((line) => ({

@@ -659,6 +659,25 @@ test("only the approver can send an advance back, with a written note", async ()
   assert.equal((await check(team.finance, advance.picked[0]!.id)).status, 409, "only a submitted advance is checked");
 });
 
+test("everyone on the advance can read why it was sent back until it is resubmitted", async () => {
+  const team = await createControlledEvent();
+  const advance = await submittedAdvance(team, ["100.00"]);
+  const detail = async (actor: Actor) => (await api(actor, "GET", `${BASE}/cash-advances/${advance.id}`)).body.cashAdvance;
+  assert.ok(!("sendBackNote" in await detail(team.manager)), "no note before a send-back");
+  const sent = await sendBack(team.approver, advance.id, "The tea receipt is unreadable");
+  assert.equal(sent.body.cashAdvance.sendBackNote, "The tea receipt is unreadable");
+  for (const actor of [team.manager, team.finance, team.approver]) {
+    assert.equal((await detail(actor)).sendBackNote, "The tea receipt is unreadable");
+  }
+  const listed = await api(team.manager, "GET", `${BASE}/events/${team.eventId}/cash-advances`);
+  assert.equal(listed.body.cashAdvances[0].sendBackNote, "The tea receipt is unreadable");
+  const resubmitted = await submit(team.manager, advance.id);
+  assert.equal(resubmitted.status, 200, JSON.stringify(resubmitted.body));
+  assert.ok(!("sendBackNote" in resubmitted.body.cashAdvance));
+  for (const actor of [team.manager, team.finance, team.approver]) assert.ok(!("sendBackNote" in await detail(actor)));
+  assert.equal((await prisma.cashAdvance.findUniqueOrThrow({ where: { id: advance.id } })).sendBackNote, null, "the note is cleared on resubmission");
+});
+
 test("a corrected advance draws again from new receipts only", async () => {
   const team = await createControlledEvent();
   const advance = await submittedAdvance(team, ["100.00", "100.00", "100.00", "100.00", "100.00"]);
@@ -705,12 +724,16 @@ test("closed books refuse every cash change", async () => {
       await check(team.finance, advance.picked[0]!.id),
       await recordReturn(team.finance, advance.id, "100.00"),
       await settle(team.approver, advance.id, [{ lineId: advance.lines[0]!.id, accepted: false }]),
+      await submit(colleague, drafting.id),
+      await sendBack(team.approver, advance.id),
     ];
     for (const res of refusals) {
       assert.equal(res.status, 409, `${status}: ${JSON.stringify(res.body)}`);
       assert.match(res.body.message, /closed|archived/i);
     }
     assert.equal(storedFileCount(), files, "a refused receipt leaves no file behind");
+    assert.equal((await prisma.cashAdvance.findUniqueOrThrow({ where: { id: drafting.id } })).state, "ISSUED");
+    assert.equal((await prisma.cashAdvance.findUniqueOrThrow({ where: { id: advance.id } })).state, "SUBMITTED");
   }
 });
 

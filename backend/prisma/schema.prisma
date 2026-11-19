@@ -839,6 +839,7 @@ model CashAdvance {
   returnReference    String?
   returnReceivedById String?
   submittedAt        DateTime?
+  sendBackNote       String?
   settledById        String?
   settledAt          DateTime?
   event              Event             @relation(fields: [eventId], references: [id], onDelete: Restrict)

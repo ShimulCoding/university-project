@@ -800,6 +800,9 @@ export const requestsService = {
         throw new AppError(404, "Expense record not found.");
       }
       assertExpenseRecordManagementPermissions(actor, existingRecord.eventId);
+      if (existingRecord.cashAdvanceLineId) {
+        throw new AppError(409, "A cash advance receipt cannot be voided here.");
+      }
       if (existingRecord.state === ExpenseRecordState.VOIDED) {
         throw new AppError(409, "Expense record is already voided.");
       }

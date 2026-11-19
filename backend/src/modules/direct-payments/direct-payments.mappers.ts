@@ -1,4 +1,4 @@
-import { RoleCode } from "@prisma/client";
+import { CashAdvanceState, RoleCode } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 
 import type { AuthenticatedUser } from "../../types/auth";
@@ -54,6 +54,61 @@ function mapPaymentDocument(document: PaymentDocumentRow | undefined) {
     mimeType: document.mimeType,
     sizeBytes: Number(document.sizeBytes),
     viewPath: `/documents/${document.id}/open`,
+  };
+}
+
+export const cashAdvanceInclude = {
+  event: { select: { status: true } },
+  expenseRequest: { select: { category: true } },
+  lines: {
+    include: { documents: { select: paymentDocumentSelect } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  },
+} satisfies Prisma.CashAdvanceInclude;
+export type CashAdvanceRow = Prisma.CashAdvanceGetPayload<{ include: typeof cashAdvanceInclude }>;
+
+// The custodian must not learn which receipts were picked, so every check field stays out of their view until settlement.
+export function mapCashAdvance(row: CashAdvanceRow, viewer: AuthenticatedUser) {
+  const showChecks = row.custodianId !== viewer.id || row.state === CashAdvanceState.SETTLED;
+  return {
+    id: row.id,
+    eventId: row.eventId,
+    expenseRequestId: row.expenseRequestId,
+    custodianId: row.custodianId,
+    amount: row.amount.toFixed(2),
+    state: row.state,
+    issuedById: row.issuedById,
+    issuedAt: row.issuedAt,
+    issueReference: row.issueReference,
+    returnedAmount: row.returnedAmount.toFixed(2),
+    returnReference: row.returnReference,
+    returnReceivedById: row.returnReceivedById,
+    submittedAt: row.submittedAt,
+    settledById: row.settledById,
+    settledAt: row.settledAt,
+    lines: row.lines.map((line) => ({
+      id: line.id,
+      description: line.description,
+      merchantName: line.merchantName,
+      merchantPhone: line.merchantPhone,
+      receiptNumber: line.receiptNumber,
+      receiptDate: line.receiptDate.toISOString().slice(0, 10),
+      amount: line.amount.toFixed(2),
+      drawnAt: line.drawnAt,
+      state: line.state,
+      decisionNote: line.decisionNote,
+      createdAt: line.createdAt,
+      receipt: mapPaymentDocument(line.documents[0]),
+      ...(showChecks
+        ? {
+            checkSelected: line.checkSelected,
+            checkOutcome: line.checkOutcome,
+            checkNote: line.checkNote,
+            checkedById: line.checkedById,
+            checkedAt: line.checkedAt,
+          }
+        : {}),
+    })),
   };
 }
 

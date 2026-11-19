@@ -1,7 +1,8 @@
-import { ExpenseRoute, VendorPayoutMethod } from "@prisma/client";
+import { ExpenseRoute, ReceiptCheckOutcome, VendorPayoutMethod } from "@prisma/client";
 import { z } from "zod";
 
 import { moneyField } from "../../utils/money-validation";
+import { normalizePhone } from "./direct-payment-rules";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
@@ -98,4 +99,71 @@ export const rejectPaymentSchema = z.object({
 export const closeOutSchema = z.object({
   params: z.object({ expenseRequestId: z.string().cuid() }),
   body: z.object({ reason: text(1000) }).strict(),
+});
+
+const cashAdvanceParams = z.object({ cashAdvanceId: z.string().cuid() });
+const cashLineParams = z.object({ lineId: z.string().cuid() });
+
+export const cashAdvanceIdParamSchema = z.object({ params: cashAdvanceParams });
+export const cashLineIdParamSchema = z.object({ params: cashLineParams });
+
+export const issueCashAdvanceSchema = z.object({
+  body: z.object({
+    expenseRequestId: z.string().cuid(),
+    custodianId: z.string().cuid(),
+    issueReference: documentReference(120),
+  }).strict(),
+});
+
+// Only local and +880 forms are accepted, because any other spelling of a number would slip past the duplicate check.
+const merchantPhone = z.string().trim()
+  .regex(/^\+?[0-9][0-9\s-]{6,19}$/, "Enter a valid phone number.")
+  .refine((value) => /^0[0-9]{6,10}$/.test(normalizePhone(value)), "Enter a Bangladeshi phone number.");
+
+// Multipart fields arrive as strings, and a receipt with no printed number sends an empty one.
+export const addCashLineSchema = z.object({
+  params: cashAdvanceParams,
+  body: z.object({
+    description: text(2000),
+    merchantName: text(160),
+    merchantPhone,
+    receiptNumber: z.preprocess((value) => (typeof value === "string" && !value.trim() ? undefined : value), documentReference(80).optional()),
+    receiptDate: z.iso.date().transform((value) => new Date(`${value}T00:00:00.000Z`)),
+    amount: moneyField,
+  }).strict(),
+});
+
+export const checkCashLineSchema = z.object({
+  params: cashLineParams,
+  body: z.object({
+    outcome: z.enum([ReceiptCheckOutcome.CONFIRMED, ReceiptCheckOutcome.NOT_CONFIRMED, ReceiptCheckOutcome.UNREACHABLE]),
+    note: text(1000).optional(),
+  }).strict(),
+});
+
+// Zero is valid here alone: it corrects a return that was recorded by mistake.
+const zeroMoney = z.preprocess((value) => (typeof value === "string" ? value.trim() : value), z.string().regex(/^0+(\.0{1,2})?$/));
+
+export const recordCashReturnSchema = z.object({
+  params: cashAdvanceParams,
+  body: z.object({
+    returnedAmount: z.union([zeroMoney, moneyField]),
+    returnReference: documentReference(120),
+  }).strict(),
+});
+
+export const sendBackCashAdvanceSchema = z.object({
+  params: cashAdvanceParams,
+  body: z.object({ note: text(1000) }).strict(),
+});
+
+export const settleCashAdvanceSchema = z.object({
+  params: cashAdvanceParams,
+  body: z.object({
+    lineDecisions: z.array(z.object({
+      lineId: z.string().cuid(),
+      accepted: z.boolean(),
+      note: text(1000).optional(),
+    }).strict()).max(500),
+  }).strict(),
 });

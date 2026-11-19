@@ -10,19 +10,28 @@ import { validateRequest } from "../../middlewares/validate-request";
 import { asyncHandler } from "../../utils/async-handler";
 import { requireFinancialRequestKey } from "../../utils/financial-idempotency";
 import { directPaymentsController } from "./direct-payments.controller";
+import { cashAdvancesService } from "./services/cash-advances.service";
 import { assertQuotationUploadAccess } from "./services/expense-routes.service";
 import {
+  addCashLineSchema,
   addQuotationSchema,
+  cashAdvanceIdParamSchema,
+  cashLineIdParamSchema,
+  checkCashLineSchema,
   checkVendorSchema,
   closeOutSchema,
   decideVendorSchema,
   eventIdParamSchema,
+  issueCashAdvanceSchema,
   paymentIdParamSchema,
   proposeVendorSchema,
   quotationIdParamSchema,
+  recordCashReturnSchema,
   recordPaymentSchema,
   rejectPaymentSchema,
+  sendBackCashAdvanceSchema,
   setRouteSchema,
+  settleCashAdvanceSchema,
 } from "./direct-payments.validation";
 
 const router = Router();
@@ -70,5 +79,28 @@ router.post(
 );
 router.post("/payments/:expenseRecordId/confirm", validateRequest(paymentIdParamSchema), asyncHandler(directPaymentsController.confirmPayment));
 router.post("/payments/:expenseRecordId/reject", validateRequest(rejectPaymentSchema), asyncHandler(directPaymentsController.rejectPayment));
+
+router.get("/events/:eventId/cash-advances", validateRequest(eventIdParamSchema), asyncHandler(directPaymentsController.listCashAdvances));
+router.post("/cash-advances", validateRequest(issueCashAdvanceSchema), asyncHandler(directPaymentsController.issueCashAdvance));
+router.get("/cash-advances/:cashAdvanceId", validateRequest(cashAdvanceIdParamSchema), asyncHandler(directPaymentsController.getCashAdvance));
+router.post(
+  "/cash-advances/:cashAdvanceId/lines",
+  // The custodian is known only from the advance, so this one check replaces the role-only upload guard.
+  asyncHandler(async (request, _response, next) => {
+    await cashAdvancesService.assertReceiptUploadAccess(request.auth!.user, String(request.params.cashAdvanceId));
+    next();
+  }),
+  uploadRateLimiter,
+  uploadAdmission,
+  upload.single("receipt"),
+  validateRequest(addCashLineSchema),
+  asyncHandler(directPaymentsController.addCashLine),
+);
+router.delete("/cash-advance-lines/:lineId", validateRequest(cashLineIdParamSchema), asyncHandler(directPaymentsController.removeCashLine));
+router.post("/cash-advances/:cashAdvanceId/submit", validateRequest(cashAdvanceIdParamSchema), asyncHandler(directPaymentsController.submitCashAdvance));
+router.post("/cash-advance-lines/:lineId/check", validateRequest(checkCashLineSchema), asyncHandler(directPaymentsController.checkCashLine));
+router.post("/cash-advances/:cashAdvanceId/return", validateRequest(recordCashReturnSchema), asyncHandler(directPaymentsController.recordCashReturn));
+router.post("/cash-advances/:cashAdvanceId/send-back", validateRequest(sendBackCashAdvanceSchema), asyncHandler(directPaymentsController.sendBackCashAdvance));
+router.post("/cash-advances/:cashAdvanceId/settle", validateRequest(settleCashAdvanceSchema), asyncHandler(directPaymentsController.settleCashAdvance));
 
 export { router as directPaymentsRouter };

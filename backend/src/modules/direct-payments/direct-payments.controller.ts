@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 
 import { getFinancialRequestKey } from "../../utils/financial-idempotency";
 import { getRequestMetadata } from "../../utils/request-metadata";
+import { cashAdvancesService } from "./services/cash-advances.service";
 import { expenseRoutesService } from "./services/expense-routes.service";
 import { paymentsService } from "./services/payments.service";
 import { vendorsService } from "./services/vendors.service";
@@ -103,5 +104,81 @@ export const directPaymentsController = {
       getRequestMetadata(request),
     );
     response.status(200).json({ payment });
+  },
+
+  async listCashAdvances(request: Request, response: Response) {
+    const cashAdvances = await cashAdvancesService.list(request.auth!.user, String(request.params.eventId));
+    response.status(200).json({ cashAdvances });
+  },
+
+  async issueCashAdvance(request: Request, response: Response) {
+    const cashAdvance = await cashAdvancesService.issue(request.auth!.user, request.body, getRequestMetadata(request));
+    response.status(201).json({ cashAdvance });
+  },
+
+  async getCashAdvance(request: Request, response: Response) {
+    const cashAdvance = await cashAdvancesService.get(request.auth!.user, String(request.params.cashAdvanceId));
+    response.status(200).json({ cashAdvance });
+  },
+
+  async addCashLine(request: Request, response: Response) {
+    const cashAdvance = await cashAdvancesService.addLine(
+      request.auth!.user,
+      String(request.params.cashAdvanceId),
+      request.body,
+      request.file,
+      getRequestMetadata(request),
+    );
+    response.status(201).json({ cashAdvance });
+  },
+
+  async removeCashLine(request: Request, response: Response) {
+    await cashAdvancesService.removeLine(request.auth!.user, String(request.params.lineId), getRequestMetadata(request));
+    response.status(200).json({ deleted: true });
+  },
+
+  async submitCashAdvance(request: Request, response: Response) {
+    const cashAdvance = await cashAdvancesService.submit(request.auth!.user, String(request.params.cashAdvanceId), getRequestMetadata(request));
+    response.status(200).json({ cashAdvance });
+  },
+
+  async checkCashLine(request: Request, response: Response) {
+    const cashAdvance = await cashAdvancesService.checkLine(
+      request.auth!.user,
+      String(request.params.lineId),
+      request.body,
+      getRequestMetadata(request),
+    );
+    response.status(200).json({ cashAdvance });
+  },
+
+  async recordCashReturn(request: Request, response: Response) {
+    const cashAdvance = await cashAdvancesService.recordReturn(
+      request.auth!.user,
+      String(request.params.cashAdvanceId),
+      request.body,
+      getRequestMetadata(request),
+    );
+    response.status(200).json({ cashAdvance });
+  },
+
+  async sendBackCashAdvance(request: Request, response: Response) {
+    const cashAdvance = await cashAdvancesService.sendBack(
+      request.auth!.user,
+      String(request.params.cashAdvanceId),
+      request.body.note,
+      getRequestMetadata(request),
+    );
+    response.status(200).json({ cashAdvance });
+  },
+
+  async settleCashAdvance(request: Request, response: Response) {
+    const cashAdvance = await cashAdvancesService.settle(
+      request.auth!.user,
+      String(request.params.cashAdvanceId),
+      request.body,
+      getRequestMetadata(request),
+    );
+    response.status(200).json({ cashAdvance });
   },
 };

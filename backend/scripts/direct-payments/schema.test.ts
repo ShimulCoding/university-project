@@ -93,3 +93,12 @@ test("a merchant receipt number cannot repeat", async () => {
   await prisma.cashAdvanceLine.create({ data: line(null) });
   await prisma.cashAdvanceLine.create({ data: line(null) });
 });
+
+test("an expense request with an invoice cannot be deleted", async () => {
+  const team = await createControlledEvent();
+  const vendor = await newVendor();
+  const request = await prisma.expenseRequest.create({ data: { eventId: team.eventId, amount: "10.00", category: "Ops", purpose: "evidence" } });
+  await prisma.vendorInvoice.create({ data: { eventId: team.eventId, expenseRequestId: request.id, vendorId: vendor.id, invoiceNumber: "KEEP1", normalizedInvoiceNumber: "KEEP1", invoiceDate: new Date("2026-11-01"), totalAmount: "10.00" } });
+  await assert.rejects(() => prisma.expenseRequest.delete({ where: { id: request.id } }), (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003");
+  assert.equal(await prisma.vendorInvoice.count({ where: { expenseRequestId: request.id } }), 1);
+});

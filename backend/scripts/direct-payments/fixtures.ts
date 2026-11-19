@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import { EventStatus, RoleCode } from "@prisma/client";
 import { createApp } from "../../src/app";
+import { env } from "../../src/config/env";
 import { prisma } from "../../src/config/prisma";
 import { signAccessToken } from "../../src/utils/tokens";
 import type { AuthenticatedUser } from "../../src/types/auth";
@@ -17,7 +18,12 @@ const eventIds: string[] = [];
 let server: Server | null = null;
 let baseUrl = "";
 
+function assertLocalDatabase() {
+  assert(env.NODE_ENV !== "production" && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(env.DATABASE_URL).hostname), "Local database required");
+}
+
 async function createActor(label: string, eventId: string, roleCode: RoleCode | "SYSTEM_ADMIN" | "GENERAL_STUDENT"): Promise<Actor> {
+  assertLocalDatabase();
   const user = await prisma.user.create({ data: { fullName: `Direct payment ${label}`, email: `dp-${label}-${randomUUID()}-${run}@example.invalid`, passwordHash: "fixture-not-a-login" } });
   userIds.push(user.id);
   await createFixtureMfa(user, run);
@@ -41,6 +47,7 @@ async function createActor(label: string, eventId: string, roleCode: RoleCode | 
 }
 
 export async function createControlledEvent(status: EventStatus = EventStatus.IN_PROGRESS): Promise<Team> {
+  assertLocalDatabase();
   const event = await prisma.event.create({ data: { title: `Direct payment fixture ${run}`, slug: `dp-${randomUUID()}`, status } });
   eventIds.push(event.id);
   assert.equal(event.directPaymentRequired, true, "fixture event must be controlled");
@@ -93,9 +100,15 @@ export async function stopFixtureServer(): Promise<void> {
 }
 
 export async function cleanupFixtures(): Promise<void> {
-  // Events cascade to their requests, records, documents and teams; users last.
-  await prisma.cashAdvance.deleteMany({ where: { eventId: { in: eventIds } } });
-  await prisma.vendorInvoice.deleteMany({ where: { eventId: { in: eventIds } } });
+  // Evidence links are Restrict, so delete children before their parents.
+  const advances = await prisma.cashAdvance.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } });
+  const lines = await prisma.cashAdvanceLine.findMany({ where: { cashAdvanceId: { in: advances.map((a) => a.id) } }, select: { id: true } });
+  const invoices = await prisma.vendorInvoice.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } });
+  await prisma.supportingDocument.deleteMany({ where: { OR: [{ cashAdvanceLineId: { in: lines.map((l) => l.id) } }, { vendorInvoiceId: { in: invoices.map((i) => i.id) } }] } });
+  await prisma.expenseRecord.deleteMany({ where: { eventId: { in: eventIds } } });
+  await prisma.cashAdvanceLine.deleteMany({ where: { id: { in: lines.map((l) => l.id) } } });
+  await prisma.cashAdvance.deleteMany({ where: { id: { in: advances.map((a) => a.id) } } });
+  await prisma.vendorInvoice.deleteMany({ where: { id: { in: invoices.map((i) => i.id) } } });
   await prisma.event.deleteMany({ where: { id: { in: eventIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   eventIds.length = 0;

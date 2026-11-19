@@ -183,9 +183,9 @@ ALTER TABLE "ExpenseRecord" ADD CONSTRAINT "ExpenseRecord_confirmedById_fkey" FO
 -- AddForeignKey
 ALTER TABLE "SupportingDocument" ADD CONSTRAINT "SupportingDocument_expenseQuotationId_fkey" FOREIGN KEY ("expenseQuotationId") REFERENCES "ExpenseQuotation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 -- AddForeignKey
-ALTER TABLE "SupportingDocument" ADD CONSTRAINT "SupportingDocument_vendorInvoiceId_fkey" FOREIGN KEY ("vendorInvoiceId") REFERENCES "VendorInvoice"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "SupportingDocument" ADD CONSTRAINT "SupportingDocument_vendorInvoiceId_fkey" FOREIGN KEY ("vendorInvoiceId") REFERENCES "VendorInvoice"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 -- AddForeignKey
-ALTER TABLE "SupportingDocument" ADD CONSTRAINT "SupportingDocument_cashAdvanceLineId_fkey" FOREIGN KEY ("cashAdvanceLineId") REFERENCES "CashAdvanceLine"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "SupportingDocument" ADD CONSTRAINT "SupportingDocument_cashAdvanceLineId_fkey" FOREIGN KEY ("cashAdvanceLineId") REFERENCES "CashAdvanceLine"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 -- AddForeignKey
 ALTER TABLE "Complaint" ADD CONSTRAINT "Complaint_expenseRecordId_fkey" FOREIGN KEY ("expenseRecordId") REFERENCES "ExpenseRecord"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 -- AddForeignKey
@@ -197,21 +197,21 @@ ALTER TABLE "EventVendor" ADD CONSTRAINT "EventVendor_vendorId_fkey" FOREIGN KEY
 -- AddForeignKey
 ALTER TABLE "ExpenseQuotation" ADD CONSTRAINT "ExpenseQuotation_expenseRequestId_fkey" FOREIGN KEY ("expenseRequestId") REFERENCES "ExpenseRequest"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 -- AddForeignKey
-ALTER TABLE "VendorInvoice" ADD CONSTRAINT "VendorInvoice_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "Event"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "VendorInvoice" ADD CONSTRAINT "VendorInvoice_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "Event"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 -- AddForeignKey
-ALTER TABLE "VendorInvoice" ADD CONSTRAINT "VendorInvoice_expenseRequestId_fkey" FOREIGN KEY ("expenseRequestId") REFERENCES "ExpenseRequest"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "VendorInvoice" ADD CONSTRAINT "VendorInvoice_expenseRequestId_fkey" FOREIGN KEY ("expenseRequestId") REFERENCES "ExpenseRequest"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 -- AddForeignKey
 ALTER TABLE "VendorInvoice" ADD CONSTRAINT "VendorInvoice_vendorId_fkey" FOREIGN KEY ("vendorId") REFERENCES "Vendor"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 -- AddForeignKey
 ALTER TABLE "VendorInvoice" ADD CONSTRAINT "VendorInvoice_recordedById_fkey" FOREIGN KEY ("recordedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 -- AddForeignKey
-ALTER TABLE "CashAdvance" ADD CONSTRAINT "CashAdvance_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "Event"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "CashAdvance" ADD CONSTRAINT "CashAdvance_eventId_fkey" FOREIGN KEY ("eventId") REFERENCES "Event"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 -- AddForeignKey
-ALTER TABLE "CashAdvance" ADD CONSTRAINT "CashAdvance_expenseRequestId_fkey" FOREIGN KEY ("expenseRequestId") REFERENCES "ExpenseRequest"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "CashAdvance" ADD CONSTRAINT "CashAdvance_expenseRequestId_fkey" FOREIGN KEY ("expenseRequestId") REFERENCES "ExpenseRequest"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 -- AddForeignKey
 ALTER TABLE "CashAdvance" ADD CONSTRAINT "CashAdvance_custodianId_fkey" FOREIGN KEY ("custodianId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 -- AddForeignKey
-ALTER TABLE "CashAdvanceLine" ADD CONSTRAINT "CashAdvanceLine_cashAdvanceId_fkey" FOREIGN KEY ("cashAdvanceId") REFERENCES "CashAdvance"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "CashAdvanceLine" ADD CONSTRAINT "CashAdvanceLine_cashAdvanceId_fkey" FOREIGN KEY ("cashAdvanceId") REFERENCES "CashAdvance"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- Partial unique indexes Prisma cannot express.
 CREATE UNIQUE INDEX "ExpenseRecord_active_transaction_reference" ON "ExpenseRecord"("paymentMethod", "normalizedTransactionReference") WHERE "normalizedTransactionReference" IS NOT NULL AND "state" <> 'VOIDED';

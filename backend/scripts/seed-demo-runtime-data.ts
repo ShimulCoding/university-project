@@ -177,7 +177,8 @@ async function ensureEvent(input: {
   capacity: number | null;
   createdById: string;
 }) {
-  return prisma.event.create({ data: input });
+  // Demo data uses the original expense flow, not direct vendor payment.
+  return prisma.event.create({ data: { ...input, directPaymentRequired: false } });
 }
 
 async function ensureRegistration(input: {

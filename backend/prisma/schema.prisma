@@ -572,8 +572,8 @@ model SupportingDocument {
   expenseRecord    ExpenseRecord?   @relation("ExpenseRecordDocuments", fields: [expenseRecordId], references: [id], onDelete: Cascade)
   complaint        Complaint?       @relation("ComplaintDocuments", fields: [complaintId], references: [id], onDelete: Cascade)
   expenseQuotation ExpenseQuotation? @relation(fields: [expenseQuotationId], references: [id], onDelete: Cascade)
-  vendorInvoice    VendorInvoice?   @relation(fields: [vendorInvoiceId], references: [id], onDelete: Cascade)
-  cashAdvanceLine  CashAdvanceLine? @relation(fields: [cashAdvanceLineId], references: [id], onDelete: Cascade)
+  vendorInvoice    VendorInvoice?   @relation(fields: [vendorInvoiceId], references: [id], onDelete: Restrict)
+  cashAdvanceLine  CashAdvanceLine? @relation(fields: [cashAdvanceLineId], references: [id], onDelete: Restrict)
 
   @@index([paymentProofId])
   @@index([incomeRecordId])
@@ -810,8 +810,8 @@ model VendorInvoice {
   totalAmount             Decimal              @db.Decimal(12, 2)
   recordedById            String?
   createdAt               DateTime             @default(now())
-  event                   Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  expenseRequest          ExpenseRequest       @relation(fields: [expenseRequestId], references: [id], onDelete: Cascade)
+  event                   Event                @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  expenseRequest          ExpenseRequest       @relation(fields: [expenseRequestId], references: [id], onDelete: Restrict)
   vendor                  Vendor               @relation(fields: [vendorId], references: [id])
   recordedBy              User?                @relation("VendorInvoiceRecorder", fields: [recordedById], references: [id])
   documents               SupportingDocument[]
@@ -838,8 +838,8 @@ model CashAdvance {
   submittedAt        DateTime?
   settledById        String?
   settledAt          DateTime?
-  event              Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  expenseRequest     ExpenseRequest    @relation(fields: [expenseRequestId], references: [id], onDelete: Cascade)
+  event              Event             @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  expenseRequest     ExpenseRequest    @relation(fields: [expenseRequestId], references: [id], onDelete: Restrict)
   custodian          User              @relation("CashAdvanceCustodian", fields: [custodianId], references: [id])
   lines              CashAdvanceLine[]
 
@@ -867,7 +867,7 @@ model CashAdvanceLine {
   state                   CashLineState        @default(SUBMITTED)
   decisionNote            String?
   createdAt               DateTime             @default(now())
-  cashAdvance             CashAdvance          @relation(fields: [cashAdvanceId], references: [id], onDelete: Cascade)
+  cashAdvance             CashAdvance          @relation(fields: [cashAdvanceId], references: [id], onDelete: Restrict)
   documents               SupportingDocument[]
   expenseRecord           ExpenseRecord?
 

@@ -34,8 +34,8 @@ async function main() {
     await new Promise<void>((resolve) => server.once("listening", resolve));
     const address = server.address(); assert(address && typeof address !== "string");
     const base = `http://127.0.0.1:${address.port}/api`;
-    const event = await prisma.event.create({ data: { title: "Financial retry fixture", slug: `financial-retry-${run}` } }); events.push(event.id);
-    const foreignEvent = await prisma.event.create({ data: { title: "Foreign retry fixture", slug: `foreign-retry-${run}` } }); events.push(foreignEvent.id);
+    const event = await prisma.event.create({ data: { title: "Financial retry fixture", slug: `financial-retry-${run}`, directPaymentRequired: false } }); events.push(event.id);
+    const foreignEvent = await prisma.event.create({ data: { title: "Foreign retry fixture", slug: `foreign-retry-${run}`, directPaymentRequired: false } }); events.push(foreignEvent.id);
     const actors: AuthenticatedUser[] = [], tokens: string[] = [], sessionIds: string[] = [];
     for (const index of [0, 1]) {
       const user = await prisma.user.create({ data: { fullName: "Financial retry fixture", email: `financial-retry-${index}-${run}@example.invalid`, passwordHash: "fixture-not-a-login" } }); users.push(user.id);

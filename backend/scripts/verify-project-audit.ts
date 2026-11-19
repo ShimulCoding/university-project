@@ -54,7 +54,7 @@ async function main() {
       const user = await prisma.user.create({ data: { fullName: `Audit ${i}`, email: `audit-${i}-${run}@example.com`, studentId: `A${run.slice(0, 20)}-${i}`, passwordHash } });
       users.push(user.id); accounts.push(user);
     }
-    const event = await prisma.event.create({ data: { title: `Audit ${run}`, slug: `audit-${run}`, status: EventStatus.PUBLISHED, capacity: 1 } });
+    const event = await prisma.event.create({ data: { title: `Audit ${run}`, slug: `audit-${run}`, status: EventStatus.PUBLISHED, capacity: 1, directPaymentRequired: false } });
     events.push(event.id);
     for (let i = 2; i < accounts.length; i++) await prisma.eventTeamMember.create({ data: { eventId: event.id, userId: accounts[i]!.id, roleCode: actorRoles[i]! } });
     const actors = accounts.map((u, i): AuthenticatedUser => ({ id: u.id, fullName: u.fullName, email: u.email, status: AccountStatus.ACTIVE, roles: [], eventRoles: i < 2 ? [] : [{ eventId: event.id, roleCode: actorRoles[i]! }] }));
@@ -261,7 +261,7 @@ async function main() {
     } finally { auditService.record = record; }
     check(await prisma.passwordResetToken.count({ where: { userId: owner.id } }) === resetsBefore, "Recovery audit failure left a reset capability committed");
     for (let index = 0; index < 21; index++) {
-      const additional = await prisma.event.create({ data: { title: `Audit ${run} page ${index}`, slug: `audit-${run}-page-${index}`, status: "COMPLETED" } });
+      const additional = await prisma.event.create({ data: { title: `Audit ${run} page ${index}`, slug: `audit-${run}-page-${index}`, status: "COMPLETED", directPaymentRequired: false } });
       events.push(additional.id);
       for (let revision = 0; revision < (index === 0 ? 2 : 1); revision++) {
         const snapshotReport = await prisma.reconciliationReport.create({ data: { eventId: additional.id, status: "FINALIZED", totalIncome: "9999999999999999.99", totalExpense: "0", closingBalance: "9999999999999999.99" } });

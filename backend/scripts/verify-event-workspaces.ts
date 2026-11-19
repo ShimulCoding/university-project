@@ -84,6 +84,8 @@ async function main() {
         teamMembers: roles.map((roleCode, index) => ({ roleCode, email: team[index]!.email })),
       }, 201);
       eventIds.push(data.event.id);
+      // These fixtures exercise the original expense flow, not direct vendor payment.
+      await prisma.event.update({ where: { id: data.event.id }, data: { directPaymentRequired: false } });
       return data.event as { id: string; slug: string; teamMembers: Array<{ id: string; roleCode: RoleCode; user: { id: string } }> };
     }
     const eventA = await createEvent("A", teamA, EventStatus.DRAFT);

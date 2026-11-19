@@ -165,6 +165,11 @@ model User {
   eventTeamAssignmentsCreated    EventTeamMember[]       @relation("EventTeamMemberAssigner")
   passwordResetTokens            PasswordResetToken[]
   financialOperations            FinancialIdempotency[]
+  vendorsCreated                 Vendor[]                @relation("VendorCreator")
+  cashAdvancesHeld               CashAdvance[]           @relation("CashAdvanceCustodian")
+  expenseRequestsClosed          ExpenseRequest[]        @relation("ExpenseRequestCloser")
+  expenseRecordsConfirmed        ExpenseRecord[]         @relation("ExpenseRecordConfirmer")
+  vendorInvoicesRecorded         VendorInvoice[]         @relation("VendorInvoiceRecorder")
 }
 
 model Role {
@@ -313,6 +318,7 @@ model Event {
   startsAt               DateTime?
   endsAt                 DateTime?
   capacity               Int?
+  directPaymentRequired  Boolean                 @default(true)
   createdById            String?
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
@@ -330,6 +336,9 @@ model Event {
   reconciliationReports  ReconciliationReport[]
   publicSummarySnapshots PublicSummarySnapshot[]
   auditLogs              AuditLog[]              @relation("AuditLogEvent")
+  eventVendors           EventVendor[]
+  vendorInvoices         VendorInvoice[]
+  cashAdvances           CashAdvance[]
 }
 
 model Registration {
@@ -430,15 +439,27 @@ model ExpenseRequest {
   purpose           String
   justification     String?
   state             RequestState         @default(DRAFT)
+  route             ExpenseRoute?
+  eventVendorId     String?
+  lowestQuoteJustification String?
+  closedOutAt       DateTime?
+  closedOutById     String?
+  closedOutReason   String?
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
   event             Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventVendor       EventVendor?         @relation(fields: [eventVendorId], references: [id], onDelete: SetNull)
+  closedOutBy       User?                @relation("ExpenseRequestCloser", fields: [closedOutById], references: [id])
+  quotations        ExpenseQuotation[]
+  vendorInvoices    VendorInvoice[]
+  cashAdvance       CashAdvance?
   requestedBy       User?                @relation("ExpenseRequestRequester", fields: [requestedById], references: [id])
   documents         SupportingDocument[] @relation("ExpenseRequestDocuments")
   approvalDecisions ApprovalDecision[]   @relation("ExpenseRequestApprovals")
   expenseRecords    ExpenseRecord[]
 
   @@index([eventId])
+  @@index([eventVendorId])
 }
 
 model ExpenseRecord {
@@ -451,15 +472,27 @@ model ExpenseRecord {
   description      String
   state            ExpenseRecordState   @default(RECORDED)
   paidAt           DateTime?
+  paymentMethod    ExpensePaymentMethod?
+  transactionReference String?
+  normalizedTransactionReference String?
+  vendorInvoiceId  String?
+  cashAdvanceLineId String?             @unique
+  confirmedById    String?
+  confirmedAt      DateTime?
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
   event            Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  vendorInvoice    VendorInvoice?       @relation(fields: [vendorInvoiceId], references: [id], onDelete: SetNull)
+  cashAdvanceLine  CashAdvanceLine?     @relation(fields: [cashAdvanceLineId], references: [id], onDelete: SetNull)
+  confirmedBy      User?                @relation("ExpenseRecordConfirmer", fields: [confirmedById], references: [id])
+  complaints       Complaint[]
   expenseRequest   ExpenseRequest?      @relation(fields: [expenseRequestId], references: [id], onDelete: SetNull)
   recordedBy       User?                @relation("ExpenseRecordRecorder", fields: [recordedById], references: [id])
   documents        SupportingDocument[] @relation("ExpenseRecordDocuments")
   creationOperation FinancialIdempotency?
 
   @@index([eventId])
+  @@index([vendorInvoiceId])
 }
 
 model IncomeRecord {
@@ -487,6 +520,7 @@ model IncomeRecord {
 enum FinancialOperation {
   INCOME_CREATE
   EXPENSE_CREATE
+  VENDOR_PAYMENT_CREATE
 }
 
 // Kept for the result's lifetime; never prune on an arbitrary retry expiry.
@@ -518,6 +552,7 @@ model SupportingDocument {
   storedName       String
   relativePath     String
   sizeBytes        BigInt
+  contentSha256    String?          @db.Char(64)
   uploadedById     String?
   paymentProofId   String?
   incomeRecordId   String?
@@ -525,6 +560,9 @@ model SupportingDocument {
   expenseRequestId String?
   expenseRecordId  String?
   complaintId      String?
+  expenseQuotationId String?        @unique
+  vendorInvoiceId  String?          @unique
+  cashAdvanceLineId String?         @unique
   createdAt        DateTime         @default(now())
   uploadedBy       User?            @relation(fields: [uploadedById], references: [id])
   paymentProof     PaymentProof?    @relation("PaymentProofDocuments", fields: [paymentProofId], references: [id], onDelete: Cascade)
@@ -533,6 +571,9 @@ model SupportingDocument {
   expenseRequest   ExpenseRequest?  @relation("ExpenseRequestDocuments", fields: [expenseRequestId], references: [id], onDelete: Cascade)
   expenseRecord    ExpenseRecord?   @relation("ExpenseRecordDocuments", fields: [expenseRecordId], references: [id], onDelete: Cascade)
   complaint        Complaint?       @relation("ComplaintDocuments", fields: [complaintId], references: [id], onDelete: Cascade)
+  expenseQuotation ExpenseQuotation? @relation(fields: [expenseQuotationId], references: [id], onDelete: Cascade)
+  vendorInvoice    VendorInvoice?   @relation(fields: [vendorInvoiceId], references: [id], onDelete: Cascade)
+  cashAdvanceLine  CashAdvanceLine? @relation(fields: [cashAdvanceLineId], references: [id], onDelete: Cascade)
 
   @@index([paymentProofId])
   @@index([incomeRecordId])
@@ -562,6 +603,7 @@ model ApprovalDecision {
 model Complaint {
   id            String               @id @default(cuid())
   eventId       String?
+  expenseRecordId String?
   submittedById String?
   subject       String
   description   String
@@ -569,6 +611,7 @@ model Complaint {
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
   event         Event?               @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  expenseRecord ExpenseRecord?       @relation(fields: [expenseRecordId], references: [id], onDelete: SetNull)
   submittedBy   User?                @relation("ComplaintSubmitter", fields: [submittedById], references: [id])
   documents     SupportingDocument[] @relation("ComplaintDocuments")
   routings      ComplaintRouting[]
@@ -656,4 +699,177 @@ model AuditLog {
   @@index([createdAt])
   @@index([entityType, entityId])
   @@index([actorId, action, createdAt])
+}
+
+enum VendorPayoutMethod {
+  BANK_TRANSFER
+  BKASH
+  NAGAD
+}
+
+enum ExpensePaymentMethod {
+  BANK_TRANSFER
+  BKASH
+  NAGAD
+  CASH_ADVANCE
+}
+
+enum EventVendorState {
+  PROPOSED
+  FINANCE_CHECKED
+  APPROVED
+  REJECTED
+}
+
+enum ExpenseRoute {
+  VENDOR
+  CASH_ADVANCE
+}
+
+enum CashAdvanceState {
+  ISSUED
+  SUBMITTED
+  RETURNED_FOR_CORRECTION
+  SETTLED
+}
+
+enum ReceiptCheckOutcome {
+  PENDING
+  CONFIRMED
+  NOT_CONFIRMED
+  UNREACHABLE
+}
+
+enum CashLineState {
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+}
+
+model Vendor {
+  id                  String             @id @default(cuid())
+  legalName           String
+  contactPhone        String
+  payoutMethod        VendorPayoutMethod
+  payoutAccountNumber String
+  payoutAccountName   String
+  bankName            String?
+  bankBranch          String?
+  createdById         String?
+  createdAt           DateTime           @default(now())
+  createdBy           User?              @relation("VendorCreator", fields: [createdById], references: [id])
+  eventVendors        EventVendor[]
+  invoices            VendorInvoice[]
+
+  @@unique([payoutMethod, payoutAccountNumber])
+}
+
+model EventVendor {
+  id              String           @id @default(cuid())
+  eventId         String
+  vendorId        String
+  state           EventVendorState @default(PROPOSED)
+  proposedById    String?
+  checkedById     String?
+  checkNote       String?
+  checkedAt       DateTime?
+  decidedById     String?
+  decisionNote    String?
+  decidedAt       DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  event           Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  vendor          Vendor           @relation(fields: [vendorId], references: [id])
+  expenseRequests ExpenseRequest[]
+
+  @@unique([eventId, vendorId])
+}
+
+model ExpenseQuotation {
+  id                     String               @id @default(cuid())
+  expenseRequestId       String
+  supplierName           String
+  normalizedSupplierName String
+  amount                 Decimal              @db.Decimal(12, 2)
+  selected               Boolean              @default(false)
+  createdAt              DateTime             @default(now())
+  expenseRequest         ExpenseRequest       @relation(fields: [expenseRequestId], references: [id], onDelete: Cascade)
+  documents              SupportingDocument[]
+
+  @@unique([expenseRequestId, normalizedSupplierName])
+}
+
+model VendorInvoice {
+  id                      String               @id @default(cuid())
+  eventId                 String
+  expenseRequestId        String
+  vendorId                String
+  invoiceNumber           String
+  normalizedInvoiceNumber String
+  invoiceDate             DateTime             @db.Date
+  totalAmount             Decimal              @db.Decimal(12, 2)
+  recordedById            String?
+  createdAt               DateTime             @default(now())
+  event                   Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  expenseRequest          ExpenseRequest       @relation(fields: [expenseRequestId], references: [id], onDelete: Cascade)
+  vendor                  Vendor               @relation(fields: [vendorId], references: [id])
+  recordedBy              User?                @relation("VendorInvoiceRecorder", fields: [recordedById], references: [id])
+  documents               SupportingDocument[]
+  expenseRecords          ExpenseRecord[]
+
+  @@unique([vendorId, normalizedInvoiceNumber])
+  @@index([eventId])
+  @@index([expenseRequestId])
+}
+
+model CashAdvance {
+  id                 String            @id @default(cuid())
+  eventId            String
+  expenseRequestId   String            @unique
+  custodianId        String
+  amount             Decimal           @db.Decimal(12, 2)
+  state              CashAdvanceState  @default(ISSUED)
+  issuedById         String?
+  issuedAt           DateTime          @default(now())
+  issueReference     String
+  returnedAmount     Decimal           @default(0) @db.Decimal(12, 2)
+  returnReference    String?
+  returnReceivedById String?
+  submittedAt        DateTime?
+  settledById        String?
+  settledAt          DateTime?
+  event              Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  expenseRequest     ExpenseRequest    @relation(fields: [expenseRequestId], references: [id], onDelete: Cascade)
+  custodian          User              @relation("CashAdvanceCustodian", fields: [custodianId], references: [id])
+  lines              CashAdvanceLine[]
+
+  @@index([eventId])
+  @@index([custodianId])
+}
+
+model CashAdvanceLine {
+  id                      String               @id @default(cuid())
+  cashAdvanceId           String
+  description             String
+  merchantName            String
+  merchantPhone           String
+  normalizedMerchantPhone String
+  receiptNumber           String?
+  normalizedReceiptNumber String?
+  receiptDate             DateTime             @db.Date
+  amount                  Decimal              @db.Decimal(12, 2)
+  drawnAt                 DateTime?
+  checkSelected           Boolean              @default(false)
+  checkOutcome            ReceiptCheckOutcome  @default(PENDING)
+  checkNote               String?
+  checkedById             String?
+  checkedAt               DateTime?
+  state                   CashLineState        @default(SUBMITTED)
+  decisionNote            String?
+  createdAt               DateTime             @default(now())
+  cashAdvance             CashAdvance          @relation(fields: [cashAdvanceId], references: [id], onDelete: Cascade)
+  documents               SupportingDocument[]
+  expenseRecord           ExpenseRecord?
+
+  @@index([cashAdvanceId])
 }

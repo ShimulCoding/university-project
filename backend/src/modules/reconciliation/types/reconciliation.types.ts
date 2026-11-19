@@ -14,7 +14,7 @@ export type GenerateReconciliationInput = {
 
 export type ReconciliationWarning = {
   code: string;
-  severity: "info" | "warning";
+  severity: "info" | "warning" | "blocking";
   message: string;
   count?: number | undefined;
 };

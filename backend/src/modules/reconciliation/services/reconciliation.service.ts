@@ -20,6 +20,11 @@ import {
 import { buildPaginationResult, getPaginationOptions } from "../../../utils/pagination";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
+import {
+  assertNoDirectPaymentCloseBlockers,
+  countPossibleDuplicateReceipts,
+  getDirectPaymentCloseBlockers,
+} from "../../direct-payments/close-blockers";
 import { eventsRepository } from "../../events/repositories/events.repository";
 import {
   getReconciliationPayload,
@@ -324,6 +329,21 @@ async function buildReconciliationPayload(
     });
   }
 
+  for (const blocker of await getDirectPaymentCloseBlockers(event, db)) {
+    warnings.push({ code: blocker.code, severity: "blocking", message: blocker.message, count: blocker.count });
+  }
+
+  const duplicateReceiptCount = await countPossibleDuplicateReceipts(event, db);
+
+  if (duplicateReceiptCount > 0) {
+    warnings.push({
+      code: "POSSIBLE_DUPLICATE_RECEIPT",
+      severity: "warning",
+      message: "Some receipts share a merchant, amount and date with another receipt.",
+      count: duplicateReceiptCount,
+    });
+  }
+
   const breakdown: ReconciliationBreakdown = {
     verifiedRegistrationIncome: decimalToMoney(verifiedRegistrationIncome),
     manualIncome: decimalToMoney(manualIncome),
@@ -472,6 +492,11 @@ export const reconciliationService = {
       assertReportIsFresh(report);
       assertReportEventSnapshotIsCurrent(report);
       await assertLatestReport(report, tx);
+      const event = await eventsRepository.findById(report.eventId, tx);
+      if (!event) {
+        throw new AppError(404, "Event not found.");
+      }
+      await assertNoDirectPaymentCloseBlockers(event, tx, "Finalizing this reconciliation report");
       const finalizedReport = await reconciliationRepository.updateReportStatus(reportId, {
         status: ReconciliationState.FINALIZED,
         reviewedById: report.reviewedBy ? undefined : actor.id,

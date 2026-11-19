@@ -22,6 +22,7 @@ import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
 import { usersRepository } from "../../users/repositories/users.repository";
 import { mapManageEvent, mapPublicEvent, publicEventStatuses } from "../events.mappers";
+import { assertNoDirectPaymentCloseBlockers } from "../../direct-payments/close-blockers";
 import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
 import { eventsRepository } from "../repositories/events.repository";
 import type {
@@ -415,6 +416,9 @@ export const eventsService = {
       }
 
       assertValidStatusTransition(event.status, nextStatus);
+      if (nextStatus !== event.status && (nextStatus === EventStatus.CLOSED || nextStatus === EventStatus.ARCHIVED)) {
+        await assertNoDirectPaymentCloseBlockers(event, tx, `Moving this event to ${nextStatus}`);
+      }
 
       const hasMeaningfulChange =
         (input.title !== undefined && input.title.trim() !== event.title) ||

@@ -47,3 +47,21 @@ test("production infra files use LF line endings", async () => {
   assert.ok(files.length > 0);
   for (const file of files) assert.ok(!readFileSync(file, "utf8").includes("\r"), `${file} has CRLF line endings`);
 });
+
+test("frontend uses standalone output", () => {
+  assert.match(read("frontend/next.config.ts"), /output:\s*"standalone"/);
+});
+
+test("frontend image is non-root and has no dev server", () => {
+  const text = read("infra/production/frontend.Dockerfile");
+  const users = text.match(/^USER\s+\S+\s*$/gm) ?? [];
+  assert.ok(users.length > 0, "sets a USER");
+  assert.doesNotMatch(users.at(-1), /^USER\s+(0|root)(:\S+)?\s*$/, "final USER is not root");
+  assert.doesNotMatch(text, /next dev/);
+});
+
+test("frontend API URL is a build argument", () => {
+  const text = read("infra/production/frontend.Dockerfile");
+  assert.match(text, /^ARG NEXT_PUBLIC_API_BASE_URL\s*$/m, "declared with no default");
+  assert.doesNotMatch(text, /^ARG NEXT_PUBLIC_API_BASE_URL=/m);
+});

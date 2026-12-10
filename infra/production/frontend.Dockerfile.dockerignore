@@ -1,0 +1,15 @@
+# Allowlist: workspace manifests and the frontend's tracked sources only.
+**
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!backend/
+!backend/package.json
+!frontend/
+!frontend/**
+frontend/node_modules/**
+frontend/.next/**
+frontend/scripts/**
+frontend/tsconfig.tsbuildinfo
+**/.env*
+!frontend/.env.example

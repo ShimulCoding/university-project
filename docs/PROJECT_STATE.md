@@ -2,6 +2,23 @@
 
 ## Active Architecture
 
+- 2026-12-11 launch direction:
+  - **What changed.** The owner chose a single-server launch for about 2,000 students. Spec: `docs/superpowers/specs/2026-12-01-launch-readiness-design.md`. Plan: `docs/superpowers/plans/2026-12-09-single-server-launch.md`.
+  - **Parked work.** The uncommitted shared-quota/Valkey wiring, native image draft, third-party notices, scalability reviews and the direct-vendor-payment draft are parked unverified on `park/shared-quota-multi-server` (`5183f13`). The parked draft requires Valkey in production and must not reach `main` unfinished.
+  - **Next.js fix.** Next 16.5.1 (`4bc7d6c`) fixes seven 2026-11 advisories; the framework verifier now rejects 16.4.x.
+  - **Pre-merge checks.** Run in a clean detached worktree (no owner dotenv read), on 2026-12-11:
+    - prisma generate, backend build and verify:types: 0
+    - patch verifier 25+4; next build with no security gate
+    - lint, verify:client, verify:pdf, verify:ui: PASS
+    - verify:security-policy 13; verify:dev-glob 23
+  - **Not re-run:** the 24 DB-backed backend suites. `git diff f439f64..HEAD` has no backend or frontend app-source change, and `f439f64` passed all 24 plus browser 15/1135/74/91.
+  - **Production audit.** `npm audit --omit=dev` leaves one accepted item: effect<=3.22.0 (GHSA-7589-6fvf-x4pw) via the devOptional Prisma 6.19.3 CLI.
+    - Prisma 6.19.3 is the newest 6.x and pins effect 3.21.0. npm 11.8 overrides did not re-resolve it.
+    - The runtime image omits dev/optional packages; the CLI only parses the repository's own schema.
+    - Re-check when Prisma ships a fix.
+  - **Full audit.** It also lists development-only cross-spawn (critical, Windows) and minimatch 11.0.1 (high, new range). These are open development-tooling items, not in runtime images.
+  - **Local install.** Root `node_modules` was not reinstalled; run `npm install` locally to pick up Next 16.5.1.
+
 - Final Nov5 dev-glob exact-index/secret gate passes14files/two changed+one addeddevrecord/no runtime changes/inventory45/30deployment controls/four actual old-accept/new-reject negatives/new23parser/13frontend/Semgrep0/Gitleaks0/54links/main unchanged. Independent review has no blocker. Prepared Shimul commit/perf push/status, then Nayem; actual Git is authoritative. Full15audit/exit1 remains open and is not waived. Resume final native/tooling and shared application outage/recovery/crash/fsync/disk/AOF acceptance, then measured workload/resilience/capacity phases;50k remains unvalidated.
 
 - 2026-11-05 dev-glob follow-through: Zodf439f64 is pushed as Nayem, next Shimul/perf only. Actual scoped11.0.1 candidate1e903090 changes only root/nested records and adds one development matcher; runtime graph unchanged. Fresh paired old1/new23/0 reduces65B cap8 peak64-to8 and preserves16matches/four real typed-project controls. Final169-source/13frontend gates, actual install/licenses/SRI and30runtime-boundary controls pass. New checker rejects build-only parser imports/paths and root-relative quoted paths; full npm audit remains15moderate/exit1 versus official GitHub range>=7<11.0.1, no waiver. Production audit0; backend-only omitoptional dependency inventory excludes tools, while naive omitdev retains optional build peers and stays failed. Failed npm11.19 tool audit36 is not adopted. Native/shared-failure/workload/restore/50k acceptance stays open; see dev-glob-security-review.md. Final staged index/secret/scanner gates precede Shimul commit/push/status; owner env/data/MFA/main and unrelated drafts preserved.

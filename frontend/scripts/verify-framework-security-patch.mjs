@@ -12,21 +12,23 @@ const manifest = JSON.parse(await readFile("package.json", "utf8"));
 const lock = JSON.parse(await readFile("../package-lock.json", "utf8"));
 let checks = 0;
 function check(action) { action(); checks++; }
-function fixedNext(version) { return /^16\.4\.(?:[1-9]\d*)$/.test(version); }
-check(() => assert.equal(manifest.dependencies.next, "16.4.1"));
-check(() => assert.equal(manifest.devDependencies["eslint-config-next"], "16.4.1"));
+// 16.5.1 fixes the 2026-11 advisories (GHSA-pc58-hwjq-p385, GHSA-f3mh-rxg3-f5g2 and five more).
+function fixedNext(version) { return /^16\.(?:5\.(?:[1-9]\d*)|(?:[6-9]|[1-9]\d+)\.\d+)$/.test(version); }
+check(() => assert.equal(manifest.dependencies.next, "16.5.1"));
+check(() => assert.equal(manifest.devDependencies["eslint-config-next"], "16.5.1"));
 check(() => assert(fixedNext(require("next/package.json").version)));
-for (const version of ["16.4.0", "16.3.9", "16.4.1-canary.0", "^16.4.1"])
+for (const version of ["16.4.0", "16.4.1", "16.4.4", "16.5.0", "16.3.9", "16.5.1-canary.0", "^16.5.1"])
   check(() => assert.equal(fixedNext(version), false));
-check(() => assert.equal(lock.packages["node_modules/next"].version, "16.4.1"));
-check(() => assert.equal(require("next/package.json").optionalDependencies.sharp, "^0.35.5"));
+check(() => assert.equal(lock.packages["node_modules/next"].version, "16.5.1"));
+check(() => assert.equal(require("next/package.json").optionalDependencies.sharp, "^0.35.6"));
 const sharp = require("sharp");
-check(() => assert.equal(sharp.versions.sharp, "0.35.5"));
+check(() => assert.equal(sharp.versions.sharp, "0.35.6"));
 const image = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="red"/></svg>'))
   .resize(4, 4).png().toBuffer({ resolveWithObject: true });
 check(() => assert.deepEqual([image.info.width, image.info.height, image.info.format], [4, 4, "png"]));
 for (const platform of ["linux-x64", "linux-arm64", "linuxmusl-x64", "linuxmusl-arm64", "win32-x64"])
-  check(() => assert.equal(lock.packages[`node_modules/@img/sharp-${platform}`].version, "0.35.5"));
+  check(() => assert.equal(lock.packages[`node_modules/@img/sharp-${platform}`].version, "0.35.6"));
+check(() => assert.equal(lock.packages["node_modules/@next/safe-image-optimization"].version, "0.0.5"));
 for (const name of ["react", "react-dom"])
   check(() => assert.equal(lock.packages[`node_modules/${name}`].version, "19.3.0"));
 

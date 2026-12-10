@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, Socket } from "node:net";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 import { DocumentCategory } from "@prisma/client";
 import { scanClamdBuffer } from "../src/utils/clamd-stream";
 import { scannerRequired, uploadScanner } from "../src/utils/upload-scanner";
@@ -82,11 +83,15 @@ async function main() {
     mode = "batch";
     await assert.rejects(() => storeValidatedUploads([file(), file(Buffer.from("%PDF-1.4\nsynthetic-second-file"))], options)); checks++;
     assert.deepEqual(removed, ["synthetic-2"], "Batch rejection left its first newly stored file behind"); checks++;
+    // Supply valid, synthetic shared configuration for production parsing so
+    // scanner rejection cannot accidentally pass because quota config is absent.
+    // Loading env.js constructs no quota client and makes no store connection.
+    const sharedConfig = { QUOTA_STORE: "valkey", QUOTA_HOST: "127.0.0.1", QUOTA_PORT: "17433", QUOTA_USERNAME: "scanner_fixture", QUOTA_PASSWORD: randomBytes(32).toString("hex"), QUOTA_HMAC_KEY: randomBytes(32).toString("hex"), QUOTA_NAMESPACE: "scanner-config-fixture", QUOTA_MAX_COUNTER_KEYS: "128" };
     for (const overrides of [ { NODE_ENV: "production", UPLOAD_SCAN_REQUIRED: "false", CLAMD_HOST: undefined }, { NODE_ENV: "test", UPLOAD_SCAN_REQUIRED: "true", CLAMD_HOST: undefined }, { NODE_ENV: "test", UPLOAD_SCAN_REQUIRED: "true", CLAMD_HOST: "http://127.0.0.1" } ]) {
-      const child = spawnSync(process.execPath, [path.join(__dirname, "../dist/config/env.js")], { encoding: "utf8", timeout: 5000, maxBuffer: 8192, env: { ...process.env, ...overrides } });
+      const child = spawnSync(process.execPath, [path.join(__dirname, "../dist/config/env.js")], { encoding: "utf8", timeout: 5000, maxBuffer: 8192, env: { ...process.env, ...(overrides.NODE_ENV === "production" ? sharedConfig : {}), ...overrides } });
       assert.notEqual(child.status, 0); checks++;
     }
-    const configured = spawnSync(process.execPath, [path.join(__dirname, "../dist/config/env.js")], { encoding: "utf8", timeout: 5000, maxBuffer: 8192, env: { ...process.env, NODE_ENV: "production", UPLOAD_SCAN_REQUIRED: "false", CLAMD_HOST: "127.0.0.1" } });
+    const configured = spawnSync(process.execPath, [path.join(__dirname, "../dist/config/env.js")], { encoding: "utf8", timeout: 5000, maxBuffer: 8192, env: { ...process.env, ...sharedConfig, NODE_ENV: "production", UPLOAD_SCAN_REQUIRED: "false", CLAMD_HOST: "127.0.0.1" } });
     assert.equal(configured.status, 0); checks++;
   } finally {
     uploadScanner.scan = scan; storageProvider.saveFile = save; storageProvider.removeFile = remove;

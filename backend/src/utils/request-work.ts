@@ -65,11 +65,12 @@ export function bindRequestWork(work: RequestWork): RequestHandler {
   };
 }
 
-export function readinessHandler(work: RequestWork): RequestHandler {
+export function readinessHandler(work: RequestWork, dependenciesReady: () => boolean = () => true): RequestHandler {
   return (_request, response) => {
     response.setHeader("Cache-Control", "private, no-store");
-    if (!work.isReady) response.setHeader("Retry-After", "5");
-    response.status(work.isReady ? 200 : 503).json({ status: work.isReady ? "ready" : "draining" });
+    const ready = work.isReady && dependenciesReady();
+    if (!ready) response.setHeader("Retry-After", "5");
+    response.status(ready ? 200 : 503).json({ status: ready ? "ready" : work.isReady ? "unavailable" : "draining" });
   };
 }
 
@@ -102,6 +103,7 @@ export function createGracefulShutdown(options: {
   disconnect: () => Promise<void>;
   stopMaintenance: () => void;
   deadlineMs?: number;
+  forceCleanup?: () => void;
 }) {
   const deadlineMs = options.deadlineMs ?? 60_000;
   if (!Number.isSafeInteger(deadlineMs) || deadlineMs < 1 || deadlineMs > 300_000) throw new Error("Invalid shutdown deadline.");
@@ -150,7 +152,11 @@ export function createGracefulShutdown(options: {
         idle.cancel();
         options.server.off("connection", connected);
         options.server.off("request", requested);
-        if (result.status === "failed") options.server.closeAllConnections();
+        if (result.status === "failed") {
+          // Cleanup failure cannot turn an already failed shutdown into success.
+          try { options.forceCleanup?.(); } catch { /* Preserve failed result. */ }
+          options.server.closeAllConnections();
+        }
         resolve(result);
       };
       // Keep this timer referenced: an unresolved promise alone cannot keep

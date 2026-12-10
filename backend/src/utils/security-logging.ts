@@ -19,6 +19,6 @@ export const requestLogger = morgan<Request, Response>((tokens, request, respons
   durationMs: Number(tokens["response-time"]?.(request, response)) || 0,
 }));
 
-export function logInternalFailure(event: "api.failure" | "startup.failure" | "token.cleanup.failure", requestId?: string) {
+export function logInternalFailure(event: "api.failure" | "startup.failure" | "token.cleanup.failure" | "quota.recovery.failure" | "quota.policy.failure" | "quota.policy.warning", requestId?: string) {
   console.error(JSON.stringify({ event, ...(requestId ? { requestId } : {}) }));
 }

@@ -197,6 +197,9 @@ export function verificationEnvironment(config, inherited = {}) {
     assert(runtimeNames.has(key) && typeof value === "string" && !value.includes("\0"), "Only explicit reviewed fixture runtime settings are accepted");
     environment[key] = value;
   }
+  // Inherited suites exercise one local app per fixture. Shared-mode acceptance
+  // has its own guarded profile/worker verifier; never inherit an owner store.
+  environment.QUOTA_STORE = "memory";
   if (environment.CLAMD_HOST !== undefined) assert(["localhost", "127.0.0.1", "::1"].includes(environment.CLAMD_HOST), "Fixture scanning must remain on loopback");
   for (const name of ["VERIFY_BROWSER", "VERIFY_DESIGN"]) {
     if (inherited[name] !== undefined) {

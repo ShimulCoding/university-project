@@ -1,0 +1,26 @@
+# Only declared workspace manifests, native compiler inputs and boundary gates.
+# Docker sends the Dockerfile/ignore themselves for parsing, not image COPY.
+**
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!backend/
+!backend/package.json
+!backend/tsconfig.json
+!backend/prisma/
+!backend/prisma/schema.prisma
+!backend/src/
+!backend/src/**/*.ts
+!frontend/
+!frontend/package.json
+!scripts/
+!scripts/scalability/
+!scripts/scalability/verify-backend-build-contracts.mjs
+!scripts/scalability/verify-runtime-dependencies.mjs
+!third_party/
+!third_party/README.md
+!third_party/licenses/
+!third_party/licenses/redis-client-6.3.0-LICENSE
+**/node_modules/**
+**/uploads/**
+**/.*

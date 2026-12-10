@@ -368,6 +368,18 @@ async function dispatchContracts() {
 async function environmentIsolationContracts() {
   const inherited = { PATH: "synthetic-system-path", SYSTEMROOT: "synthetic-windows", DATABASE_URL: "synthetic-owner-database", SMTP_PASS: "synthetic-owner-mail-secret", MFA_ENCRYPTION_KEY: "synthetic-owner-mfa", NODE_OPTIONS: "--require synthetic-injection.cjs", NODE_EXTRA_CA_CERTS: "synthetic-owner-certificate", DOTENV_CONFIG_PATH: "synthetic-owner.env", CLAMD_HOST: "203.0.113.123", SEED_ADMIN_PASSWORD: "synthetic-owner-password", VERIFY_DEMO_MFA_CODES_JSON: "synthetic-owner-code", APP_SETTING: "synthetic-unreviewed-setting" };
   const isolated = verificationEnvironment(baseline, inherited);
+  check("generic fixture explicitly uses single-instance memory quota mode", () => {
+    assert.equal(isolated.QUOTA_STORE, "memory");
+  });
+  check("inherited shared quota settings never reach the generic child", () => {
+    const values = verificationEnvironment(baseline, { QUOTA_STORE: "valkey", QUOTA_HOST: "203.0.113.123", QUOTA_PASSWORD: "synthetic-owner-store-secret", QUOTA_HMAC_KEY: "synthetic-owner-store-key" });
+    assert.equal(values.QUOTA_STORE, "memory");
+    for (const key of ["QUOTA_HOST", "QUOTA_PASSWORD", "QUOTA_HMAC_KEY"]) assert.equal(values[key], undefined);
+  });
+  check("generic fixture cannot silently switch into shared quota mode", () => {
+    const config = structuredClone(baseline); config.runtimeEnvironment.QUOTA_STORE = "valkey";
+    assert.throws(() => verificationEnvironment(config));
+  });
   check("inherited secrets injection flags and unknown app settings do not reach child", () => {
     assert.equal(isolated.PATH, inherited.PATH); assert.equal(isolated.SYSTEMROOT, inherited.SYSTEMROOT);
     assert.equal(isolated.DATABASE_URL, baseline.runtimeDatabaseUrl);

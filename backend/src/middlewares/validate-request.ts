@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import type { AnyZodObject } from "zod";
+import type { ZodType } from "zod";
 
 function replaceRequestValue(
   request: Request,
@@ -18,7 +18,7 @@ function replaceRequestValue(
   });
 }
 
-export function validateRequest(schema: AnyZodObject) {
+export function validateRequest(schema: ZodType<{ body?: unknown; params?: unknown; query?: unknown }>) {
   return (request: Request, _response: Response, next: NextFunction) => {
     try {
       const parsedRequest = schema.parse({

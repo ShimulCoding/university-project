@@ -1,5 +1,6 @@
 import { governanceTransaction } from "../../../utils/governance-transaction";
-import { DocumentCategory, IncomeState, PaymentProofState, RegistrationPaymentState, RoleCode } from "@prisma/client";
+import { DocumentCategory, FinancialOperation, IncomeState, PaymentProofState, Prisma, RegistrationPaymentState, RoleCode } from "@prisma/client";
+import { financialInputHash, financialRequestKey, financialTransaction, findFinancialReplay, readCompletedFinancialSubmission, recordFinancialResult } from "../../../utils/financial-idempotency";
 
 import { documentDirectories, uploadRules } from "../../../config/uploads";
 import type { AuthenticatedUser } from "../../../types/auth";
@@ -80,6 +81,18 @@ function assertHasAnyFinanceAssignment(viewer: AuthenticatedUser) {
 }
 
 export const paymentsService = {
+  async assertIncomeRecordUploadAccess(actor: AuthenticatedUser, eventId: string): Promise<void> {
+    const event = await eventsRepository.findById(eventId);
+    if (!event) throw new AppError(404, "Event not found.");
+    assertEventFinancePermissions(actor, event.id);
+  },
+  async assertPaymentProofUploadAccess(actor: AuthenticatedUser, registrationId: string): Promise<void> {
+    const registration = await registrationsRepository.findById(registrationId);
+    if (!registration) throw new AppError(404, "Registration not found.");
+    if (registration.participantId !== actor.id) assertEventFinancePermissions(actor, registration.eventId);
+    if (registration.paymentState === RegistrationPaymentState.VERIFIED) throw new AppError(409, "This registration has already been verified.");
+  },
+
   async submitPaymentProof(
     actor: AuthenticatedUser,
     registrationId: string,
@@ -87,6 +100,7 @@ export const paymentsService = {
     files: Express.Multer.File[] | undefined,
     auditMetadata?: AuditMetadata,
   ) {
+    await paymentsService.assertPaymentProofUploadAccess(actor, registrationId);
     const storedUploads = await storeValidatedUploads(files, { category: DocumentCategory.PAYMENT_PROOF, destinationDir: documentDirectories.PAYMENT_PROOF, rule: uploadRules.PAYMENT_PROOF });
     try {
       return await governanceTransaction(async (tx) => {
@@ -250,18 +264,37 @@ export const paymentsService = {
     actor: AuthenticatedUser,
     input: CreateIncomeRecordInput,
     files: Express.Multer.File[] | undefined,
+    requestKey: string,
     auditMetadata?: AuditMetadata,
   ) {
+    // Multipart body supplies the owning event. Role/admission gates precede
+    // parsing; this event check precedes scanning/persistence, with a repeat
+    // inside the financial write transaction to handle assignment changes.
+    await paymentsService.assertIncomeRecordUploadAccess(actor, input.eventId);
+    const referenceText = sanitizeOptionalText(input.referenceText);
+    const submission = { actorId: actor.id, eventId: input.eventId, operation: FinancialOperation.INCOME_CREATE,
+      key: financialRequestKey(requestKey), inputHash: financialInputHash([
+        input.eventId, input.sourceType, input.sourceLabel, new Prisma.Decimal(input.amount).toFixed(2),
+        referenceText ?? null, input.collectedAt?.toISOString() ?? null,
+      ], files) };
+    const completed = await readCompletedFinancialSubmission(actor, submission,
+      () => assertEventFinancePermissions(actor, input.eventId), paymentsRepository.findIncomeRecordById);
+    if (completed) return mapIncomeRecord(completed);
     const storedUploads = await storeValidatedUploads(files, { category: DocumentCategory.SUPPORTING_DOCUMENT, destinationDir: documentDirectories.SUPPORTING_DOCUMENT, rule: uploadRules.SUPPORTING_DOCUMENT });
     try {
-      return await governanceTransaction(async (tx) => {
+      const result = await financialTransaction(actor, async (tx) => {
         const event = await eventsRepository.findById(input.eventId, tx);
         if (!event) {
           throw new AppError(404, "Event not found.");
         }
         // Only event-scoped Finance Controller can create income records
         assertEventFinancePermissions(actor, event.id);
-        const referenceText = sanitizeOptionalText(input.referenceText);
+        const replayId = await findFinancialReplay(tx, submission);
+        if (replayId) {
+          const original = await paymentsRepository.findIncomeRecordById(replayId, tx);
+          if (!original || original.eventId !== event.id) throw new AppError(500, "Financial submission result is unavailable.");
+          return { record: mapIncomeRecord(original), created: false };
+        }
         if (!referenceText && (!files || files.length === 0)) {
           throw new AppError(400, "Provide a reference note or an evidence file for the income record.");
         }
@@ -306,8 +339,11 @@ export const paymentsService = {
           },
           ...auditMetadata,
         }, tx);
-        return mapIncomeRecord(incomeRecord);
-      }, actor);
+        await recordFinancialResult(tx, submission, incomeRecord.id);
+        return { record: mapIncomeRecord(incomeRecord), created: true };
+      });
+      if (!result.created) await cleanupStoredUploads(storedUploads);
+      return result.record;
     }
     catch (error) {
       if (storedUploads && storedUploads.length > 0) {

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
-import { AccountStatus, EventStatus, RoleCode } from "@prisma/client";
+import { AccountStatus, EventStatus, RoleCode, type User } from "@prisma/client";
 
 import { createApp } from "../src/app";
 import { prisma } from "../src/config/prisma";
+import { fixturePrisma, verifyFixtureDatabase, disconnectFixtureDatabase, fixtureFailureDiagnostics } from "./helpers/fixture-database";
 import { documentDirectories, resolveUploadPath, uploadRules } from "../src/config/uploads";
 import { storageProvider } from "../src/storage";
 import { storeValidatedUploads } from "../src/utils/upload-utils";
@@ -40,6 +41,7 @@ function file(text = "%PDF-1.4\n%%EOF\n"): Express.Multer.File {
   return { buffer, size: buffer.length, originalname: "evidence.exe", mimetype: "application/pdf", fieldname: "files", encoding: "7bit" } as Express.Multer.File;
 }
 async function main() {
+  await verifyFixtureDatabase();
   const server = createApp().listen(0, "127.0.0.1");
   await new Promise<void>((r) => server.once("listening", r));
   const address = server.address(); assert(address && typeof address !== "string");
@@ -47,7 +49,7 @@ async function main() {
   const actorRoles = [RoleCode.GENERAL_STUDENT, RoleCode.GENERAL_STUDENT, RoleCode.EVENT_MANAGEMENT_USER, RoleCode.FINANCIAL_CONTROLLER, RoleCode.ORGANIZATIONAL_APPROVER, RoleCode.EVENT_ADMIN];
   try {
     const passwordHash = await hashPassword(`Audit-${run}!`);
-    const accounts = [];
+    const accounts: User[] = [];
     for (const [i, role] of actorRoles.entries()) {
       const user = await prisma.user.create({ data: { fullName: `Audit ${i}`, email: `audit-${i}-${run}@example.com`, studentId: `A${run.slice(0, 20)}-${i}`, passwordHash } });
       users.push(user.id); accounts.push(user);
@@ -123,7 +125,7 @@ async function main() {
     check(decisions.filter((r) => r.status === "fulfilled").length === 1, "Concurrent payment decisions both succeeded");
     check(await prisma.auditLog.count({ where: { entityId: proof.id, action: "payments.proof.review" } }) === 1, "Payment audit was duplicated");
 
-    const income = await paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "20.00", sourceType: "DONATION", sourceLabel: "Audit donation", referenceText: "Evidence note" }, []);
+    const income = await paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "20.00", sourceType: "DONATION", sourceLabel: "Audit donation", referenceText: "Evidence note" }, [], randomUUID());
     await Promise.allSettled([paymentsService.voidIncomeRecord(finance, income.id, { reason: "Audit void" }), paymentsService.verifyIncomeRecord(finance, income.id)]);
     check((await prisma.incomeRecord.findUniqueOrThrow({ where: { id: income.id } })).state === "REJECTED", "A concurrent verify resurrected a voided income");
     await conflict(() => paymentsService.verifyIncomeRecord(finance, income.id));
@@ -135,7 +137,7 @@ async function main() {
     check(await prisma.budget.count({ where: { eventId: event.id, isActive: true } }) === 1, "Active budget invariant failed");
 
     const expenseRequest = await prisma.expenseRequest.create({ data: { eventId: event.id, requestedById: manager.id, amount: "10.00", category: "Operations", purpose: "Audit expense", state: "APPROVED" } });
-    const expense = await requestsService.createExpenseRecord(finance, { eventId: event.id, expenseRequestId: expenseRequest.id, amount: "10.00", category: "Operations", description: "Audit expense" }, []);
+    const expense = await requestsService.createExpenseRecord(finance, { eventId: event.id, expenseRequestId: expenseRequest.id, amount: "10.00", category: "Operations", description: "Audit expense" }, [], randomUUID());
     await Promise.allSettled([requestsService.voidExpenseRecord(finance, expense.id, { reason: "Audit void" }), requestsService.settleExpenseRecord(finance, expense.id, {})]);
     check((await prisma.expenseRecord.findUniqueOrThrow({ where: { id: expense.id } })).state === "VOIDED", "Concurrent settlement resurrected a voided expense");
 
@@ -152,7 +154,7 @@ async function main() {
     await reconciliationService.generateReport(finance, { eventId: event.id });
     await conflict(() => publicService.publishFinancialSummary(approver, report.id));
     const currentReport = await reconciliationService.generateReport(finance, { eventId: event.id });
-    const unverified = await paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "1.00", sourceType: "DONATION", sourceLabel: "Warning freshness", referenceText: "Unverified fixture" }, []);
+    const unverified = await paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "1.00", sourceType: "DONATION", sourceLabel: "Warning freshness", referenceText: "Unverified fixture" }, [], randomUUID());
     check((await prisma.reconciliationReport.findUniqueOrThrow({ where: { id: currentReport.id } })).isStale, "Unverified income left reconciliation warnings current");
     const beforeVoid = await reconciliationService.generateReport(finance, { eventId: event.id });
     await paymentsService.voidIncomeRecord(finance, unverified.id, { reason: "Warning removal" });
@@ -188,7 +190,7 @@ async function main() {
     const before = await prisma.incomeRecord.count({ where: { eventId: event.id } });
     auditService.record = async () => { throw new Error("Injected audit failure"); };
     try {
-      await assert.rejects(() => paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "1.00", sourceType: "DONATION", sourceLabel: "Rollback fixture", referenceText: "Audit rollback" }, []));
+      await assert.rejects(() => paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "1.00", sourceType: "DONATION", sourceLabel: "Rollback fixture", referenceText: "Audit rollback" }, [], randomUUID()));
     } finally { auditService.record = record; }
     check(await prisma.incomeRecord.count({ where: { eventId: event.id } }) === before, "Audit failure left a committed income record");
 
@@ -237,7 +239,9 @@ async function main() {
     await http("/auth/me", 401, { headers: { Cookie: `mu_access_token=${access}` } });
     const reset = `reset-${run}`, other = `other-${run}`;
     for (const token of [reset, other]) await prisma.passwordResetToken.create({ data: { userId: owner.id, tokenHash: hashValue(token), expiresAt: new Date(Date.now() + 60_000) } });
-    const oldAccess = signAccessToken(owner.id);
+    const resetSession = await prisma.refreshToken.create({ data: { userId: owner.id, tokenHash: hashValue(`pre-reset-${run}`), expiresAt: new Date(Date.now() + 60_000) } });
+    const oldAccess = signAccessToken(owner.id, 0, resetSession.id);
+    await http("/auth/me", 200, { headers: { Cookie: `mu_access_token=${oldAccess}` } });
     await authService.resetPassword({ token: reset, newPassword: `New-${run}!` });
     await http("/auth/me", 401, { headers: { Cookie: `mu_access_token=${oldAccess}` } });
     check(await prisma.passwordResetToken.count({ where: { userId: owner.id, usedAt: null } }) === 0, "Password reset left another usable reset link");
@@ -272,19 +276,19 @@ async function main() {
     check((await publicService.listPublishedFinancialSummaries({ search: `%${run}`, latestOnly: true })).pagination.totalItems === 0, "Public search treated literal percent as a wildcard");
     const incomesBeforeRevocation = await prisma.incomeRecord.count({ where: { eventId: event.id } });
     await prisma.eventTeamMember.updateMany({ where: { eventId: event.id, userId: finance.id }, data: { revokedAt: new Date() } });
-    await assert.rejects(() => paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "1.00", sourceType: "DONATION", sourceLabel: "Revoked actor", referenceText: "Must be rejected" }, []), (error: { statusCode?: number }) => error.statusCode === 403); checks++;
+    await assert.rejects(() => paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "1.00", sourceType: "DONATION", sourceLabel: "Revoked actor", referenceText: "Must be rejected" }, [], randomUUID()), (error: { statusCode?: number }) => error.statusCode === 403); checks++;
     check(await prisma.incomeRecord.count({ where: { eventId: event.id } }) === incomesBeforeRevocation, "An actor revoked after authentication could still write");
     console.log(`Project audit regression verification passed (${checks} checks).`);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((e) => e ? reject(e) : resolve()));
-    const documents = await prisma.supportingDocument.findMany({ where: { uploadedById: { in: users } }, select: { relativePath: true } });
+    const documents = await fixturePrisma.supportingDocument.findMany({ where: { uploadedById: { in: users } }, select: { relativePath: true } });
     for (const document of documents) await storageProvider.removeFile(document.relativePath);
-    await prisma.$transaction(async (tx) => {
+    await fixturePrisma.$transaction(async (tx) => {
       await tx.auditLog.deleteMany({ where: { OR: [{ eventId: { in: events } }, { actorId: { in: users } }] } });
       await tx.event.deleteMany({ where: { id: { in: events } } });
       await tx.user.deleteMany({ where: { id: { in: users } } });
     });
-    await prisma.$disconnect();
+    await prisma.$disconnect(); await disconnectFixtureDatabase();
   }
 }
-main().catch((e) => { console.error("Project audit regression verification failed", e); process.exitCode = 1; });
+void main().catch((error: unknown) => { console.error(JSON.stringify(fixtureFailureDiagnostics(error))); process.exitCode = 1; });

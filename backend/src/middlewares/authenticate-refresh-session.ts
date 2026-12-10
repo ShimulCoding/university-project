@@ -6,12 +6,21 @@ import { authRepository } from "../modules/auth/repositories/auth.repository";
 import { mapUserProfile } from "../modules/users/users.mappers";
 import { hashValue } from "../utils/hash";
 import { verifyRefreshToken } from "../utils/tokens";
+import { hasCurrentMfaAssurance, requiresPrivilegedMfa } from "../modules/auth/services/auth-session";
+import { authenticatedSessionContext } from "../utils/authenticated-session-context";
+import { trackRequestMiddleware } from "../utils/request-work";
 
 export async function authenticateRefreshSession(
   request: Request,
   response: Response,
   next: NextFunction,
 ) {
+  await trackedRefreshAuthentication(request, response, next);
+}
+
+const trackedRefreshAuthentication = trackRequestMiddleware(authenticateRefreshRequest);
+
+async function authenticateRefreshRequest(request: Request, response: Response, next: NextFunction) {
   const refreshToken = request.cookies[authCookieNames.refreshToken] as string | undefined;
 
   if (!refreshToken) {
@@ -40,10 +49,16 @@ export async function authenticateRefreshSession(
       return;
     }
 
+    if (requiresPrivilegedMfa(storedToken.user) && (!storedToken.user.mfaFactor || !hasCurrentMfaAssurance(storedToken.mfaVerifiedAt))) {
+      response.status(401).json({ message: "Complete multifactor sign-in to access this account." });
+      return;
+    }
     const profile = mapUserProfile(storedToken.user);
 
     request.auth = {
       userId: profile.id,
+      sessionId: storedToken.id,
+      sessionVersion: storedToken.user.sessionVersion,
       roles: profile.roles,
       user: {
         id: profile.id,
@@ -58,7 +73,7 @@ export async function authenticateRefreshSession(
       },
     };
 
-    next();
+    authenticatedSessionContext.run(Object.freeze({ userId: storedToken.userId, sessionId: storedToken.id, sessionVersion: storedToken.user.sessionVersion }), next);
   } catch {
     response.status(401).json({ message: "Invalid or expired refresh token." });
   }

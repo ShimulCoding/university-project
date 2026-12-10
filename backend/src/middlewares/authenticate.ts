@@ -5,6 +5,10 @@ import { authCookieNames } from "../config/auth";
 import { prisma } from "../config/prisma";
 import { mapUserProfile, userWithActiveRolesInclude } from "../modules/users/users.mappers";
 import { verifyAccessToken } from "../utils/tokens";
+import { hasCurrentMfaAssurance, requiresPrivilegedMfa } from "../modules/auth/services/auth-session";
+import { authenticatedSessionContext } from "../utils/authenticated-session-context";
+import { sensitiveActionLimits } from "./sensitive-action-limits";
+import { trackRequestMiddleware } from "../utils/request-work";
 
 function extractAccessToken(request: Request) {
   const bearerToken = request.headers.authorization?.startsWith("Bearer ")
@@ -15,6 +19,12 @@ function extractAccessToken(request: Request) {
 }
 
 export async function authenticate(request: Request, response: Response, next: NextFunction) {
+  await trackedAuthentication(request, response, next);
+}
+
+const trackedAuthentication = trackRequestMiddleware(authenticateRequest);
+
+async function authenticateRequest(request: Request, response: Response, next: NextFunction) {
   response.setHeader("Cache-Control", "private, no-store");
   const token = extractAccessToken(request);
   if (!token) {
@@ -42,9 +52,14 @@ export async function authenticate(request: Request, response: Response, next: N
     });
 
     const session = payload.sessionId ? await prisma.refreshToken.findUnique({ where: { id: payload.sessionId } }) : null;
-    const invalidSession = payload.sessionId && (!session || session.userId !== payload.sub || session.revokedAt || session.expiresAt <= new Date());
+    const invalidSession = !payload.sessionId || !session || session.userId !== payload.sub || session.revokedAt || session.expiresAt <= new Date();
     if (!user || user.status !== AccountStatus.ACTIVE || (payload.version ?? 0) !== user.sessionVersion || invalidSession) {
       response.status(401).json({ message: "Your account is not allowed to access this resource." });
+      return;
+    }
+
+    if (requiresPrivilegedMfa(user) && (!user.mfaFactor || !hasCurrentMfaAssurance(session?.mfaVerifiedAt))) {
+      response.status(401).json({ message: "Complete multifactor sign-in to access this account." });
       return;
     }
 
@@ -52,6 +67,8 @@ export async function authenticate(request: Request, response: Response, next: N
 
     request.auth = {
       userId: profile.id,
+      sessionId: session!.id,
+      sessionVersion: user.sessionVersion,
       roles: profile.roles,
       user: {
         id: profile.id,
@@ -66,7 +83,8 @@ export async function authenticate(request: Request, response: Response, next: N
       },
     };
 
-    next();
+    await authenticatedSessionContext.run(Object.freeze({ userId: user.id, sessionId: session!.id, sessionVersion: user.sessionVersion }),
+      () => sensitiveActionLimits.mutation(request, response, next));
   } catch (error) {
     next(error);
   }

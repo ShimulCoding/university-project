@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   AccountStatus,
   ApprovalDecisionType,
@@ -325,7 +326,7 @@ function createUploadFile(overrides: Partial<Express.Multer.File> = {}) {
   } as Express.Multer.File;
 }
 
-function assertCondition(condition: unknown, message: string) {
+function assertCondition(condition: unknown, message: string): asserts condition {
   if (!condition) {
     throw new Error(message);
   }
@@ -359,12 +360,18 @@ async function expectAppError(
   throw new Error(`${label}: expected service call to fail.`);
 }
 
+function mockGovernanceClient() {
+  return { user: { count: async () => 1 }, financialIdempotency: {
+    findUnique: async () => null, create: async () => ({}),
+  } };
+}
+
 async function withPatches<T>(entries: PatchEntry[], runner: () => Promise<T>) {
   const { prisma } = await import("../src/config/prisma");
   // Unit fixtures supply a current actor; database authority races are tested separately.
-  if (!entries.some((entry) => entry.target === prisma && entry.key === "$transaction")) {
+  if (!entries.some((entry) => Object.is(entry.target, prisma) && entry.key === "$transaction")) {
     entries = [{ target: prisma as unknown as Record<string, unknown>, key: "$transaction",
-      value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
+      value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()),
     }, ...entries];
   }
   const originals = entries.map((entry) => ({
@@ -444,7 +451,7 @@ async function main() {
   );
 
   const app = createApp();
-  const server = app.listen(0);
+  const server = app.listen(0, "127.0.0.1");
 
   await new Promise<void>((resolve) => {
     server.once("listening", () => resolve());
@@ -715,7 +722,7 @@ async function main() {
           {
             target: prisma as unknown as Record<string, unknown>,
             key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
+            value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()),
           },
           {
             target: auditService as unknown as Record<string, unknown>,
@@ -753,7 +760,7 @@ async function main() {
         { category: "Tech", label: "Sound", amount: "300.25" },
       ];
       let markedBudgetId: string | null = null;
-      let createdBudgetInput: Record<string, unknown> | null = null;
+      const createdBudgetInput: { value: Record<string, unknown> | null } = { value: null };
       let staleReportCount = 0;
       const auditEntries: Array<Record<string, unknown>> = [];
 
@@ -785,7 +792,7 @@ async function main() {
             target: budgetsRepository as unknown as Record<string, unknown>,
             key: "createBudget",
             value: async (input: Record<string, unknown>) => {
-              createdBudgetInput = input;
+              createdBudgetInput.value = input;
               return createBudgetContext({
                 id: makeCuid("newbudgetversion"),
                 version: input.version,
@@ -806,7 +813,7 @@ async function main() {
           {
             target: prisma as unknown as Record<string, unknown>,
             key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
+            value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()),
           },
           {
             target: reconciliationRepository as unknown as Record<string, unknown>,
@@ -840,7 +847,7 @@ async function main() {
       );
 
       assertCondition(markedBudgetId === baseBudget.id, "Previous budget version was not marked as revised.");
-      assertCondition(createdBudgetInput?.version === 3, "Budget revision did not increment the version.");
+      assertCondition(createdBudgetInput.value?.version === 3, "Budget revision did not increment the version.");
       assertCondition(result.version === 3, "Returned revision did not expose the new version.");
       assertCondition(
         result.totalAmount === "1500.75",
@@ -922,7 +929,7 @@ async function main() {
           {
             target: prisma as unknown as Record<string, unknown>,
             key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
+            value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()),
           },
           {
             target: auditService as unknown as Record<string, unknown>,
@@ -949,6 +956,7 @@ async function main() {
       );
 
       assertCondition(createdDocuments.length === 1, "Budget request supporting document was not created.");
+      assertCondition(createdDocuments[0] !== undefined, "Budget request supporting document is missing.");
       assertCondition(
         createdDocuments[0].budgetRequestId === makeCuid("createdbudgetrequest"),
         "Budget request supporting document was not linked to the created request.",
@@ -1022,10 +1030,19 @@ async function main() {
 
   results.push(
     await runCheck("Expense request document rules remain strict but allow file-only recovery", async () => {
+      await expectAppError("Missing event is rejected before document validation", () => withPatches([
+        { target: eventsRepository as unknown as Record<string, unknown>, key: "findById", value: async () => null },
+      ], () => requestsService.createExpenseRequest(eventManagerActor, { eventId: makeCuid("event5"), amount: "180.00", category: "Transport", purpose: "Volunteer movement" }, undefined)), 404, "Event not found");
+      await expectAppError("Forbidden actor is rejected before document validation", () => withPatches([
+        { target: eventsRepository as unknown as Record<string, unknown>, key: "findById", value: async () => createEventSummary({ id: makeCuid("event5") }) },
+      ], () => requestsService.createExpenseRequest(financeActor, { eventId: makeCuid("event5"), amount: "180.00", category: "Transport", purpose: "Volunteer movement" }, undefined)), 403);
       await expectAppError(
         "Expense request missing document",
         () =>
-          withPatches([], () => requestsService.createExpenseRequest(
+          withPatches([
+            { target: eventsRepository as unknown as Record<string, unknown>, key: "findById", value: async () => createEventSummary({ id: makeCuid("event5") }) },
+            { target: prisma as unknown as Record<string, unknown>, key: "$transaction", value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()) },
+          ], () => requestsService.createExpenseRequest(
             eventManagerActor,
             {
               eventId: makeCuid("event5"),
@@ -1050,7 +1067,9 @@ async function main() {
             value: async () => {
               findExpenseRequestCallCount += 1;
 
-              if (findExpenseRequestCallCount === 1) {
+              // Preflight and transaction both read the existing version;
+              // only the final reload should expose the replacement document.
+              if (findExpenseRequestCallCount <= 2) {
                 return createExpenseRequestContext({
                   id: makeCuid("returnedexpenserequest"),
                   requestedById: eventManagerActor.id,
@@ -1102,7 +1121,7 @@ async function main() {
           {
             target: prisma as unknown as Record<string, unknown>,
             key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
+            value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()),
           },
           {
             target: auditService as unknown as Record<string, unknown>,
@@ -1123,6 +1142,7 @@ async function main() {
 
       assertCondition(
         createdDocuments.length === 1 &&
+          createdDocuments[0] !== undefined &&
           createdDocuments[0].expenseRequestId === makeCuid("returnedexpenserequest"),
         "Expense request file-only update did not persist a linked supporting document.",
       );
@@ -1153,7 +1173,7 @@ async function main() {
                   category: "Food",
                   description: "Volunteer snacks",
                 },
-                undefined,
+                undefined, randomUUID(),
               ),
           ),
         400,
@@ -1193,7 +1213,7 @@ async function main() {
                   category: "Food",
                   description: "Volunteer snacks",
                 },
-                undefined,
+                undefined, randomUUID(),
               ),
           ),
         409,
@@ -1262,7 +1282,7 @@ async function main() {
           {
             target: prisma as unknown as Record<string, unknown>,
             key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
+            value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()),
           },
           {
             target: auditService as unknown as Record<string, unknown>,
@@ -1280,7 +1300,7 @@ async function main() {
               category: "Transport",
               description: "Van rental settled",
             },
-            undefined,
+            undefined, randomUUID(),
           ),
       );
 
@@ -1340,7 +1360,7 @@ async function main() {
           {
             target: prisma as unknown as Record<string, unknown>,
             key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
+            value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()),
           },
           {
             target: reconciliationRepository as unknown as Record<string, unknown>,
@@ -1368,7 +1388,7 @@ async function main() {
             },
             [createUploadFile({
               originalname: "expense-record-proof.pdf",
-            })],
+            })], randomUUID(),
           ),
       );
 
@@ -1508,7 +1528,7 @@ async function main() {
           {
             target: prisma as unknown as Record<string, unknown>,
             key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
+            value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()),
           },
           {
             target: auditService as unknown as Record<string, unknown>,
@@ -1534,7 +1554,8 @@ async function main() {
       );
 
       assertCondition(
-        createdDecisionInputs[0].actorId === approverActor.id &&
+        createdDecisionInputs[0] !== undefined &&
+          createdDecisionInputs[0].actorId === approverActor.id &&
           createdDecisionInputs[0].budgetRequestId === makeCuid("budgetapprovalrequest"),
         "Budget approval decision did not preserve the approver identity and target request.",
       );
@@ -1627,7 +1648,7 @@ async function main() {
           {
             target: prisma as unknown as Record<string, unknown>,
             key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
+            value: async (callback: (client: unknown) => Promise<unknown>) => callback(mockGovernanceClient()),
           },
           {
             target: auditService as unknown as Record<string, unknown>,
@@ -1654,7 +1675,8 @@ async function main() {
       );
 
       assertCondition(
-        createdDecisionInputs[1].comment === "Please attach the signed receipt." &&
+        createdDecisionInputs[1] !== undefined &&
+          createdDecisionInputs[1].comment === "Please attach the signed receipt." &&
           createdDecisionInputs[1].actorId === approverActor.id &&
           createdDecisionInputs[1].expenseRequestId === makeCuid("expenseapprovalrequest"),
         "Expense approval return decision did not preserve remarks and approver identity.",

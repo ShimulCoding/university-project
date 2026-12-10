@@ -1,6 +1,7 @@
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
 import { userWithActiveRolesInclude } from "../../users/users.mappers";
+import { sanitizeAuditMetadata } from "../../../utils/audit-metadata";
 
 export const authRepository = {
   async createRefreshToken(
@@ -8,18 +9,21 @@ export const authRepository = {
       userId: string;
       tokenHash: string;
       expiresAt: Date;
+      mfaVerifiedAt?: Date | null;
       userAgent?: string | undefined;
       ipAddress?: string | undefined;
     },
     db: DbClient = prisma,
   ) {
+    const metadata = sanitizeAuditMetadata(data);
     return db.refreshToken.create({
       data: {
         userId: data.userId,
         tokenHash: data.tokenHash,
         expiresAt: data.expiresAt,
-        ...(data.userAgent ? { userAgent: data.userAgent } : {}),
-        ...(data.ipAddress ? { ipAddress: data.ipAddress } : {}),
+        mfaVerifiedAt: data.mfaVerifiedAt ?? null,
+        ...(metadata.userAgent ? { userAgent: metadata.userAgent } : {}),
+        ...(metadata.ipAddress ? { ipAddress: metadata.ipAddress } : {}),
       },
     });
   },
@@ -69,6 +73,8 @@ export const authRepository = {
   async pruneStaleTokens() {
     try {
       const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+      await prisma.mfaChallenge.deleteMany({ where: { OR: [{ expiresAt: { lt: new Date() } }, { consumedAt: { lt: oneDayAgo } }] } });
 
       await prisma.refreshToken.deleteMany({
         where: {

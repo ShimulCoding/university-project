@@ -17,6 +17,16 @@ Copy:
 Default:
 `http://localhost:4000/api`
 
+For a local network URL, set `NEXT_DEV_ALLOWED_ORIGINS` to the exact frontend hostname/IP (comma-separated, no wildcard/scheme/port/path). Configure `NEXT_PUBLIC_API_BASE_URL` with that same host and add the exact frontend origin to backend `FRONTEND_URL`; restart development. Always open the configured host rather than mixing localhost with a LAN API, so browser cookies and server-rendered authentication use one host. Read `local-network-sign-in-review.md`. Verification: frontend `verify:development-origins`; backend `verify:network-sign-in` with matching local `VERIFY_FRONTEND_BASE_URL`/`VERIFY_API_BASE_URL`. The latter uses only a disposable account and accepts only loopback or addresses belonging to the current machine.
+
+Recovery-email API: `PATCH /api/auth/update-email` requires both `email` (at most 255 characters) and `currentPassword` in an authenticated JSON request. A successful change expires authentication cookies and revokes all previous sessions/recovery authorizations; sign in again. It does not verify institutional ownership of the new mailbox.
+
+All password login aliases and sensitive password checks share 10 failed attempts per account in 15 minutes. These denials are persisted atomically in the audit log; do not purge recent security events to bypass a lockout. MFA has a separate persisted failure budget. The additive audit-count index must be deployed with the security branch's migrations.
+
+New recovery links use `/reset-password#token=...`; the browser reads the fragment after hydration and submits it in the existing reset JSON body. Unexpired old `?token=...` links still work but remain sensitive in URL traces/proxy logs. Next raw request/action/fetch logging is disabled. Never enable body/query capture for authentication requests in external logging or email click tracking. Browser history/extensions and mail-provider rewriting remain outside the code guarantees.
+
+The **existing-demo** `verify:demo:runtime` script requires supervised MFA enrollment first and private `VERIFY_DEMO_MFA_CODES_JSON` input mapping the configured seed-admin email and `demo.finance@example.com`, `demo.event.manager@example.com`, `demo.approver@example.com` to current authenticator or one-use recovery codes. If the demo student has an enrolled factor, also provide `student:demo-act-001`. Read the JSON from a private ignored file into the environment (do not type codes into shell history), run the loopback-only script, then remove the environment variable. It refuses to enroll existing accounts and stops before requests when prerequisites are absent. The isolated `verify:event-workspaces` suite requires none of these real-account codes.
+
 ### Backend
 Copy:
 `backend/.env.example` -> `backend/.env`
@@ -27,6 +37,7 @@ Copy:
 | `PORT` | Yes | Backend port |
 | `FRONTEND_URL` | Yes | Allowed HTTP(S) frontend origins for CORS, separated with commas; first origin hosts recovery links |
 | `TRUST_PROXY_HOPS` | No | Trusted reverse-proxy hop count, 0 by default; set only for the actual proxy topology |
+| `ENABLE_LOCAL_ADMIN_BOOTSTRAP` | No | Default false. Explicit empty-database operator mode; true binds only to 127.0.0.1. Production/browser/proxy/remote requests remain denied. Disable and restart after setup. |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `JWT_ACCESS_SECRET` | Yes | Access token signing secret |
 | `JWT_REFRESH_SECRET` | Yes | Refresh token signing secret |
@@ -40,7 +51,7 @@ Copy:
 | `SEED_ADMIN_EMAIL` | Yes for admin seed | Seeded admin email |
 | `SEED_ADMIN_PASSWORD` | Yes for admin seed | Seeded admin password |
 | `SMTP_HOST`, `SMTP_FROM` | Yes for production recovery | Real email transport host and sender |
-| `SMTP_PORT`, `SMTP_SECURE` | For SMTP | Transport port (default 587) and TLS flag |
+| `SMTP_PORT`, `SMTP_SECURE` | For SMTP | Default 587 requires verified STARTTLS; 465 defaults to implicit TLS. Other ports must use verified TLS too. |
 | `SMTP_USER`, `SMTP_PASS` | For authenticated SMTP | Transport credentials |
 
 Environment files do not overwrite values already supplied by the shell or deployment. Relative `UPLOADS_ROOT` resolves from the backend directory in both source and compiled runtime. SMTP is used when configured in development; otherwise development can use Ethereal. Mail errors do not reveal matching recovery details. Connection/greeting timeouts are 5 seconds and socket timeout is 10 seconds; real delivery is an integration check separate from local privacy tests.
@@ -98,11 +109,17 @@ WHERE "isActive" = true GROUP BY "eventId" HAVING COUNT(*) > 1;
 All must return no rows. If duplicates exist, review the records and preserve their decision/evidence history before proceeding; the migration intentionally does not delete them. Apply migrations before starting the updated backend. The local database had no duplicates and all 11 migrations are applied.
 
 ### Seed roles and system admin
+
+For a new local installation only, provide all three private admin inputs. Keep `ENABLE_LOCAL_DEMO_SEED=false` when preparing the runtime generator below. The base seed will preserve an existing matching active System Admin, refuse promotion/reactivation, and refuse adding a new administrator when one already exists.
+
 ```powershell
 npm run prisma:seed --workspace backend
 ```
 
 ### Seed safe demo runtime data
+
+Use only a new local dataset. Enable `ENABLE_LOCAL_DEMO_SEED=true` and provide a private `SEED_DEMO_PASSWORD`; do not paste the password into shell history. This command refuses any existing demo identity/event and never restores revoked assignments. Disable opt-in after setup. All privileged demo users still require supervised MFA enrollment.
+
 ```powershell
 npm run seed:demo:runtime --workspace backend
 ```
@@ -131,6 +148,15 @@ npm run build --workspace backend
 ```
 
 ## Runtime Verification
+
+The security branch's approved reset flow has isolated verification; start the built frontend on local port 3000 before the browser script. It creates only disposable local accounts, captures mail privately in process and forwards reset POSTs to its own loopback API:
+
+```powershell
+npm run verify:reset-token --workspace frontend
+npm run verify:framework-logging --workspace frontend
+npm run verify:security-reset-browser --workspace backend
+```
+
 Before the live demo check, run the isolated event-workspace verification against a migrated database with the role catalog initialized:
 
 ```powershell
@@ -231,7 +257,16 @@ What it verifies:
 - Health: `http://localhost:4000/health`
 
 ## Common Notes
+
+- The complete local security result and limits are in `security-hardening-review.md`; current routes/sinks in `security-current-entry-point-map.md`; operator actions in `security-operator-handoff.md`. Additional backend verification: `verify:security-admission-lifecycle` and `verify:security-action-limits`. Account-based budgets are 240 operational/admin mutations, 120 protected opens and five report generations per 15 minutes, with one aggregation job/two upload leases held until actual work settles. These remain per process; configure shared enforcement before adding replicas.
+
+- Recovery SMTP requires verified TLS 1.2 or newer, with no plaintext/certificate fallback. Supply `SMTP_HOST`, `SMTP_FROM` and both credentials if the relay requires them. Use `SMTP_PORT=587`, `SMTP_SECURE=false` for STARTTLS or `465`/`true` for implicit TLS; insecure servers fail delivery while the public recovery response stays generic. Verify locally with `verify:security-mail-transport` (uses Git's bundled OpenSSL on Windows; override `VERIFY_OPENSSL_PATH` for another installation). Real provider delivery is not part of this fixture check.
+
+- Financial creates on the review branch require a random UUID v4 `Idempotency-Key` header on `POST /api/payments/income-records` and `POST /api/requests/expense-records`. Reuse it with identical inputs/files after a lost response; never generate a replacement key for an uncertain write. Changed content returns 409 and current authority is checked again. The migration adds only `FinancialIdempotency` and its enum/indexes/constraints. Run backend `verify:security-financial-replay` and frontend `verify:financial-submission`; browser workspaces test both lost-response forms. Forms preserve retries while mounted; check the ledger before resubmitting after closing/reloading an unconfirmed form.
+
+- Privileged MFA is now required on the security review branch. Read `security-mfa-setup.md` before starting that branch: preserve the separate encryption key, migrate additively and authorize the first administrator through a supervised local handoff. Existing real accounts are not automatically enrolled; do not reseed them for verification.
+- Run `verify:security-logging`, `verify:security-uploads`, `verify:security-mfa` and, with both built apps and installed Edge, `verify:security-mfa-browser` in the backend workspace. The event workspace fixtures perform real MFA verification with isolated factors/recovery codes.
 - Backend root `/` is intentionally not a UI route.
 - Public API base is `/api`.
 - Uploaded files are stored locally in development, while metadata stays in PostgreSQL.
-- Demo seed data is safe to rerun and designed for presentation use.
+- Seeds only support loopback development/test databases. Admin creation is for the first administrator; existing accounts are never reset, promoted or reactivated by seed. Demo creation requires `ENABLE_LOCAL_DEMO_SEED=true` and a private `SEED_DEMO_PASSWORD` (16+ characters, maximum 72 UTF-8 bytes). Demo generators refuse an existing dataset, preserving data and revoked assignments. Use isolated verification fixtures instead of reseeding.

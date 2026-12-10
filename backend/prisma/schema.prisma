@@ -138,6 +138,11 @@ model User {
   updatedAt                      DateTime                @updatedAt
   roles                          UserRole[]
   refreshTokens                  RefreshToken[]
+  mfaFactor                      MfaFactor?
+  mfaChallenges                  MfaChallenge[]
+  mfaRecoveryCodes               MfaRecoveryCode[]
+  mfaEnrollmentGrants             MfaEnrollmentGrant[]   @relation("MfaGrantRecipient")
+  issuedMfaEnrollmentGrants       MfaEnrollmentGrant[]   @relation("MfaGrantIssuer")
   registrations                  Registration[]          @relation("RegistrationParticipant")
   createdEvents                  Event[]                 @relation("EventCreator")
   paymentProofReviews            PaymentProof[]          @relation("PaymentProofReviewer")
@@ -159,6 +164,7 @@ model User {
   eventTeamMemberships           EventTeamMember[]       @relation("EventTeamMemberUser")
   eventTeamAssignmentsCreated    EventTeamMember[]       @relation("EventTeamMemberAssigner")
   passwordResetTokens            PasswordResetToken[]
+  financialOperations            FinancialIdempotency[]
 }
 
 model Role {
@@ -213,6 +219,7 @@ model RefreshToken {
   tokenHash  String    @unique
   expiresAt  DateTime
   lastUsedAt DateTime?
+  mfaVerifiedAt DateTime?
   revokedAt  DateTime?
   userAgent  String?
   ipAddress  String?
@@ -222,6 +229,65 @@ model RefreshToken {
   @@index([userId])
   @@index([expiresAt])
   @@index([revokedAt])
+}
+
+model MfaFactor {
+  userId          String   @id
+  encryptedSecret String
+  lastTimeStep    Int?
+  enrolledAt      DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MfaChallenge {
+  id                     String   @id @default(cuid())
+  tokenHash              String   @unique
+  userId                 String
+  sessionVersion         Int
+  loginScope             String
+  eventId                String?
+  mode                   String
+  pendingEncryptedSecret String?
+  enrollmentGrantId      String?
+  attempts               Int      @default(0)
+  expiresAt              DateTime
+  consumedAt             DateTime?
+  createdAt              DateTime @default(now())
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event                  Event?   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  enrollmentGrant        MfaEnrollmentGrant? @relation(fields: [enrollmentGrantId], references: [id], onDelete: SetNull)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model MfaEnrollmentGrant {
+  id         String    @id @default(cuid())
+  userId     String
+  issuedById String?
+  tokenHash  String    @unique
+  sessionVersion Int
+  expiresAt  DateTime
+  usedAt     DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation("MfaGrantRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  issuedBy   User?     @relation("MfaGrantIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
+  challenges MfaChallenge[]
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model PasswordResetToken {
@@ -252,12 +318,14 @@ model Event {
   updatedAt              DateTime                @updatedAt
   createdBy              User?                   @relation("EventCreator", fields: [createdById], references: [id])
   teamMembers            EventTeamMember[]
+  mfaChallenges          MfaChallenge[]
   registrations          Registration[]
   budgets                Budget[]
   budgetRequests         BudgetRequest[]
   expenseRequests        ExpenseRequest[]
   expenseRecords         ExpenseRecord[]
   incomeRecords          IncomeRecord[]
+  financialOperations    FinancialIdempotency[]
   complaints             Complaint[]
   reconciliationReports  ReconciliationReport[]
   publicSummarySnapshots PublicSummarySnapshot[]
@@ -389,6 +457,7 @@ model ExpenseRecord {
   expenseRequest   ExpenseRequest?      @relation(fields: [expenseRequestId], references: [id], onDelete: SetNull)
   recordedBy       User?                @relation("ExpenseRecordRecorder", fields: [recordedById], references: [id])
   documents        SupportingDocument[] @relation("ExpenseRecordDocuments")
+  creationOperation FinancialIdempotency?
 
   @@index([eventId])
 }
@@ -410,7 +479,33 @@ model IncomeRecord {
   recordedBy    User?                @relation("IncomeRecordRecorder", fields: [recordedById], references: [id])
   verifiedBy    User?                @relation("IncomeRecordVerifier", fields: [verifiedById], references: [id])
   documents     SupportingDocument[] @relation("IncomeRecordDocuments")
+  creationOperation FinancialIdempotency?
 
+  @@index([eventId])
+}
+
+enum FinancialOperation {
+  INCOME_CREATE
+  EXPENSE_CREATE
+}
+
+// Kept for the result's lifetime; never prune on an arbitrary retry expiry.
+model FinancialIdempotency {
+  id              String             @id @default(cuid())
+  actorId         String
+  eventId         String
+  operation       FinancialOperation
+  key             String             @db.Uuid
+  inputHash       String             @db.Char(64)
+  incomeRecordId  String?            @unique
+  expenseRecordId String?            @unique
+  createdAt       DateTime           @default(now())
+  actor           User               @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  event           Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  incomeRecord    IncomeRecord?      @relation(fields: [incomeRecordId], references: [id], onDelete: Cascade)
+  expenseRecord   ExpenseRecord?     @relation(fields: [expenseRecordId], references: [id], onDelete: Cascade)
+
+  @@unique([actorId, operation, key])
   @@index([eventId])
 }
 
@@ -560,4 +655,5 @@ model AuditLog {
   @@index([eventId])
   @@index([createdAt])
   @@index([entityType, entityId])
+  @@index([actorId, action, createdAt])
 }

@@ -1,0 +1,159 @@
+#!/bin/sh
+# Local smoke test of the single-server stack with throwaway secrets and data.
+# Run as a Docker-capable user from the repository root (WSL on the dev machine):
+#   sh scripts/production/smoke-local.sh
+# Prints PASS/FAIL per check and exits non-zero if any check fails. Removes its
+# database, uploads and certificate volumes afterwards (keeps the ClamAV
+# signature cache volume so reruns do not re-download signatures).
+set -u
+cd "$(dirname "$0")/../.."
+docker info >/dev/null 2>&1 || systemctl start containerd.service docker.service
+
+SITE=mu-launch.test
+export COMPOSE_PROJECT_NAME=mu-smoke
+WORK=$(mktemp -d /tmp/mu-smoke.XXXXXX)
+chmod 700 "$WORK"
+export ENV_FILE="$WORK/env"
+export SMOKE_CA_FILE="$WORK/caddy-root.crt"
+: > "$SMOKE_CA_FILE"; chmod 644 "$SMOKE_CA_FILE"
+COMPOSE="docker compose -f infra/production/compose.yaml -f scripts/production/compose.smoke.yaml --env-file $ENV_FILE"
+CURL="curl -sk --max-time 30 --resolve $SITE:443:127.0.0.1"
+FAILURES=0
+
+exec 3>&1  # results go to fd 3 so a check's own output redirection never hides them
+pass() { echo "PASS $1" >&3; }
+fail() { echo "FAIL $1" >&3; FAILURES=$((FAILURES + 1)); }
+check() { name=$1; shift; if "$@"; then pass "$name"; else fail "$name"; fi; }
+secret() { openssl rand -base64 48 | tr -d '\n/+='; }
+wait_healthy() { # service timeout_seconds
+  i=0
+  while [ "$i" -lt "$2" ]; do
+    [ "$($COMPOSE ps --format '{{.Health}}' "$1" 2>/dev/null)" = healthy ] && return 0
+    sleep 5; i=$((i + 5))
+  done
+  return 1
+}
+upload_count() { $COMPOSE exec -T backend sh -c 'find /var/lib/university-project/uploads -type f | wc -l' | tr -d ' \r'; }
+
+cat > "$ENV_FILE" <<EOF
+SITE_ADDRESS=$SITE
+ADMIN_DB_PASSWORD=$(secret)
+MIGRATOR_DB_PASSWORD=$(secret)
+RUNTIME_DB_PASSWORD=$(secret)
+JWT_ACCESS_SECRET=$(secret)
+JWT_REFRESH_SECRET=$(secret)
+MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)
+EOF
+chmod 600 "$ENV_FILE"
+
+echo "== building images"
+docker build -q -f infra/production/backend.Dockerfile --target runtime -t mu-backend:launch . >/dev/null || exit 1
+docker build -q -f infra/production/backend.Dockerfile --target migrator -t mu-migrator:launch . >/dev/null || exit 1
+docker build -q -f infra/production/frontend.Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=https://$SITE/api -t mu-frontend:launch . >/dev/null || exit 1
+
+echo "== database, migrations and runtime role"
+$COMPOSE up -d db >/dev/null 2>&1
+check "database becomes healthy" wait_healthy db 120
+check "migrations apply" $COMPOSE --profile ops run -T --rm migrate >/dev/null 2>&1
+check "runtime role created with reviewed grants" sh infra/production/db-roles.sh
+RUNTIME_PW=$(sed -n 's/^RUNTIME_DB_PASSWORD=//p' "$ENV_FILE")
+DDL=$(printf 'CREATE TABLE smoke_probe();\n' | $COMPOSE exec -T -e PGPASSWORD="$RUNTIME_PW" db psql -X -h 127.0.0.1 -U mu_runtime -d mu 2>&1)
+ddl_denied() { echo "$DDL" | grep -q "permission denied"; }
+check "runtime role cannot create tables" ddl_denied
+
+echo "== full stack (first ClamAV start downloads signatures; can take minutes)"
+$COMPOSE up -d >/dev/null 2>&1
+check "clamav becomes healthy" wait_healthy clamav 900
+# Harmless test signature: flags only the smoke-test marker string.
+$COMPOSE exec -T clamav sh -c 'cat > /var/lib/clamav/mu-launch-test.ndb && chown clamav:clamav /var/lib/clamav/mu-launch-test.ndb' \
+  < scripts/production/fixtures/mu-launch-test.ndb
+check "test signature loads" sh -c "$COMPOSE exec -T clamav clamdscan --reload >/dev/null 2>&1 && sleep 10"
+$COMPOSE up -d >/dev/null 2>&1   # backend waits for clamav; start anything still pending
+check "backend becomes healthy" wait_healthy backend 180
+# Give the frontend Caddy's local root certificate (created on Caddy's first start), then restart it.
+$COMPOSE exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$SMOKE_CA_FILE"
+check "caddy local certificate exported" grep -q "BEGIN CERTIFICATE" "$SMOKE_CA_FILE"
+$COMPOSE restart frontend >/dev/null 2>&1
+check "frontend becomes healthy" wait_healthy frontend 120
+
+check "health through Caddy over HTTPS" sh -c "$CURL -o /dev/null -w '%{http_code}' https://$SITE/health | grep -qx 200"
+check "home page through Caddy" sh -c "$CURL https://$SITE/ | grep -qi '<html'"
+EVENTS=$($CURL https://$SITE/events)
+printf "%s" "$EVENTS" > "$WORK/events.html"
+events_ok() { echo "$EVENTS" | grep -qi "<html" && ! echo "$EVENTS" | grep -q "Cannot reach the backend"; }
+check "server-rendered events page reaches the API" events_ok
+echo "== student uploads and virus scanning"
+JAR="$WORK/cookies"
+EMAIL="smoke-$(date +%s)@example.test"
+PASSWORD="Smoke-$(secret | cut -c1-20)"
+REGISTER=$($CURL -c "$JAR" -H "Origin: https://$SITE" -H 'Content-Type: application/json' -o /dev/null -w '%{http_code}' \
+  -d "{\"fullName\":\"Smoke Student\",\"studentId\":\"SMOKE-001\",\"batch\":\"60\",\"department\":\"CSE\",\"section\":\"A\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" \
+  https://$SITE/api/auth/register)
+check "student can register" sh -c "echo $REGISTER | grep -Eq '^20[01]$'"
+
+printf '%%PDF-1.4\n%% smoke clean file\n1 0 obj << >> endobj\ntrailer << >>\n%%%%EOF\n' > "$WORK/clean.pdf"
+printf '%%PDF-1.4\n%% MU-LAUNCH-SCAN-TEST-7f3a91\n1 0 obj << >> endobj\ntrailer << >>\n%%%%EOF\n' > "$WORK/flagged.pdf"
+complaint() { # file -> HTTP status
+  $CURL -b "$JAR" -H "Origin: https://$SITE" -o "$WORK/last-response" -w '%{http_code}' \
+    -F 'subject=Smoke upload check' -F 'description=Automated smoke test of evidence scanning.' \
+    -F "evidence=@$1;type=application/pdf" https://$SITE/api/complaints
+}
+
+BEFORE=$(upload_count)
+STATUS=$(complaint "$WORK/flagged.pdf")
+check "flagged upload is rejected by the scanner (422)" sh -c "[ '$STATUS' = 422 ] && [ '$(upload_count)' = '$BEFORE' ]"
+
+$COMPOSE stop clamav >/dev/null 2>&1
+STATUS=$(complaint "$WORK/clean.pdf")
+check "upload while scanner is down fails closed (503, nothing stored)" sh -c "[ '$STATUS' = 503 ] && [ '$(upload_count)' = '$BEFORE' ]"
+$COMPOSE start clamav >/dev/null 2>&1
+wait_healthy clamav 300 >/dev/null
+
+STATUS=$(complaint "$WORK/clean.pdf")
+check "clean upload is accepted and stored (201)" sh -c "[ '$STATUS' = 201 ] && [ '$(upload_count)' -gt '$BEFORE' ]"
+
+echo "== forged client address"
+# Sign-up allows 10 attempts per address per 15 minutes. If Caddy passed a forged
+# X-Forwarded-For through, every attempt below would look like a new address and
+# never be limited. Runs after the uploads because it spends this address's budget.
+forged_limited() {
+  n=1
+  while [ "$n" -le 11 ]; do
+    code=$($CURL -H "Origin: https://$SITE" -H "X-Forwarded-For: 203.0.113.$n" -H "Content-Type: application/json" \
+      -o /dev/null -w "%{http_code}" -d "{}" https://$SITE/api/auth/register)
+    [ "$code" = 429 ] && return 0
+    n=$((n + 1))
+  done
+  return 1
+}
+check "forged X-Forwarded-For does not bypass the sign-up limit (429)" forged_limited
+
+echo "== recovery"
+$COMPOSE restart >/dev/null 2>&1
+recovered() {
+  i=0
+  while [ "$i" -lt 120 ]; do
+    [ "$($CURL -o /dev/null -w '%{http_code}' https://$SITE/health)" = 200 ] && return 0
+    sleep 5; i=$((i + 5))
+  done
+  return 1
+}
+check "restart-recovers: health returns within 120 s" recovered
+
+echo "== memory use (MiB)"
+docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $($COMPOSE ps -q) 2>/dev/null
+
+if [ "${SMOKE_KEEP:-0}" = 1 ]; then
+  echo "== kept running for inspection (SMOKE_KEEP=1); env file: $ENV_FILE"
+  [ "$FAILURES" -eq 0 ] && echo "SMOKE PASS" || echo "SMOKE FAIL ($FAILURES)"
+  exit 0
+fi
+
+echo "== teardown"
+$COMPOSE exec -T clamav rm -f /var/lib/clamav/mu-launch-test.ndb >/dev/null 2>&1
+$COMPOSE down >/dev/null 2>&1
+docker volume rm "${COMPOSE_PROJECT_NAME}_pgdata" "${COMPOSE_PROJECT_NAME}_uploads" \
+  "${COMPOSE_PROJECT_NAME}_caddy-data" "${COMPOSE_PROJECT_NAME}_caddy-config" >/dev/null 2>&1
+rm -rf "$WORK"
+
+if [ "$FAILURES" -eq 0 ]; then echo "SMOKE PASS"; else echo "SMOKE FAIL ($FAILURES)"; exit 1; fi

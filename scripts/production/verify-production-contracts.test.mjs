@@ -65,3 +65,68 @@ test("frontend API URL is a build argument", () => {
   assert.match(text, /^ARG NEXT_PUBLIC_API_BASE_URL\s*$/m, "declared with no default");
   assert.doesNotMatch(text, /^ARG NEXT_PUBLIC_API_BASE_URL=/m);
 });
+
+// ---- Compose stack (Task 5) -------------------------------------------------
+import { spawnSync } from "node:child_process";
+
+/** Parsed `docker compose config` of the production stack, rendered with env.example. */
+export function composeConfig() {
+  const args = ["compose", "-f", "infra/production/compose.yaml", "--env-file", "infra/production/env.example", "config", "--format", "json"];
+  const result = process.platform === "win32"
+    ? spawnSync("wsl.exe", ["-d", "Ubuntu-24.04", "-u", "root", "--exec", "/bin/sh",
+        "/mnt/e/4.1/WEB +PROJECT/University-project/.superpowers/sdd/2026-12-09-single-server-launch/dock.sh", ...args], { encoding: "utf8" })
+    : spawnSync("docker", args, { cwd: root, encoding: "utf8" });
+  assert.equal(result.status, 0, `docker compose config failed: ${result.stderr}`);
+  return JSON.parse(result.stdout);
+}
+
+let cachedCompose;
+const compose = () => (cachedCompose ??= composeConfig());
+const MiB = 1024 * 1024;
+const environmentOf = (service) => compose().services[service].environment ?? {};
+
+test("only caddy publishes ports", () => {
+  for (const [name, service] of Object.entries(compose().services)) {
+    if (name === "caddy") continue;
+    assert.equal(service.ports, undefined, `${name} must not publish ports`);
+  }
+  const published = compose().services.caddy.ports.map((port) => `${port.published}:${port.target}`).sort();
+  assert.deepEqual(published, ["443:443", "80:80"]);
+});
+
+test("memory limits match budget", () => {
+  const budget = { db: 768, clamav: 1536, backend: 512, frontend: 384, caddy: 64 };
+  for (const [name, mib] of Object.entries(budget)) {
+    assert.equal(Number(compose().services[name].mem_limit), mib * MiB, `${name} memory limit`);
+  }
+});
+
+test("backend production settings", () => {
+  const env = environmentOf("backend");
+  assert.equal(env.NODE_ENV, "production");
+  assert.equal(env.TRUST_PROXY_HOPS, "1");
+  assert.equal(env.CLAMD_HOST, "clamav");
+  assert.equal(new URL(env.DATABASE_URL).username, "mu_runtime");
+  assert.equal(env.QUOTA_STORE, undefined);
+  assert.ok(!Object.keys(compose().services).some((name) => /redis|valkey/i.test(name)));
+});
+
+test("restart policies", () => {
+  for (const name of ["caddy", "frontend", "backend", "db", "clamav"]) {
+    assert.equal(compose().services[name].restart, "unless-stopped", `${name} restarts`);
+  }
+});
+
+test("startup order", () => {
+  const depends = compose().services.backend.depends_on;
+  assert.equal(depends.db.condition, "service_healthy");
+  assert.equal(depends.clamav.condition, "service_healthy");
+});
+
+test("caddy routes", () => {
+  const caddyfile = read("infra/production/Caddyfile");
+  assert.match(caddyfile, /path \/api\/\* \/health\b/);
+  assert.match(caddyfile, /reverse_proxy backend:4000/);
+  assert.match(caddyfile, /reverse_proxy frontend:3000/);
+  assert.doesNotMatch(caddyfile, /trusted_proxies/, "never trust client-supplied X-Forwarded-For");
+});

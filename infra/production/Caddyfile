@@ -1,0 +1,25 @@
+# HTTPS front door. Certificates come from Let's Encrypt automatically for the
+# real domain. No trusted proxies are configured, so Caddy replaces any
+# client-supplied X-Forwarded-For with the real client address, which the
+# backend reads with TRUST_PROXY_HOPS=1.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	request_body {
+		max_size 80MB
+	}
+
+	@api path /api/* /health
+	handle @api {
+		reverse_proxy backend:4000
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

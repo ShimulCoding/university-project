@@ -1,0 +1,16 @@
+# Local smoke-test override. Never used on the server.
+# - Caddy issues certificates from its local CA (no public DNS needed).
+# - The frontend trusts that CA for its server-side requests to https://<site>/api.
+# - smoke-local.sh copies one harmless extra ClamAV signature into the running
+#   scanner (a bind mount breaks the image's ownership fix-up at start).
+services:
+  caddy:
+    volumes:
+      - ../../scripts/production/Caddyfile.smoke:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/site.caddy:ro
+  frontend:
+    environment:
+      NODE_EXTRA_CA_CERTS: /etc/smoke-ca.crt
+    volumes:
+      # smoke-local.sh copies Caddy's local root certificate here (Caddy keeps its own copy private).
+      - ${SMOKE_CA_FILE:?set by smoke-local.sh}:/etc/smoke-ca.crt:ro

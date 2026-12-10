@@ -1,0 +1,24 @@
+# Allowlist: only workspace manifests, backend compiler inputs, committed
+# migrations and the runtime dependency checker enter the build context.
+**
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!backend/
+!backend/package.json
+!backend/tsconfig.json
+!backend/prisma/
+!backend/prisma/schema.prisma
+!backend/prisma/migrations/
+!backend/prisma/migrations/**/migration.sql
+!backend/prisma/migrations/migration_lock.toml
+!backend/src/
+!backend/src/**/*.ts
+!frontend/
+!frontend/package.json
+!scripts/
+!scripts/scalability/
+!scripts/scalability/verify-runtime-dependencies.mjs
+**/node_modules/**
+**/uploads/**
+**/.env*

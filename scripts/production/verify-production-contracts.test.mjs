@@ -1,0 +1,40 @@
+// Static contracts for the single-server production setup.
+// Run: node --test scripts/production/
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const read = (relative) => readFileSync(root + relative, "utf8");
+
+/** Returns the text of one named stage (`FROM ... AS <name>`) of a Dockerfile. */
+function stage(dockerfile, name) {
+  const stages = dockerfile.split(/^(?=FROM\s)/m);
+  const found = stages.find((block) => new RegExp(`^FROM\\s+\\S+\\s+AS\\s+${name}\\s*$`, "im").test(block.split("\n")[0]));
+  assert.ok(found, `stage ${name} exists`);
+  return found;
+}
+
+test("backend image has no redis or quota draft", () => {
+  const text = read("infra/production/backend.Dockerfile");
+  assert.doesNotMatch(text, /redis/i);
+  assert.doesNotMatch(text, /third_party\/licenses\/redis/);
+  assert.doesNotMatch(text, /verify-backend-build-contracts/);
+});
+
+test("backend runtime runs as non-root", () => {
+  const runtime = stage(read("infra/production/backend.Dockerfile"), "runtime");
+  const users = runtime.match(/^USER\s+\S+\s*$/gm) ?? [];
+  assert.equal(users.at(-1)?.trim(), "USER 10001:10001", "last USER of the runtime stage is the unprivileged account");
+});
+
+test("migrator target exists and only migrates", () => {
+  const migrator = stage(read("infra/production/backend.Dockerfile"), "migrator");
+  const entrypoint = migrator.match(/^ENTRYPOINT\s+(\[.*\])\s*$/m);
+  assert.ok(entrypoint, "migrator has an exec-form ENTRYPOINT");
+  const argv = JSON.parse(entrypoint[1]);
+  assert.ok(argv.includes("migrate") && argv.includes("deploy"), "runs prisma migrate deploy");
+  assert.ok(!argv.some((part) => /seed|push|reset/.test(part)), "never seeds, pushes or resets");
+  assert.doesNotMatch(migrator, /backend\/src|prisma\/seed/);
+});

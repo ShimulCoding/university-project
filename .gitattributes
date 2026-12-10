@@ -1,0 +1,4 @@
+# Files executed inside Linux containers or on the server must keep LF endings.
+infra/production/** text eol=lf
+scripts/production/** text eol=lf
+*.sh text eol=lf

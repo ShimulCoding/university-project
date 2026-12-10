@@ -38,3 +38,12 @@ test("migrator target exists and only migrates", () => {
   assert.ok(!argv.some((part) => /seed|push|reset/.test(part)), "never seeds, pushes or resets");
   assert.doesNotMatch(migrator, /backend\/src|prisma\/seed/);
 });
+
+test("production infra files use LF line endings", async () => {
+  const { readdirSync } = await import("node:fs");
+  const files = readdirSync(root + "infra/production", { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => `${entry.parentPath ?? entry.path}/${entry.name}`);
+  assert.ok(files.length > 0);
+  for (const file of files) assert.ok(!readFileSync(file, "utf8").includes("\r"), `${file} has CRLF line endings`);
+});

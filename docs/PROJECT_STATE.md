@@ -2,6 +2,32 @@
 
 ## Active Architecture
 
+- 2026-12-12 single-server launch branch `launch/single-server` (from merged `main` `afd51af`, PR #2). Built and verified locally. The real server, email, alert and capacity runs are pending owner accounts.
+  - **Production layout:** `infra/production/compose.yaml`.
+    - Caddy is the only public service (80/443).
+    - The rest run privately: Next standalone frontend, Express backend, PostgreSQL 16 and ClamAV, with memory limits, restart policies and rotated logs.
+    - Database roles: `mu_admin` (operator), `mu_migrator` (schema owner, `migrate` profile) and `mu_runtime`, created by `db-roles.sh` from `docs/security-runtime-grants.sql`.
+    - Operator tools: `check-env.sh` settings check, `create-first-admin.sh` (owner-approved: one System Admin plus one 24 h MFA enrollment code, refuses once any account exists), and nightly age-encrypted backups with a failure alert (`infra/production/backup`).
+    - Runbooks are in `docs/production/`.
+  - **Transaction changes (owner-approved after registration-rush dry runs):**
+    - Student self sign-up uses `sessionTransaction`, after syncing the role catalog in its own `governanceTransaction`. `AGENTS.md` records the exception.
+    - Event registration uses `eventRegistrationTransaction`: the event row is locked `FOR UPDATE` first, under READ COMMITTED.
+    - Capacity and duplicate checks stay exact. Administrator role, team and status changes keep `governanceTransaction`.
+  - **Verification on 2026-12-12 (WSL Docker, fake data):**
+    - `scripts/production/smoke-local.sh` passes 37/37. It covers:
+      - HTTPS, server-side rendering, uploads and scanning, fail-closed scanner, forged `X-Forwarded-For`
+      - 20 simultaneous sign-ups plus a same-instant duplicate
+      - 30 simultaneous registrations, with capacity 10 exact
+      - first admin and MFA code, 429 counting, ClamAV reload peak 1172 MB of 1536
+      - restart, and backup → wipe → restore with byte-identical uploads
+    - `scripts/production/verify-backend-suites.sh` runs the DB-backed suites in a throwaway `mu_scale_*` database. The concurrent-signup check, project-audit (81) and event-workspaces (96) all pass; project-audit passed 3/3 repeats.
+    - Contract tests: 27. Rush dry run, 50 students: 0 errors.
+  - **Limits:**
+    - Laptop numbers are not server capacity.
+    - Sign-up p95 is about 1.5 s locally (bcrypt cost 12, an owner decision).
+    - The real reboot, real email/SPF/DKIM, alert delivery, off-site backup and the 2,000-student server run are still to do (see `docs/production/alerts.md` and `rush-test-report.md`).
+    - The multi-server quota work stays parked on `park/shared-quota-multi-server`.
+
 - 2026-12-11 launch direction:
   - **What changed.** The owner chose a single-server launch for about 2,000 students. Spec: `docs/superpowers/specs/2026-12-01-launch-readiness-design.md`. Plan: `docs/superpowers/plans/2026-12-09-single-server-launch.md`.
   - **Parked work.** The uncommitted shared-quota/Valkey wiring, native image draft, third-party notices, scalability reviews and the direct-vendor-payment draft are parked unverified on `park/shared-quota-multi-server` (`5183f13`). The parked draft requires Valkey in production and must not reach `main` unfinished.

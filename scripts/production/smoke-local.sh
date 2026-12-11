@@ -181,8 +181,19 @@ check "upload while scanner is down fails closed (503, nothing stored)" sh -c "[
 $COMPOSE start clamav >/dev/null 2>&1
 wait_healthy clamav 300 >/dev/null
 
-STATUS=$(complaint "$WORK/clean.pdf")
-check "clean upload is accepted and stored (201)" sh -c "[ '$STATUS' = 201 ] && [ '$(upload_count)' -gt '$BEFORE' ]"
+# Right after the scanner restarts it may still be loading or reloading signatures
+# (in-place reload pauses scanning). A student gets 503 and retries; so does this check.
+clean_upload_stored() {
+  tries=""
+  for _ in 1 2 3 4 5 6 7; do
+    STATUS=$(complaint "$WORK/clean.pdf"); tries="$tries $STATUS"
+    [ "$STATUS" = 503 ] || break
+    sleep 10
+  done
+  echo "     clean upload replies:$tries" >&3
+  [ "$STATUS" = 201 ] && [ "$(upload_count)" -gt "$BEFORE" ]
+}
+check "clean upload is accepted and stored (201, retrying busy 503 within 60 s)" clean_upload_stored
 
 echo "== forged client address"
 # Sign-up allows 10 attempts per address per 15 minutes. If Caddy passed a forged

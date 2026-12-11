@@ -120,10 +120,15 @@ export const authService = {
     // registrations/uploads until retries ran out (409). Unique indexes on Student
     // ID and email stay authoritative for concurrent duplicates. Role changes by
     // administrators, event teams and account status keep governanceTransaction.
+    //
+    // The role catalog is created or repaired first, in its own serializable
+    // governance transaction: there PostgreSQL reports simultaneous catalog
+    // inserts as retryable serialization failures. Inside the sign-up snapshot
+    // the same inserts raised non-retryable unique violations on Role.name.
+    await governanceTransaction((tx) => rolesRepository.syncCatalog(tx));
     return sessionTransaction(async (tx) => {
       const email = normalizeEmail(input.email);
       const session = await (async () => {
-        await rolesRepository.syncCatalog(tx);
         const user = await usersRepository.createUser({
           fullName: input.fullName.trim(),
           email,

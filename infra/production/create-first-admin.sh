@@ -6,7 +6,8 @@
 # arguments, environment or shell history).
 set -eu
 cd "$(dirname "$0")/../.."
-COMPOSE="docker compose -f infra/production/compose.yaml --env-file ${ENV_FILE:-infra/production/.env}"
+export COMPOSE_FILE=${COMPOSE_FILE:-infra/production/compose.yaml}
+COMPOSE="docker compose --env-file ${ENV_FILE:-infra/production/.env}"
 
 printf 'Full name: '; read -r NAME
 printf 'Email: '; read -r EMAIL

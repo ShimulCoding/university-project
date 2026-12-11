@@ -16,7 +16,9 @@ chmod 700 "$WORK"
 export ENV_FILE="$WORK/env"
 export SMOKE_CA_FILE="$WORK/caddy-root.crt"
 : > "$SMOKE_CA_FILE"; chmod 644 "$SMOKE_CA_FILE"
-COMPOSE="docker compose -f infra/production/compose.yaml -f scripts/production/compose.smoke.yaml --env-file $ENV_FILE"
+# Every helper script (db-roles, first admin, backup, restore) uses the same files.
+export COMPOSE_FILE="infra/production/compose.yaml:scripts/production/compose.smoke.yaml"
+COMPOSE="docker compose --env-file $ENV_FILE"
 CURL="curl -sk --max-time 30 --resolve $SITE:443:127.0.0.1"
 FAILURES=0
 
@@ -175,6 +177,28 @@ recovered() {
   return 1
 }
 check "restart-recovers: health returns within 120 s" recovered
+
+echo "== backup and restore drill"
+age-keygen -o "$WORK/backup.key" 2>/dev/null
+mkdir -p "$WORK/offsite"
+printf 'BACKUP_AGE_RECIPIENT=%s\nBACKUP_REMOTE=%s\n' "$(age-keygen -y "$WORK/backup.key")" "$WORK/offsite" >> "$ENV_FILE"
+upload_hashes() { $COMPOSE exec -T backend sh -c 'cd /var/lib/university-project/uploads && find . -type f -exec sha256sum {} + | sort' | tr -d '\r'; }
+HASHES_BEFORE=$(upload_hashes)
+check "backup completes" sh -c "bash infra/production/backup/backup.sh >/dev/null"
+ARCHIVE=$(ls "$WORK"/offsite/mu-*.tar.age 2>/dev/null | head -1)
+encrypted() { [ -n "$ARCHIVE" ] && head -c 22 "$ARCHIVE" | grep -q '^age-encryption.org/v1' && ! grep -aq 'PGDMP' "$ARCHIVE"; }
+check "backup is encrypted at rest" encrypted
+$COMPOSE down >/dev/null 2>&1
+docker volume rm "${COMPOSE_PROJECT_NAME}_pgdata" "${COMPOSE_PROJECT_NAME}_uploads" >/dev/null 2>&1
+check "restore into a fresh stack completes" sh -c "bash infra/production/backup/restore.sh '$ARCHIVE' '$WORK/backup.key' >/dev/null 2>&1"
+wait_healthy backend 300 >/dev/null; wait_healthy frontend 120 >/dev/null
+restored_accounts() { [ "$(psql_admin 'SELECT count(*) FROM "User"')" = 2 ]; }
+check "restored database has both accounts" restored_accounts
+STUDENT_LOGIN=$($CURL -H "Origin: https://$SITE" -H 'Content-Type: application/json' -o /dev/null -w '%{http_code}' \
+  -d "{\"studentId\":\"SMOKE-001\",\"password\":\"$PASSWORD\"}" https://$SITE/api/auth/login)
+check "restored student can sign in" [ "$STUDENT_LOGIN" = 200 ]
+same_uploads() { [ -n "$HASHES_BEFORE" ] && [ "$(upload_hashes)" = "$HASHES_BEFORE" ]; }
+check "restored uploaded files are byte-identical" same_uploads
 
 echo "== memory use (MiB)"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $($COMPOSE ps -q) 2>/dev/null

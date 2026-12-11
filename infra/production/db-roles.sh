@@ -7,7 +7,8 @@
 set -eu
 cd "$(dirname "$0")/../.."
 ENV_FILE=${ENV_FILE:-infra/production/.env}
-COMPOSE="docker compose -f infra/production/compose.yaml --env-file $ENV_FILE"
+export COMPOSE_FILE=${COMPOSE_FILE:-infra/production/compose.yaml}
+COMPOSE="docker compose --env-file $ENV_FILE"
 
 RUNTIME_DB_PASSWORD=$(sed -n 's/^RUNTIME_DB_PASSWORD=//p' "$ENV_FILE")
 [ -n "$RUNTIME_DB_PASSWORD" ] || { echo "RUNTIME_DB_PASSWORD missing in $ENV_FILE" >&2; exit 1; }

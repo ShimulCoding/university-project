@@ -1,0 +1,79 @@
+# Server setup (single rented server)
+
+Target: one Ubuntu 24.04 LTS **amd64** server with 2 vCPU and 4 GB RAM, in a region close to the students (Singapore is closest for Bangladesh). The owner creates and pays for every account. Secrets are typed or pasted only on the server.
+
+## 1. Accounts the owner creates
+| What | Purpose | Notes |
+| --- | --- | --- |
+| Server (VPS) | Runs everything | Ubuntu 24.04 amd64, 2 vCPU / 4 GB, at least 40 GB disk, SSH key login |
+| Domain | Public address | Point an **A record** for the site name at the server's IPv4 address |
+| Email provider | Password-reset and sign-in emails | Needs SMTP with TLS (port 587 STARTTLS or 465). Add its SPF and DKIM DNS records |
+| Off-site storage | Encrypted backups | Any storage `rclone` supports (for example an S3-compatible bucket) |
+| Uptime monitor | Alerts when the site is down | Checks `https://<domain>/` and `https://<domain>/health` every minute |
+
+## 2. Prepare the server (as root)
+```
+apt-get update && apt-get -y upgrade
+apt-get install -y unattended-upgrades ufw git age rclone
+dpkg-reconfigure -f noninteractive unattended-upgrades
+# SSH: keys only
+sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config && systemctl reload ssh
+# Firewall: only SSH and web
+ufw default deny incoming && ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
+```
+Install Docker Engine from Docker's official apt repository, following docs.docker.com/engine/install/ubuntu.
+
+Docker's published ports bypass `ufw`. The stack publishes only 80 and 443 (Caddy). The database (5432) and ClamAV (3310) are never published.
+
+## 3. Get the code and settings
+```
+git clone https://github.com/ShimulCoding/university-project.git /opt/mu
+cd /opt/mu && git checkout main
+cp infra/production/env.example infra/production/.env && chmod 600 infra/production/.env
+```
+Fill in every value in `infra/production/.env`:
+- `SITE_ADDRESS` is your domain.
+- Database passwords and JWT secrets: `openssl rand -base64 48`.
+- `MFA_ENCRYPTION_KEY`: `openssl rand -base64 32`.
+- The `SMTP_*` settings come from the email provider.
+- `BACKUP_*`: see `restore-runbook.md`.
+- `ALERT_URL`: see `alerts.md`.
+
+The placeholders are deliberately invalid, so the backend refuses to start until they are replaced.
+
+## 4. Build and start
+```
+docker build -f infra/production/backend.Dockerfile --target runtime  -t mu-backend:launch .
+docker build -f infra/production/backend.Dockerfile --target migrator -t mu-migrator:launch .
+docker build -f infra/production/frontend.Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=https://<domain>/api -t mu-frontend:launch .
+export COMPOSE_FILE=infra/production/compose.yaml
+docker compose --env-file infra/production/.env up -d db
+docker compose --env-file infra/production/.env --profile ops run --rm -T migrate
+sh infra/production/db-roles.sh
+docker compose --env-file infra/production/.env up -d      # first ClamAV start downloads signatures (10-20 min)
+sh infra/production/create-first-admin.sh                   # once; shows the one-time MFA code
+```
+Expected:
+- `https://<domain>/health` returns 200 with a valid certificate.
+- From another machine, `nc -z <server> 5432` and `nc -z <server> 3310` both fail.
+
+Then sign in at the System Admin sign-in and enter the one-time code to set up MFA. The code works once and expires after 24 hours. If it expires before use, and no other data exists yet, reset the empty database and run the steps again:
+```
+docker compose down
+docker volume rm mu-launch_pgdata
+```
+Then repeat from `up -d db`.
+
+## 5. Updating later
+```
+cd /opt/mu && git pull
+```
+Rebuild the three images, then run, with the same `COMPOSE_FILE` and `--env-file` as above:
+1. `docker compose ... --profile ops run --rm -T migrate`
+2. `docker compose ... up -d`
+
+## Settings that must not change
+- `TRUST_PROXY_HOPS` must stay `1`: Caddy is the only proxy.
+- Do not add `trusted_proxies` to the Caddyfile.
+
+Together these stop visitors from faking their address to dodge sign-in limits. The smoke test proves it, and proves it fails when both are changed.

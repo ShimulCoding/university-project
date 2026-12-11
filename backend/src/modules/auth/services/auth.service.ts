@@ -113,7 +113,14 @@ export const authService = {
       throw new AppError(409, "An account with this Student ID already exists.");
     }
     const passwordHash = await hashPassword(input.password);
-    return governanceTransaction(async (tx) => {
+    // Owner-approved exception (2026-12-12): self sign-up creates only a brand-new
+    // account with its own GENERAL_STUDENT role, so it uses the sign-in snapshot
+    // (RepeatableRead) instead of the serializable governance transaction. Under a
+    // registration rush the serializable version was cancelled by unrelated
+    // registrations/uploads until retries ran out (409). Unique indexes on Student
+    // ID and email stay authoritative for concurrent duplicates. Role changes by
+    // administrators, event teams and account status keep governanceTransaction.
+    return sessionTransaction(async (tx) => {
       const email = normalizeEmail(input.email);
       const session = await (async () => {
         await rolesRepository.syncCatalog(tx);

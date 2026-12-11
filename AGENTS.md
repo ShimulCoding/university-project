@@ -14,7 +14,7 @@
 - Enforce authorization in the backend for lists, direct IDs, documents, and mutations. Frontend navigation is not an authorization boundary.
 - Required event roles use separate accounts. System Admin accounts cannot also hold event operational roles.
 - Preserve student ownership, protected evidence, revision/decision history, and public summary disclosure rules.
-- Use the shared governance transaction for event teams, global role changes, and account status changes; keep their audit writes in the same transaction.
+- Use the shared governance transaction for event teams, global role changes, and account status changes; keep their audit writes in the same transaction. Owner-approved exception (2026-12-12): student self sign-up, which only creates a new account with its own GENERAL_STUDENT role, uses `sessionTransaction`; unique indexes stay authoritative for duplicate Student IDs and emails.
 - Never infer event assignments from a legacy global operational role. The System Admin chooses each event's personnel.
 
 ## Verification

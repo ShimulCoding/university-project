@@ -120,6 +120,13 @@ ENROLL=$($CURL -b "$ADMIN_JAR" -c "$ADMIN_JAR" -H "Origin: https://$SITE" -H 'Co
   -o /dev/null -w '%{http_code}' -d "{\"enrollmentCode\":\"$ENROLL_CODE\"}" https://$SITE/api/auth/mfa/start-enrollment)
 check "the one-time code starts MFA enrollment" [ "$ENROLL" = 200 ]
 
+echo "== simultaneous sign-ups"
+concurrent_signups() {
+  docker run --rm --network "${COMPOSE_PROJECT_NAME}_private" -e SITE="$SITE" -e COUNT=20 \
+    -v "$PWD/scripts/production:/s:ro" mu-backend:launch /s/concurrent-signups.mjs
+}
+check "20 simultaneous student sign-ups all succeed" concurrent_signups
+
 echo "== student uploads and virus scanning"
 JAR="$WORK/cookies"
 EMAIL="smoke-$(date +%s)@example.test"
@@ -192,7 +199,7 @@ $COMPOSE down >/dev/null 2>&1
 docker volume rm "${COMPOSE_PROJECT_NAME}_pgdata" "${COMPOSE_PROJECT_NAME}_uploads" >/dev/null 2>&1
 check "restore into a fresh stack completes" sh -c "bash infra/production/backup/restore.sh '$ARCHIVE' '$WORK/backup.key' >/dev/null 2>&1"
 wait_healthy backend 300 >/dev/null; wait_healthy frontend 120 >/dev/null
-restored_accounts() { [ "$(psql_admin 'SELECT count(*) FROM "User"')" = 2 ]; }
+restored_accounts() { [ "$(psql_admin 'SELECT count(*) FROM "User"')" = 23 ]; }  # admin + 20 simultaneous + 1 twin + smoke student
 check "restored database has both accounts" restored_accounts
 STUDENT_LOGIN=$($CURL -H "Origin: https://$SITE" -H 'Content-Type: application/json' -o /dev/null -w '%{http_code}' \
   -d "{\"studentId\":\"SMOKE-001\",\"password\":\"$PASSWORD\"}" https://$SITE/api/auth/login)

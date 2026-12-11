@@ -1,4 +1,4 @@
-import { governanceTransaction } from "../../../utils/governance-transaction";
+import { eventRegistrationTransaction } from "../../../utils/governance-transaction";
 import { usersRepository } from "../../users/repositories/users.repository";
 import { randomBytes } from "crypto";
 
@@ -59,7 +59,7 @@ export const registrationsService = {
     input: CreateRegistrationInput,
     auditMetadata?: AuditMetadata,
   ) {
-    return governanceTransaction(async (tx) => {
+    return eventRegistrationTransaction(input.eventId, async (tx) => {
       const event = await eventsRepository.findById(input.eventId, tx);
       if (!event) {
         throw new AppError(404, "Event not found.");

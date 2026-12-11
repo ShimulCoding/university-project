@@ -14,19 +14,41 @@ export async function governanceTransaction<T>(
 ): Promise<T> {
   return transactionWithRetries(async (tx) => {
     await assertCurrentRequestSession(tx, actor?.id);
-    if (actor) {
-      const current = await tx.user.count({ where: {
-        id: actor.id,
-        status: AccountStatus.ACTIVE,
-        AND: [
-          ...actor.roles.map((code) => ({ roles: { some: { revokedAt: null, role: { code } } } })),
-          ...(actor.eventRoles ?? []).map(({ eventId, roleCode }) => ({ eventTeamMemberships: { some: { eventId, roleCode, revokedAt: null } } })),
-        ],
-      } });
-      if (current !== 1) throw new AppError(403, "Your account or permissions changed. Reload before trying again.");
-    }
+    if (actor) await assertActorStillCurrent(tx, actor);
     return action(tx);
   }, Prisma.TransactionIsolationLevel.Serializable);
+}
+
+async function assertActorStillCurrent(tx: Prisma.TransactionClient, actor: Pick<AuthenticatedUser, "id" | "roles" | "eventRoles">) {
+  const current = await tx.user.count({ where: {
+    id: actor.id,
+    status: AccountStatus.ACTIVE,
+    AND: [
+      ...actor.roles.map((code) => ({ roles: { some: { revokedAt: null, role: { code } } } })),
+      ...(actor.eventRoles ?? []).map(({ eventId, roleCode }) => ({ eventTeamMemberships: { some: { eventId, roleCode, revokedAt: null } } })),
+    ],
+  } });
+  if (current !== 1) throw new AppError(403, "Your account or permissions changed. Reload before trying again.");
+}
+
+// Owner-approved (2026-12-12): registrations for one event take turns on that
+// event's row. The row lock comes first and READ COMMITTED gives every later
+// statement a fresh snapshot, so each registration sees all committed ones:
+// capacity and duplicate checks stay exact, and a rush of students no longer
+// cancels each other with serialization failures. The session and actor checks
+// of governanceTransaction run in the same transaction. A missing event locks
+// nothing and the action reports it.
+export async function eventRegistrationTransaction<T>(
+  eventId: string,
+  action: (tx: Prisma.TransactionClient) => Promise<T>,
+  actor: Pick<AuthenticatedUser, "id" | "roles" | "eventRoles">,
+): Promise<T> {
+  return transactionWithRetries(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+    await assertCurrentRequestSession(tx, actor.id);
+    await assertActorStillCurrent(tx, actor);
+    return action(tx);
+  }, Prisma.TransactionIsolationLevel.ReadCommitted);
 }
 
 // Sign-in reads one coherent account/permission snapshot and atomically writes

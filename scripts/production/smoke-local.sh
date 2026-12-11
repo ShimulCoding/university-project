@@ -127,6 +127,21 @@ concurrent_signups() {
 }
 check "20 simultaneous student sign-ups all succeed" concurrent_signups
 
+echo "== simultaneous event registrations"
+# Throwaway test events in the throwaway smoke database (local test fixture only).
+make_event() { # id capacity-or-NULL
+  psql_admin "INSERT INTO \"Event\" (id, title, slug, status, \"registrationOpensAt\", \"registrationClosesAt\", capacity, \"updatedAt\") VALUES ('$1', 'Smoke $1', '$1', 'PUBLISHED', now() - interval '1 hour', now() + interval '1 day', $2, now())" >/dev/null
+}
+CAP_EVENT=csmokecap$(date +%s)00; OPEN_EVENT=csmokeopen$(date +%s)00
+make_event "$CAP_EVENT" 10; make_event "$OPEN_EVENT" NULL
+concurrent_registrations() {
+  docker run --rm --network "${COMPOSE_PROJECT_NAME}_private" -e SITE="$SITE" -e CAPACITY_EVENT="$CAP_EVENT" -e OPEN_EVENT="$OPEN_EVENT" \
+    -v "$PWD/scripts/production:/s:ro" mu-backend:launch /s/concurrent-registrations.mjs
+}
+check "30 simultaneous registrations: capacity exact, no limit all accepted" concurrent_registrations
+capacity_exact() { [ "$(psql_admin "SELECT count(*) FROM \"Registration\" WHERE \"eventId\" = '$CAP_EVENT'")" = 10 ]; }
+check "capacity-10 event holds exactly 10 registrations" capacity_exact
+
 echo "== student uploads and virus scanning"
 JAR="$WORK/cookies"
 EMAIL="smoke-$(date +%s)@example.test"
@@ -191,6 +206,7 @@ mkdir -p "$WORK/offsite"
 printf 'BACKUP_AGE_RECIPIENT=%s\nBACKUP_REMOTE=%s\n' "$(age-keygen -y "$WORK/backup.key")" "$WORK/offsite" >> "$ENV_FILE"
 upload_hashes() { $COMPOSE exec -T backend sh -c 'cd /var/lib/university-project/uploads && find . -type f -exec sha256sum {} + | sort' | tr -d '\r'; }
 HASHES_BEFORE=$(upload_hashes)
+ACCOUNTS_BEFORE=$(psql_admin 'SELECT count(*) FROM "User"')
 check "backup completes" sh -c "bash infra/production/backup/backup.sh >/dev/null"
 ARCHIVE=$(ls "$WORK"/offsite/mu-*.tar.age 2>/dev/null | head -1)
 encrypted() { [ -n "$ARCHIVE" ] && head -c 22 "$ARCHIVE" | grep -q '^age-encryption.org/v1' && ! grep -aq 'PGDMP' "$ARCHIVE"; }
@@ -199,8 +215,8 @@ $COMPOSE down >/dev/null 2>&1
 docker volume rm "${COMPOSE_PROJECT_NAME}_pgdata" "${COMPOSE_PROJECT_NAME}_uploads" >/dev/null 2>&1
 check "restore into a fresh stack completes" sh -c "bash infra/production/backup/restore.sh '$ARCHIVE' '$WORK/backup.key' >/dev/null 2>&1"
 wait_healthy backend 300 >/dev/null; wait_healthy frontend 120 >/dev/null
-restored_accounts() { [ "$(psql_admin 'SELECT count(*) FROM "User"')" = 23 ]; }  # admin + 20 simultaneous + 1 twin + smoke student
-check "restored database has both accounts" restored_accounts
+restored_accounts() { [ -n "$ACCOUNTS_BEFORE" ] && [ "$(psql_admin 'SELECT count(*) FROM "User"')" = "$ACCOUNTS_BEFORE" ]; }
+check "restored database has every account" restored_accounts
 STUDENT_LOGIN=$($CURL -H "Origin: https://$SITE" -H 'Content-Type: application/json' -o /dev/null -w '%{http_code}' \
   -d "{\"studentId\":\"SMOKE-001\",\"password\":\"$PASSWORD\"}" https://$SITE/api/auth/login)
 check "restored student can sign in" [ "$STUDENT_LOGIN" = 200 ]

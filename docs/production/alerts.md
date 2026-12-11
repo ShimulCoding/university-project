@@ -20,18 +20,26 @@ Tested on Linux (2026-12-12):
 - With an unreachable `ALERT_URL` it still exits 1.
 
 ## Backup failed
-Watch `systemctl status mu-backup.service`. Check `journalctl -u mu-backup.service` after the first nights. If you use a monitoring service with "missing ping" alerts, add one to the end of `backup.sh`'s success path.
+If the nightly backup fails, systemd runs `mu-backup-failed.service`. It sends "nightly backup failed" to `ALERT_URL` through `infra/production/notify.sh`. Install both units together (see `restore-runbook.md`). Then test the alert once on the server:
+```
+systemctl start mu-backup-failed.service
+```
+The alert must arrive.
 
 ## Students blocked by sign-in limits
 Sign-in and sign-up allow 10 attempts per address every 15 minutes. Many phones on the same mobile network can share one address.
 
-During a registration rush, look for `429` replies:
+During a registration rush, count the `429` replies (run from `/opt/mu`):
 ```
-docker compose logs backend | grep -c ' 429 '
+sh infra/production/count-429.sh 1h
 ```
+This prints the 429 count, the total requests and the share. The smoke test checks that it finds real 429s.
+
 If more than 1% of requests during real registration are 429, tell the owner. **Do not loosen the limits** without the owner's decision.
 
 ## Tests of these alerts on the real server (to record here)
 - [ ] Stop the backend for 3 minutes: the uptime alert arrives. Start it again.
 - [ ] Run `DISK_ALERT_PERCENT=1 sh infra/production/disk-check.sh`: the disk alert arrives.
 - [ ] First nightly backup present off-site.
+- [ ] `systemctl start mu-backup-failed.service`: the backup-failure alert arrives.
+- [ ] Real reboot (`reboot`). Within 5 minutes `https://<domain>/health` returns 200 with no manual step. A payment-proof upload tried before ClamAV has finished loading gets the "scanning unavailable" 503 and nothing is stored. The smoke test's restart check restarts containers only, not the host.

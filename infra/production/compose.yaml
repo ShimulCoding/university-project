@@ -9,6 +9,11 @@
 #   sh infra/production/create-first-admin.sh   # once, on the empty database
 name: mu-launch
 
+# Rotate container logs: at most 5 x 10 MB per service, so logs cannot fill the disk.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
 x-hardened: &hardened
   read_only: true
   cap_drop: [ALL]
@@ -17,6 +22,7 @@ x-hardened: &hardened
 
 services:
   caddy:
+    logging: *logging
     image: caddy@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41 # 2.11.9
     restart: unless-stopped
     mem_limit: 64m
@@ -38,6 +44,7 @@ services:
     depends_on: [frontend, backend]
 
   frontend:
+    logging: *logging
     image: mu-frontend:launch
     restart: unless-stopped
     mem_limit: 384m
@@ -50,6 +57,7 @@ services:
       start_period: 30s
 
   backend:
+    logging: *logging
     image: mu-backend:launch
     restart: unless-stopped
     mem_limit: 512m
@@ -85,6 +93,7 @@ services:
       start_period: 30s
 
   db:
+    logging: *logging
     image: postgres@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9 # 16.15-bookworm
     restart: unless-stopped
     mem_limit: 768m
@@ -108,10 +117,15 @@ services:
       start_period: 30s
 
   clamav:
+    logging: *logging
     image: clamav/clamav@sha256:918b668d446b43590ab99ed418b987b38dd8785a938a8d6e15f6836961458a83 # 1.4
     restart: unless-stopped
     mem_limit: 1536m
     networks: [private]
+    environment:
+      # A concurrent reload holds two signature sets and was measured at the 1536 MB
+      # limit. Reload in place instead: scanning pauses briefly (uploads get 503, retry).
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
     volumes:
       - clamav-db:/var/lib/clamav
     healthcheck:
@@ -123,6 +137,7 @@ services:
       start_period: 10m
 
   migrate:
+    logging: *logging
     image: mu-migrator:launch
     profiles: [ops]
     networks: [private]

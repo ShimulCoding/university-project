@@ -33,13 +33,18 @@ cp infra/production/env.example infra/production/.env && chmod 600 infra/product
 ```
 Fill in every value in `infra/production/.env`:
 - `SITE_ADDRESS` is your domain.
-- Database passwords and JWT secrets: `openssl rand -base64 48`.
+- Database passwords and JWT secrets: `openssl rand -hex 32`. Use letters and digits only: database passwords go inside connection URLs, and `/` or `@` would break them.
 - `MFA_ENCRYPTION_KEY`: `openssl rand -base64 32`.
 - The `SMTP_*` settings come from the email provider.
 - `BACKUP_*`: see `restore-runbook.md`.
 - `ALERT_URL`: see `alerts.md`.
 
 The placeholders are deliberately invalid, so the backend refuses to start until they are replaced.
+
+Then check the file. It names every bad setting without printing its value:
+```
+sh infra/production/check-env.sh
+```
 
 ## 4. Build and start
 ```
@@ -71,6 +76,13 @@ cd /opt/mu && git pull
 Rebuild the three images, then run, with the same `COMPOSE_FILE` and `--env-file` as above:
 1. `docker compose ... --profile ops run --rm -T migrate`
 2. `docker compose ... up -d`
+
+## After a reboot
+Docker starts every container again by its restart policy. On a reboot, Docker does **not** wait for the health checks that order the first start, so:
+- The backend may start before the database is ready. It exits and is restarted until the database answers.
+- Until ClamAV has loaded its signatures (about 1-2 minutes), uploads are refused with "File scanning is unavailable" and nothing is stored.
+
+Test this once on the server; see the checklist in `alerts.md`.
 
 ## Settings that must not change
 - `TRUST_PROXY_HOPS` must stay `1`: Caddy is the only proxy.

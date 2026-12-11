@@ -1,7 +1,9 @@
 // Static contracts for the single-server production setup.
 // Run: node --test scripts/production/
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -129,4 +131,35 @@ test("caddy routes", () => {
   assert.match(caddyfile, /reverse_proxy backend:4000/);
   assert.match(caddyfile, /reverse_proxy frontend:3000/);
   assert.doesNotMatch(caddyfile, /trusted_proxies/, "never trust client-supplied X-Forwarded-For");
+});
+
+// ---- Backup failure alert (review finding #3) --------------------------------
+test("a failed backup triggers the alert unit", () => {
+  const service = read("infra/production/backup/mu-backup.service");
+  assert.match(service, /^OnFailure=mu-backup-failed\.service$/m);
+  const failed = read("infra/production/backup/mu-backup-failed.service");
+  assert.match(failed, /^ExecStart=\/bin\/sh \/opt\/mu\/infra\/production\/notify\.sh .*backup failed/im);
+});
+
+test("notify.sh fails loudly without a reachable alert URL", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mu-notify-"));
+  const missing = join(dir, "missing.env"); writeFileSync(missing, "SITE_ADDRESS=x\n");
+  const unreachable = join(dir, "unreachable.env"); writeFileSync(unreachable, "ALERT_URL=http://127.0.0.1:9/never\n");
+  for (const file of [missing, unreachable]) {
+    const result = spawnSync("sh", [root + "infra/production/notify.sh", "test alert"], { env: { ...process.env, ENV_FILE: file }, encoding: "utf8" });
+    assert.equal(result.status, 1, `${file}: ${result.stdout}${result.stderr}`);
+  }
+});
+
+test("every service rotates its logs (disk must not fill)", () => {
+  for (const [name, service] of Object.entries(compose().services)) {
+    assert.equal(service.logging?.driver, "json-file", `${name} log driver`);
+    assert.equal(service.logging?.options?.["max-size"], "10m", `${name} max-size`);
+    assert.equal(service.logging?.options?.["max-file"], "5", `${name} max-file`);
+  }
+});
+
+test("ClamAV reloads signatures in place (no second copy in memory)", () => {
+  // Measured: a concurrent reload reaches the 1536 MB limit. In-place reload pauses scanning briefly instead.
+  assert.equal(environmentOf("clamav").CLAMD_CONF_ConcurrentDatabaseReload, "no");
 });

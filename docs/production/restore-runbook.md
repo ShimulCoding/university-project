@@ -9,7 +9,7 @@ Every night at 02:30 (server time), `mu-backup.timer` runs `infra/production/bac
 4. The archive is copied off the server with `rclone` to `BACKUP_REMOTE`.
 5. Old archives are pruned with `retention.mjs`: the newest 14 daily backups, plus the newest backup of each of the last 8 weeks.
 
-The script fails loudly on any error, using `set -euo pipefail` and refusing an empty dump. Check the result with `journalctl -u mu-backup.service`.
+The script fails loudly on any error, using `set -euo pipefail` and refusing an empty dump. A failed run triggers `mu-backup-failed.service`, which alerts the owner through `ALERT_URL`. Details are in `journalctl -u mu-backup.service`.
 
 ## One-time setup (owner)
 1. On your own computer, run `age-keygen -o mu-backup.key`.
@@ -18,7 +18,7 @@ The script fails loudly on any error, using `set -euo pipefail` and refusing an 
 2. Create the off-site storage and configure it with `rclone config` on the server. Set `BACKUP_REMOTE`, for example `offsite:mu-backups/mu`.
 3. Install and start the timer:
    ```
-   cp infra/production/backup/mu-backup.service infra/production/backup/mu-backup.timer /etc/systemd/system/
+   cp infra/production/backup/mu-backup.service infra/production/backup/mu-backup-failed.service infra/production/backup/mu-backup.timer /etc/systemd/system/
    systemctl daemon-reload && systemctl enable --now mu-backup.timer
    systemctl start mu-backup.service   # run one backup now and check it
    ```

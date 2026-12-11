@@ -26,7 +26,7 @@ exec 3>&1  # results go to fd 3 so a check's own output redirection never hides 
 pass() { echo "PASS $1" >&3; }
 fail() { echo "FAIL $1" >&3; FAILURES=$((FAILURES + 1)); }
 check() { name=$1; shift; if "$@"; then pass "$name"; else fail "$name"; fi; }
-secret() { openssl rand -base64 48 | tr -d '\n/+='; }
+secret() { openssl rand -hex 32; }  # same recipe as docs/production/server-setup.md
 wait_healthy() { # service timeout_seconds
   i=0
   while [ "$i" -lt "$2" ]; do
@@ -70,6 +70,18 @@ check "clamav becomes healthy" wait_healthy clamav 900
 $COMPOSE exec -T clamav sh -c 'cat > /var/lib/clamav/mu-launch-test.ndb && chown clamav:clamav /var/lib/clamav/mu-launch-test.ndb' \
   < scripts/production/fixtures/mu-launch-test.ndb
 check "test signature loads" sh -c "$COMPOSE exec -T clamav clamdscan --reload >/dev/null 2>&1 && sleep 10"
+# A signature reload holds old and new databases at once; freshclam triggers the same reload.
+clam_reload_fits() {
+  i=0
+  until $COMPOSE logs clamav 2>/dev/null | grep -q "Database correctly reloaded"; do
+    i=$((i + 5)); [ "$i" -gt 180 ] && return 1; sleep 5
+  done
+  peak=$($COMPOSE exec -T clamav cat /sys/fs/cgroup/memory.peak 2>/dev/null | tr -d '\r')
+  state=$(docker inspect --format '{{.State.OOMKilled}} {{.RestartCount}}' "$($COMPOSE ps -q clamav)")
+  echo "     clamav peak memory $((${peak:-0} / 1048576)) MiB (limit 1536); OOM-killed/restarts: $state" >&3
+  [ -n "$peak" ] && [ "$peak" -lt $((1536 * 1048576)) ] && [ "$state" = "false 0" ]
+}
+check "ClamAV signature reload fits its 1.5 GB memory limit" clam_reload_fits
 $COMPOSE up -d >/dev/null 2>&1   # backend waits for clamav; start anything still pending
 check "backend becomes healthy" wait_healthy backend 180
 # Give the frontend Caddy's local root certificate (created on Caddy's first start), then restart it.
@@ -187,6 +199,8 @@ forged_limited() {
   return 1
 }
 check "forged X-Forwarded-For does not bypass the sign-up limit (429)" forged_limited
+limited_visible() { sh infra/production/count-429.sh 1h | grep -Eq "^429 replies: [1-9]"; }
+check "429 replies are counted from the backend log" limited_visible
 
 echo "== recovery"
 $COMPOSE restart >/dev/null 2>&1
@@ -198,7 +212,7 @@ recovered() {
   done
   return 1
 }
-check "restart-recovers: health returns within 120 s" recovered
+check "restart of all services recovers within 120 s (not a host reboot; see alerts.md)" recovered
 
 echo "== backup and restore drill"
 age-keygen -o "$WORK/backup.key" 2>/dev/null

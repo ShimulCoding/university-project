@@ -82,6 +82,42 @@ EVENTS=$($CURL https://$SITE/events)
 printf "%s" "$EVENTS" > "$WORK/events.html"
 events_ok() { echo "$EVENTS" | grep -qi "<html" && ! echo "$EVENTS" | grep -q "Cannot reach the backend"; }
 check "server-rendered events page reaches the API" events_ok
+echo "== first System Admin (before any other account exists)"
+ADMIN_EMAIL="first-admin@example.test"
+ADMIN_PW="Admin-$(secret | cut -c1-24)"
+first_admin() { # password on stdin only, never in arguments or environment
+  printf '%s\n' "$1" | $COMPOSE run --rm -T -e FIRST_ADMIN_FULL_NAME="Launch Admin" -e FIRST_ADMIN_EMAIL="$ADMIN_EMAIL" \
+    backend /app/backend/dist/operator/create-first-admin-cli.js 2>&1
+}
+psql_admin() { $COMPOSE exec -T db psql -X -tA -U mu_admin -d mu -c "$1" | tr -d '\r'; }
+OUT1=$(first_admin "$ADMIN_PW"); RC1=$?
+ENROLL_CODE=$(echo "$OUT1" | sed -n 's/^Enrollment code: //p' | tr -d '\r')
+check "first admin command succeeds" [ "$RC1" = 0 ]
+code_shown() { echo "$ENROLL_CODE" | grep -Eqx "[a-f0-9]{64}"; }
+check "one-time enrollment code is shown once" code_shown
+no_password_shown() { ! echo "$OUT1" | grep -qF "$ADMIN_PW"; }
+check "command output never shows the password" no_password_shown
+OUT2=$(first_admin "$ADMIN_PW"); RC2=$?
+second_refused() { [ "$RC2" != 0 ] && echo "$OUT2" | grep -qi "already"; }
+check "second run refuses (accounts already exist)" second_refused
+one_admin() {
+  [ "$(psql_admin 'SELECT count(*) FROM "User"')" = 1 ] &&
+  [ "$(psql_admin "SELECT count(*) FROM \"UserRole\" ur JOIN \"Role\" r ON r.id = ur.\"roleId\" WHERE r.code = 'SYSTEM_ADMIN' AND ur.\"revokedAt\" IS NULL")" = 1 ]
+}
+check "exactly one account exists and it is an active System Admin" one_admin
+audited() {
+  [ "$(psql_admin "SELECT count(*) FROM \"AuditLog\" WHERE action IN ('operator.first_admin_created', 'auth.mfa.enrollment_grant')")" = 2 ]
+}
+check "admin creation and code issue are both audited" audited
+ADMIN_JAR="$WORK/admin-cookies"
+LOGIN=$($CURL -c "$ADMIN_JAR" -H "Origin: https://$SITE" -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PW\"}" https://$SITE/api/auth/internal-login)
+enroll_required() { echo "$LOGIN" | grep -q '"mfaRequired":true' && echo "$LOGIN" | grep -q '"mode":"ENROLL"'; }
+check "admin sign-in asks for MFA enrollment" enroll_required
+ENROLL=$($CURL -b "$ADMIN_JAR" -c "$ADMIN_JAR" -H "Origin: https://$SITE" -H 'Content-Type: application/json' \
+  -o /dev/null -w '%{http_code}' -d "{\"enrollmentCode\":\"$ENROLL_CODE\"}" https://$SITE/api/auth/mfa/start-enrollment)
+check "the one-time code starts MFA enrollment" [ "$ENROLL" = 200 ]
+
 echo "== student uploads and virus scanning"
 JAR="$WORK/cookies"
 EMAIL="smoke-$(date +%s)@example.test"

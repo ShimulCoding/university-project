@@ -30,6 +30,7 @@
     "verify:security-login": "tsx scripts/verify-security-login.ts",
     "verify:security-session-boundary": "tsx scripts/verify-security-session-boundary.ts",
     "verify:security-bootstrap": "tsx scripts/verify-security-bootstrap.ts",
+    "verify:first-admin-input": "tsx scripts/verify-first-admin-input.ts",
     "verify:security-document-audit": "tsx scripts/verify-security-document-audit.ts",
     "verify:security-mfa-browser": "tsx scripts/verify-security-mfa-browser.ts",
     "verify:security-reset-browser": "tsx scripts/verify-security-reset-browser.ts",

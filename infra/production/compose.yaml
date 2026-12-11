@@ -6,6 +6,7 @@
 #   docker compose --profile ops run --rm migrate
 #   sh infra/production/db-roles.sh
 #   docker compose up -d
+#   sh infra/production/create-first-admin.sh   # once, on the empty database
 name: mu-launch
 
 x-hardened: &hardened

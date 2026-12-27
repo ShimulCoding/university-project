@@ -896,4 +896,5 @@ model CashAdvanceLine {
   expenseRecord           ExpenseRecord?
 
   @@index([cashAdvanceId])
+  @@index([normalizedMerchantPhone])
 }

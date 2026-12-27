@@ -27,6 +27,8 @@ export function ComplaintForm({ events, expenseRecordId = "", expenseLabel = nul
   const isBusy = isSubmitting || isRoutingPending;
 
   const initialEventId = searchParams.get("eventId") ?? "";
+  // A concern about one expense line belongs to that line's event, so the event is fixed.
+  const linkedEvent = expenseRecordId ? events.find((event) => event.id === initialEventId) : undefined;
 
   const clearFieldError = (field: keyof ComplaintFieldErrors) => {
     setErrorMessage(null);
@@ -67,7 +69,7 @@ export function ComplaintForm({ events, expenseRecordId = "", expenseLabel = nul
     }
 
     // The concern is about one published expense line; the backend checks it belongs to the event.
-    if (expenseRecordId && selectedEventId) {
+    if (linkedEvent) {
       formData.set("expenseRecordId", expenseRecordId);
     }
 
@@ -104,14 +106,14 @@ export function ComplaintForm({ events, expenseRecordId = "", expenseLabel = nul
       </CardHeader>
       <CardContent>
         <form ref={formRef} className="grid gap-5" onSubmit={handleSubmit}>
-          {expenseRecordId ? (
+          {linkedEvent ? (
             <p className="rounded-lg border border-border bg-panel-muted px-4 py-3 text-sm leading-6">
               This concern is about {expenseLabel ? <strong>{expenseLabel}</strong> : "one expense line"} on the published financial summary. Describe what looks wrong with it.
             </p>
           ) : null}
           <Field
             label="Related event"
-            description="Optional. Choose an event if your complaint is tied to a specific activity."
+            description={linkedEvent ? "This is the event the expense belongs to." : "Optional. Choose an event if your complaint is tied to a specific activity."}
             error={fieldErrors.eventId}
           >
             <Select
@@ -120,8 +122,8 @@ export function ComplaintForm({ events, expenseRecordId = "", expenseLabel = nul
               onChange={() => clearFieldError("eventId")}
               aria-invalid={Boolean(fieldErrors.eventId)}
               options={[
-                { value: "", label: "No specific event selected" },
-                ...events.map((event) => ({
+                ...(linkedEvent ? [] : [{ value: "", label: "No specific event selected" }]),
+                ...(linkedEvent ? [linkedEvent] : events).map((event) => ({
                   value: event.id,
                   label: event.title,
                 })),

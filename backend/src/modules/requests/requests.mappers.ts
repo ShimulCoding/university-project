@@ -1,5 +1,9 @@
 import { Prisma } from "@prisma/client";
 
+import type { AuthenticatedUser } from "../../types/auth";
+import { hasEventScopedRole } from "../../utils/event-scope";
+import { paymentEvidenceRoles } from "../direct-payments/direct-payments.access";
+
 export const safeSupportingDocumentSelect = Prisma.validator<Prisma.SupportingDocumentSelect>()({
   id: true,
   category: true,
@@ -278,7 +282,9 @@ export function mapExpenseRequest(request: ExpenseRequestWithContext) {
   };
 }
 
-export function mapExpenseRecord(record: ExpenseRecordWithContext) {
+export function mapExpenseRecord(record: ExpenseRecordWithContext, viewer: AuthenticatedUser) {
+  // Same rule as opening them: direct payment evidence is for finance and the approver.
+  const showsEvidence = !record.paymentMethod || hasEventScopedRole(viewer, record.eventId, paymentEvidenceRoles);
   return {
     id: record.id,
     amount: record.amount.toString(),
@@ -297,7 +303,7 @@ export function mapExpenseRecord(record: ExpenseRecordWithContext) {
           invoiceNumber: record.vendorInvoice.invoiceNumber,
           invoiceDate: record.vendorInvoice.invoiceDate.toISOString().slice(0, 10),
           totalAmount: record.vendorInvoice.totalAmount.toFixed(2),
-          documents: record.vendorInvoice.documents.map(mapSafeDocument),
+          documents: showsEvidence ? record.vendorInvoice.documents.map(mapSafeDocument) : [],
         }
       : null,
     createdAt: record.createdAt,
@@ -326,6 +332,6 @@ export function mapExpenseRecord(record: ExpenseRecordWithContext) {
             : null,
         }
       : null,
-    documents: record.documents.map(mapSafeDocument),
+    documents: showsEvidence ? record.documents.map(mapSafeDocument) : [],
   };
 }

@@ -609,7 +609,7 @@ export const requestsService = {
     ]);
 
     return {
-      expenseRecords: records.map(mapExpenseRecord),
+      expenseRecords: records.map((record) => mapExpenseRecord(record, viewer)),
       pagination: buildPaginationResult(paginationOptions, totalItems),
     };
   },
@@ -623,7 +623,7 @@ export const requestsService = {
 
     assertInternalFinanceReadPermissions(viewer, record.eventId);
 
-    return mapExpenseRecord(record);
+    return mapExpenseRecord(record, viewer);
   },
 
   async createExpenseRecord(
@@ -641,7 +641,7 @@ export const requestsService = {
       ], files) };
     const completed = await readCompletedFinancialSubmission(actor, submission,
       () => assertExpenseRecordManagementPermissions(actor, input.eventId), requestsRepository.findExpenseRecordById);
-    if (completed) return mapExpenseRecord(completed);
+    if (completed) return mapExpenseRecord(completed, actor);
     const storedUploads = await storeValidatedUploads(files, { category: DocumentCategory.SUPPORTING_DOCUMENT, destinationDir: documentDirectories.SUPPORTING_DOCUMENT, rule: uploadRules.SUPPORTING_DOCUMENT });
     try {
       const result = await financialTransaction(actor, async (tx) => {
@@ -655,7 +655,7 @@ export const requestsService = {
         if (replayId) {
           const original = await requestsRepository.findExpenseRecordById(replayId, tx);
           if (!original || original.eventId !== event.id) throw new AppError(500, "Financial submission result is unavailable.");
-          return { record: mapExpenseRecord(original), created: false };
+          return { record: mapExpenseRecord(original, actor), created: false };
         }
         let linkedExpenseRequest: Awaited<ReturnType<typeof requestsRepository.findExpenseRequestById>> | null | undefined = undefined;
         if (input.expenseRequestId) {
@@ -720,7 +720,7 @@ export const requestsService = {
           ...auditMetadata,
         }, tx);
         await recordFinancialResult(tx, submission, record.id);
-        return { record: mapExpenseRecord(record), created: true };
+        return { record: mapExpenseRecord(record, actor), created: true };
       });
       if (!result.created) await cleanupStoredUploads(storedUploads);
       return result.record;
@@ -784,7 +784,7 @@ export const requestsService = {
         },
         ...auditMetadata,
       }, tx);
-      return mapExpenseRecord(record);
+      return mapExpenseRecord(record, actor);
     }, actor);
   },
 
@@ -846,7 +846,7 @@ export const requestsService = {
         },
         ...auditMetadata,
       }, tx);
-      return mapExpenseRecord(record);
+      return mapExpenseRecord(record, actor);
     }, actor);
   },
 };

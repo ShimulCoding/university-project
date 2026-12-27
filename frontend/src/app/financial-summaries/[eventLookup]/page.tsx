@@ -156,7 +156,10 @@ export default async function PublicFinancialSummaryDetailsPage({
                 <div>
                   <h2 className="font-display text-4xl leading-none">Itemized spending</h2>
                   <p className="mt-2 max-w-[62ch] text-base leading-7 text-muted-foreground">
-                    Each expense paid for this event. If something looks wrong, tell us about that line.
+                    {itemizedLines.length < (summary.payload?.expenseBreakdown ?? []).length
+                      ? "Expenses recorded one by one. Older expenses are only in the category totals above."
+                      : "Each expense paid for this event."}{" "}
+                    If something looks wrong, tell us about that line.
                   </p>
                   {/* Phones: one card per expense, so nothing is cut off or scrolls sideways. */}
                   <ul className="mt-5 space-y-3 sm:hidden">

@@ -365,6 +365,18 @@ test("simultaneous use of one invoice number or file gives one payment", async (
   assert.equal(storedFileCount(), before + 2, "the refused payment leaves no file behind");
 });
 
+test("an instalment repeats the invoice's own date", async () => {
+  const team = await createControlledEvent();
+  const { id } = await approvedRequest(team);
+  const invoiceNumber = `INV-${unique()}`;
+  await paid(team, id, { invoiceNumber, invoiceTotal: "1000.00", amount: "400.00" });
+  const next = { invoiceNumber, invoiceTotal: "1000.00", amount: "600.00", invoiceDocument: null };
+  const res = await pay(team.finance, paymentForm(id, { ...next, invoiceDate: "2026-01-02" }));
+  assert.equal(res.status, 409);
+  assert.match(res.body.message, /invoice date/i);
+  assert.equal((await pay(team.finance, paymentForm(id, next))).status, 201);
+});
+
 test("an invoice number cannot serve two requests", async () => {
   const team = await createControlledEvent();
   const vendor = await approvedVendor(team);
@@ -869,4 +881,13 @@ test("the expense record screens carry the payment details", async () => {
   assert.ok(settledView.confirmedAt);
   assert.equal(settledView.voidReason, null);
   assert.equal(settledView.documents.length, 1, "the proof stays a document of the record");
+  assert.equal(settledView.invoice.documents.length, 1);
+
+  for (const organizer of [team.manager, team.admin]) {
+    const view = (await api(organizer, "GET", `/requests/expense-records/${settled.id}`)).body.expenseRecord;
+    assert.equal(view.amount, settledView.amount, "organizers still see the payment");
+    assert.deepEqual([view.documents, view.invoice.documents], [[], []], "but not files they may not open");
+    const listed = (await api(organizer, "GET", `/requests/expense-records?eventId=${team.eventId}`)).body.expenseRecords;
+    assert(listed.length > 0 && listed.every((record: { documents: unknown[] }) => record.documents.length === 0));
+  }
 });

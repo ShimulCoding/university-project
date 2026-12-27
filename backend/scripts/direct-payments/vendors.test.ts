@@ -117,6 +117,16 @@ test("only the approver can approve", async () => {
   assert.equal(res.body.eventVendor.state, "APPROVED");
 });
 
+test("a rejection says why", async () => {
+  const team = await createControlledEvent();
+  const created = await api(team.manager, "POST", `/direct-payments/events/${team.eventId}/vendors`, proposal());
+  const id = created.body.eventVendor.id;
+  await api(team.finance, "POST", `/direct-payments/event-vendors/${id}/check`, { outcome: "CONFIRMED", note: "ok" });
+  assert.equal((await api(team.approver, "POST", `/direct-payments/event-vendors/${id}/decision`, { decision: "REJECTED" })).status, 400);
+  const res = await api(team.approver, "POST", `/direct-payments/event-vendors/${id}/decision`, { decision: "REJECTED", note: "Prices are too high" });
+  assert.equal(res.body.eventVendor.state, "REJECTED");
+});
+
 test("the checker cannot also approve", async () => {
   const team = await createControlledEvent();
   await prisma.eventTeamMember.create({ data: { userId: team.finance.id, eventId: team.eventId, roleCode: RoleCode.ORGANIZATIONAL_APPROVER } });

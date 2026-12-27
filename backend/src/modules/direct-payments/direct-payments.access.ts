@@ -1,6 +1,9 @@
-import { EventStatus } from "@prisma/client";
+import { EventStatus, RoleCode } from "@prisma/client";
 
 import { AppError } from "../../utils/app-error";
+
+// Who may see payment evidence: invoices, transfer proofs and cash receipts.
+export const paymentEvidenceRoles: RoleCode[] = [RoleCode.FINANCIAL_CONTROLLER, RoleCode.ORGANIZATIONAL_APPROVER];
 
 // Direct payment rules apply only to events the System Admin marked as controlled.
 export function assertControlledEvent(event: { directPaymentRequired: boolean }): void {

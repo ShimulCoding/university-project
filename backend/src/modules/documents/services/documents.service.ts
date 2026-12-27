@@ -10,6 +10,7 @@ import { documentsRepository } from "../repositories/documents.repository";
 import { governanceTransaction } from "../../../utils/governance-transaction";
 import { auditService } from "../../audit/services/audit.service";
 import type { AuditMetadata } from "../../audit/types/audit.types";
+import { paymentEvidenceRoles } from "../../direct-payments/direct-payments.access";
 
 /** Roles allowed to open each document category (used for event-scoped checks) */
 const documentCategoryRoles: Record<DocumentCategory, RoleCode[]> = {
@@ -34,7 +35,6 @@ const documentCategoryRoles: Record<DocumentCategory, RoleCode[]> = {
   ],
 };
 
-const paymentEvidenceRoles: RoleCode[] = [RoleCode.FINANCIAL_CONTROLLER, RoleCode.ORGANIZATIONAL_APPROVER];
 const cashCustodianRoles: RoleCode[] = [RoleCode.EVENT_ADMIN, RoleCode.EVENT_MANAGEMENT_USER];
 
 type DocumentWithParents = NonNullable<Awaited<ReturnType<typeof documentsRepository.findById>>>;

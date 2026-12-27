@@ -123,6 +123,10 @@ test("splitting across requests still needs three quotes", async () => {
   const id = await vendorDraft(team, "4000.00", vendorId);
   await quote(team, id, "SELF", "4000.00", true);
   assert.equal((await submit(team, id)).status, 409);
+  const respelled = await vendorDraft(team, "4000.00", vendorId, " STAGE ");
+  await prisma.expenseRequest.update({ where: { id: respelled }, data: { category: "  sTaGe " } });
+  await quote(team, respelled, "SELF", "4000.00", true);
+  assert.equal((await submit(team, respelled)).status, 409, "spacing and capitals do not make a new category");
   const otherCategory = await vendorDraft(team, "4000.00", vendorId, "Catering");
   await quote(team, otherCategory, "SELF", "4000.00", true);
   assert.equal((await submit(team, otherCategory)).status, 200);
@@ -152,6 +156,24 @@ test("a dearer choice needs a written reason", async () => {
   assert.equal((await submit(team, id)).status, 409);
   assert.equal((await setRoute(team, id, { route: "VENDOR", eventVendorId: vendorId, lowestQuoteJustification: "Beta delivers on site" })).status, 200);
   assert.equal((await submit(team, id)).status, 200);
+});
+
+test("a written reason does not carry over to another choice", async () => {
+  const team = await createControlledEvent();
+  const vendorId = await vendor(team);
+  const id = await vendorDraft(team, "1200.00", vendorId);
+  const reason = async () => (await prisma.expenseRequest.findUniqueOrThrow({ where: { id } })).lowestQuoteJustification;
+  const explain = { route: "VENDOR", eventVendorId: vendorId, lowestQuoteJustification: "Delivers on site" };
+  await quote(team, id, "Alpha", "1000.00", true);
+  assert.equal((await setRoute(team, id, explain)).status, 200);
+  assert.equal((await setRoute(team, id, { route: "VENDOR", eventVendorId: vendorId })).status, 200);
+  assert.equal(await reason(), "Delivers on site", "saving the same vendor keeps the reason");
+  await quote(team, id, "SELF", "1200.00", true);
+  assert.equal(await reason(), null, "selecting another quotation clears it");
+  assert.equal((await submit(team, id)).status, 409);
+  assert.equal((await setRoute(team, id, explain)).status, 200);
+  assert.equal((await setRoute(team, id, { route: "VENDOR", eventVendorId: await vendor(team) })).status, 200);
+  assert.equal(await reason(), null, "choosing another vendor clears it");
 });
 
 test("selecting a quotation clears the flag on the others", async () => {

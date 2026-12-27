@@ -96,11 +96,13 @@ export async function assertExpenseRequestReadyToSubmit(request: SubmittableRequ
   }
   if (!chosen.amount.eq(request.amount)) throw new AppError(409, "The request amount must equal the selected quotation.");
 
-  const prior = await countedTotal(tx, request, {
-    route: ExpenseRoute.VENDOR,
-    eventVendorId: request.eventVendorId,
-    category: { equals: request.category.trim(), mode: "insensitive" },
-  });
+  // Categories are typed by hand: spacing and capitals must not make a new one.
+  const category = normalizeName(request.category);
+  const prior = (await tx.expenseRequest.findMany({
+    where: { eventId: request.eventId, id: { not: request.id }, state: { in: countedStates }, route: ExpenseRoute.VENDOR, eventVendorId: request.eventVendorId },
+    select: { amount: true, category: true },
+  })).filter((other) => normalizeName(other.category) === category)
+    .reduce((sum, other) => sum.plus(other.amount), new Prisma.Decimal(0));
   if (requiresThreeQuotes({ priorVendorCategoryTotal: prior, amount: request.amount })) {
     const suppliers = new Set(quotations.map((quotation) => quotation.normalizedSupplierName));
     const files = new Set(quotations.flatMap((quotation) => quotation.documents.map((document) => document.contentSha256)));
@@ -134,13 +136,17 @@ export const expenseRoutesService = {
           throw new AppError(409, "Choose a vendor proposed for this event.");
         }
       }
+      // The written reason explains one choice of vendor; another choice needs its own.
+      const vendorChanged = request.eventVendorId !== (input.eventVendorId ?? null);
       const updated = await tx.expenseRequest.update({
         where: { id: request.id },
         data: input.route === ExpenseRoute.VENDOR
           ? {
               route: input.route,
               eventVendorId: input.eventVendorId ?? null,
-              ...(input.lowestQuoteJustification !== undefined ? { lowestQuoteJustification: input.lowestQuoteJustification } : {}),
+              ...(input.lowestQuoteJustification !== undefined
+                ? { lowestQuoteJustification: input.lowestQuoteJustification }
+                : vendorChanged ? { lowestQuoteJustification: null } : {}),
             }
           : { route: input.route, eventVendorId: null, lowestQuoteJustification: null },
         select: { id: true, route: true, eventVendorId: true, lowestQuoteJustification: true },
@@ -182,7 +188,10 @@ export const expenseRoutesService = {
         }
 
         if (input.selected) {
-          await tx.expenseQuotation.updateMany({ where: { expenseRequestId, selected: true }, data: { selected: false } });
+          const replaced = await tx.expenseQuotation.updateMany({ where: { expenseRequestId, selected: true }, data: { selected: false } });
+          if (replaced.count > 0 && request.lowestQuoteJustification) {
+            await tx.expenseRequest.update({ where: { id: request.id }, data: { lowestQuoteJustification: null } });
+          }
         }
         const quotation = await tx.expenseQuotation.create({
           data: {

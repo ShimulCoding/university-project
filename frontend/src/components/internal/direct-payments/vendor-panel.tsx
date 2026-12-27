@@ -276,7 +276,7 @@ function DecideVendorForm({ eventVendorId }: { eventVendorId: string }) {
           ]}
         />
       </Field>
-      <Field label="Note (optional)">
+      <Field label={decision === "REJECTED" ? "Why you reject this vendor" : "Note (optional)"}>
         <Textarea
           rows={3}
           maxLength={1000}
@@ -288,7 +288,7 @@ function DecideVendorForm({ eventVendorId }: { eventVendorId: string }) {
         />
       </Field>
       <FeedbackMessage feedback={feedback} />
-      <Button type="submit" disabled={isPending}>
+      <Button type="submit" disabled={isPending || (decision === "REJECTED" && !note.trim())}>
         {isPending ? "Saving..." : "Save decision"}
       </Button>
     </form>

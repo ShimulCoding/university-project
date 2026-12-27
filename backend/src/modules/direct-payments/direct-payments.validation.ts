@@ -45,7 +45,7 @@ export const decideVendorSchema = z.object({
   body: z.object({
     decision: z.enum(["APPROVED", "REJECTED"]),
     note: text(1000).optional(),
-  }).strict(),
+  }).strict().refine((body) => body.decision === "APPROVED" || body.note, { path: ["note"], message: "Write why the vendor is rejected." }),
 });
 
 export const setRouteSchema = z.object({

@@ -205,6 +205,7 @@ async function createPayment(
   if (existingInvoice) {
     if (existingInvoice.expenseRequestId !== request.id) throw new AppError(409, "This invoice number already belongs to another expense request.");
     if (!existingInvoice.totalAmount.eq(input.invoiceTotal)) throw new AppError(409, "The invoice total must match the invoice on record.");
+    if (existingInvoice.invoiceDate.getTime() !== input.invoiceDate.getTime()) throw new AppError(409, "The invoice date must match the invoice on record.");
     if (uploads.invoice) throw new AppError(409, "This invoice is already on record; do not attach it again.");
   } else if (!uploads.invoice) {
     throw new AppError(400, "Attach the invoice document for a new invoice number.");

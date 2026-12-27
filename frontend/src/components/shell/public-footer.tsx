@@ -33,7 +33,7 @@ export function PublicFooter() {
             </Link>
             <Link
               href="/privacy"
-              className="focus-ring flex min-h-11 w-fit items-center rounded-lg text-sm text-muted-foreground hover:text-success"
+              className="focus-ring flex min-h-11 w-fit items-center rounded-md text-sm font-medium text-carbon-muted hover:text-highlight"
             >
               How we use your information
             </Link>

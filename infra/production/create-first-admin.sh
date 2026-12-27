@@ -12,8 +12,9 @@ COMPOSE="docker compose --env-file ${ENV_FILE:-infra/production/.env}"
 printf 'Full name: '; read -r NAME
 printf 'Email: '; read -r EMAIL
 stty -echo; trap 'stty echo' EXIT INT TERM
-printf 'Password (16-72 characters): '; read -r PASSWORD; echo
-printf 'Repeat password: '; read -r PASSWORD2; echo
+# IFS= keeps leading and trailing spaces: the password is used exactly as typed.
+printf 'Password (16-72 characters): '; IFS= read -r PASSWORD; echo
+printf 'Repeat password: '; IFS= read -r PASSWORD2; echo
 stty echo
 [ "$PASSWORD" = "$PASSWORD2" ] || { echo "Passwords do not match." >&2; exit 1; }
 

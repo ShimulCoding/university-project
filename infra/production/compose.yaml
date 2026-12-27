@@ -102,10 +102,11 @@ services:
     environment:
       # mu_admin is the superuser operator. mu_migrator owns the schema; mu_runtime
       # is created afterwards by db-roles.sh with reviewed column grants only.
+      # Passwords arrive as files, not in the container's environment.
       POSTGRES_USER: mu_admin
-      POSTGRES_PASSWORD: ${ADMIN_DB_PASSWORD:?set ADMIN_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin_db_password
       POSTGRES_DB: postgres
-      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?set MIGRATOR_DB_PASSWORD}
+    secrets: [admin_db_password, migrator_db_password]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db-init:/docker-entrypoint-initdb.d:ro
@@ -126,6 +127,10 @@ services:
       # A concurrent reload holds two signature sets and was measured at the 1536 MB
       # limit. Reload in place instead: scanning pauses briefly (uploads get 503, retry).
       CLAMD_CONF_ConcurrentDatabaseReload: "no"
+      # freshclam test-loads a new daily database next to the running scanner: measured
+      # 1592 MB in total, over the limit. Skipping that keeps the update at 949 MB; the
+      # download is still verified against ClamAV's digital signature.
+      FRESHCLAM_CONF_TestDatabases: "no"
     volumes:
       - clamav-db:/var/lib/clamav
     healthcheck:
@@ -148,6 +153,10 @@ services:
 
 networks:
   private: {}
+
+secrets:
+  admin_db_password: { environment: ADMIN_DB_PASSWORD }
+  migrator_db_password: { environment: MIGRATOR_DB_PASSWORD }
 
 volumes:
   pgdata: {}

@@ -6,7 +6,7 @@ Every night at 02:30 (server time), `mu-backup.timer` runs `infra/production/bac
 1. Database: `pg_dump -Fc` of the `mu` database as `mu_admin`.
 2. Uploaded files: a tar of the `uploads` volume (payment proofs, complaint evidence, supporting documents).
 3. Both files go into one archive, `mu-YYYY-MM-DD.tar.age`, encrypted with `age` to the owner's **public** key (`BACKUP_AGE_RECIPIENT`). The server cannot decrypt its own backups.
-4. The archive is copied off the server with `rclone` to `BACKUP_REMOTE`.
+4. The archive is streamed off the server with `rclone` to `BACKUP_REMOTE`. Uploaded files never take extra disk space on the server. While it is being sent it is called `*.partial`; it gets its final name only when complete.
 5. Old archives are pruned with `retention.mjs`: the newest 14 daily backups, plus the newest backup of each of the last 8 weeks.
 
 The script fails loudly on any error, using `set -euo pipefail` and refusing an empty dump. A failed run triggers `mu-backup-failed.service`, which alerts the owner through `ALERT_URL`. Details are in `journalctl -u mu-backup.service`.
@@ -28,14 +28,16 @@ Use this after losing the server, or for a practice drill on a scratch machine.
 
 1. Prepare the stack:
    - Check out `main`, build the images and fill in `infra/production/.env`.
-   - Make sure the database and uploads volumes are **new** (empty). The script refuses to restore over existing tables.
+   - Make sure the database and uploads volumes are **new** (empty). The script refuses to restore over existing tables or files.
 2. Copy the newest archive and your private key to the machine.
 3. Run `bash infra/production/backup/restore.sh mu-YYYY-MM-DD.tar.age /path/to/mu-backup.key`. It:
    - starts the database
-   - restores the dump (tables stay owned by `mu_migrator`)
-   - recreates `mu_runtime` with the reviewed grants
    - restores the uploads
+   - restores the dump in one transaction (tables stay owned by `mu_migrator`)
+   - recreates `mu_runtime` with the reviewed grants
    - starts the whole stack
+
+   If it fails, it leaves the database and uploads empty. Fix the cause and run the same command again.
 4. Check:
    - a staff member and a student can sign in
    - an event is listed
@@ -43,6 +45,8 @@ Use this after losing the server, or for a practice drill on a scratch machine.
 5. Delete the private key from the machine once you are done.
 
 ## Practice drill evidence
+`scripts/production/verify-backup-restore.sh` proves the failure cases in about a minute: a broken backup never replaces a good one, a damaged archive leaves nothing behind, and a restore never mixes with existing data.
+
 `scripts/production/smoke-local.sh` performs a full drill on every run:
 1. It takes an encrypted backup to a local "off-site" folder and checks the archive is age-encrypted, with no readable dump inside.
 2. It deletes the database and uploads volumes.

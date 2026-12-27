@@ -1,7 +1,7 @@
 // Static contracts for the single-server production setup.
 // Run: node --test scripts/production/
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -42,7 +42,6 @@ test("migrator target exists and only migrates", () => {
 });
 
 test("production infra files use LF line endings", async () => {
-  const { readdirSync } = await import("node:fs");
   const files = readdirSync(root + "infra/production", { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => `${entry.parentPath ?? entry.path}/${entry.name}`);
@@ -74,9 +73,9 @@ import { spawnSync } from "node:child_process";
 /** Parsed `docker compose config` of the production stack, rendered with env.example. */
 export function composeConfig() {
   const args = ["compose", "-f", "infra/production/compose.yaml", "--env-file", "infra/production/env.example", "config", "--format", "json"];
+  // Rendering needs only the docker CLI, not a running daemon. On Windows it lives in WSL.
   const result = process.platform === "win32"
-    ? spawnSync("wsl.exe", ["-d", "Ubuntu-24.04", "-u", "root", "--exec", "/bin/sh",
-        "/mnt/e/4.1/WEB +PROJECT/University-project/.superpowers/sdd/2026-12-09-single-server-launch/dock.sh", ...args], { encoding: "utf8" })
+    ? spawnSync("wsl.exe", ["-d", process.env.MU_WSL_DISTRO ?? "Ubuntu-24.04", "--cd", root, "--exec", "/usr/bin/docker", ...args], { encoding: "utf8" })
     : spawnSync("docker", args, { cwd: root, encoding: "utf8" });
   assert.equal(result.status, 0, `docker compose config failed: ${result.stderr}`);
   return JSON.parse(result.stdout);
@@ -159,7 +158,38 @@ test("every service rotates its logs (disk must not fill)", () => {
   }
 });
 
-test("ClamAV reloads signatures in place (no second copy in memory)", () => {
-  // Measured: a concurrent reload reaches the 1536 MB limit. In-place reload pauses scanning briefly instead.
+test("ClamAV never holds a second copy of the signatures in memory", () => {
+  // Measured 2026-12-27 on a loaded scanner (945 MiB): when freshclam test-loads a
+  // new daily database the container needs 1592 MiB, more than its 1536 MiB limit.
+  // Without the test load the daily update stays at 949 MiB. Downloads are still
+  // checked against ClamAV's digital signature.
   assert.equal(environmentOf("clamav").CLAMD_CONF_ConcurrentDatabaseReload, "no");
+  assert.equal(environmentOf("clamav").FRESHCLAM_CONF_TestDatabases, "no");
+});
+
+test("pages and API send HSTS exactly once, from Caddy", () => {
+  assert.match(read("infra/production/Caddyfile"), /^\theader >Strict-Transport-Security "max-age=31536000"$/m);
+});
+
+test("database passwords are not in the db container's environment", () => {
+  const db = compose().services.db;
+  assert.equal(db.environment.POSTGRES_PASSWORD, undefined);
+  assert.equal(db.environment.MIGRATOR_DB_PASSWORD, undefined);
+  assert.equal(db.environment.POSTGRES_PASSWORD_FILE, "/run/secrets/admin_db_password");
+  assert.deepEqual(db.secrets.map((secret) => secret.source).sort(), ["admin_db_password", "migrator_db_password"]);
+  assert.doesNotMatch(read("infra/production/db-init/01-roles.sh"), /-v \w*password=/, "no password in psql arguments");
+});
+
+test("the first admin's password is read exactly as typed", () => {
+  const reads = read("infra/production/create-first-admin.sh").match(/^.*read -r PASSWORD2?\b.*$/gm) ?? [];
+  assert.equal(reads.length, 2);
+  for (const line of reads) assert.match(line, /IFS= read -r PASSWORD/);
+});
+
+test("operator scripts never point at a developer's machine", () => {
+  const files = readdirSync(root + "scripts/production", { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  for (const file of files) {
+    const text = readFileSync(join(file.parentPath, file.name), "utf8");
+    assert.doesNotMatch(text, /\/mnt\/[a-z]\/|\.super[p]owers/, `${file.name} contains a local path`);
+  }
 });

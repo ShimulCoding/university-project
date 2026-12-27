@@ -5,6 +5,11 @@
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
+	# Browsers must use HTTPS for a year. ">" replaces the header after the
+	# upstream answered, so the API's own value is not sent twice. This host only:
+	# the owner's other subdomains are not affected.
+	header >Strict-Transport-Security "max-age=31536000"
+
 	request_body {
 		max_size 80MB
 	}

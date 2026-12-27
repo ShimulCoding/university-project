@@ -21,6 +21,12 @@ sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/ssh
 # Firewall: only SSH and web
 ufw default deny incoming && ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
 ```
+Add 2 GB of swap. The services may use up to 3.2 GB of the 4 GB, and building a new version needs memory too:
+```
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-mu.conf && sysctl --system >/dev/null
+```
 Install Docker Engine from Docker's official apt repository, following docs.docker.com/engine/install/ubuntu.
 
 Docker's published ports bypass `ufw`. The stack publishes only 80 and 443 (Caddy). The database (5432) and ClamAV (3310) are never published.
@@ -71,11 +77,17 @@ Then repeat from `up -d db`.
 
 ## 5. Updating later
 ```
-cd /opt/mu && git pull
+cd /opt/mu && git pull && bash infra/production/update.sh
 ```
-Rebuild the three images, then run, with the same `COMPOSE_FILE` and `--env-file` as above:
-1. `docker compose ... --profile ops run --rm -T migrate`
-2. `docker compose ... up -d`
+`update.sh` does everything in the safe order:
+1. Checks the settings and builds the new version while the site stays up.
+2. Takes a backup.
+3. Stops the app briefly, applies database migrations and runs `db-roles.sh` again. **This last step matters:** the app's database account only has rights on tables that are named one by one, so a new table is unusable until the rights are refreshed.
+4. Starts the new version and waits until it is healthy.
+
+If a migration or the rights refresh fails, the previous version is started again. If you ever migrate by hand, run `sh infra/production/db-roles.sh` afterwards.
+
+A migration that adds tables or columns must also update the reviewed list in `docs/security-runtime-grants.sql`. `node scripts/scalability/verify-cutover-grant-contracts.mjs` fails when the list and the schema differ.
 
 ## After a reboot
 Docker starts every container again by its restart policy. On a reboot, Docker does **not** wait for the health checks that order the first start, so:

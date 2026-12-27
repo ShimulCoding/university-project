@@ -45,13 +45,20 @@ RUNTIME_DB_PASSWORD=$(secret)
 JWT_ACCESS_SECRET=$(secret)
 JWT_REFRESH_SECRET=$(secret)
 MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)
+SMTP_HOST=smtp.mu-launch.test
+SMTP_PORT=587
+SMTP_USER=smoke
+SMTP_PASS=$(secret)
+SMTP_FROM="MU CSE Transparency <noreply@mu-launch.test>"
+ALERT_URL=https://alerts.mu-launch.test/ping
 EOF
 chmod 600 "$ENV_FILE"
 
 echo "== building images"
+docker build -q -f infra/production/frontend.Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=https://$SITE/api -t mu-frontend:launch . >/dev/null & FRONTEND_BUILD=$!
 docker build -q -f infra/production/backend.Dockerfile --target runtime -t mu-backend:launch . >/dev/null || exit 1
 docker build -q -f infra/production/backend.Dockerfile --target migrator -t mu-migrator:launch . >/dev/null || exit 1
-docker build -q -f infra/production/frontend.Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=https://$SITE/api -t mu-frontend:launch . >/dev/null || exit 1
+wait "$FRONTEND_BUILD" || exit 1
 
 echo "== database, migrations and runtime role"
 $COMPOSE up -d db >/dev/null 2>&1
@@ -69,19 +76,22 @@ check "clamav becomes healthy" wait_healthy clamav 900
 # Harmless test signature: flags only the smoke-test marker string.
 $COMPOSE exec -T clamav sh -c 'cat > /var/lib/clamav/mu-launch-test.ndb && chown clamav:clamav /var/lib/clamav/mu-launch-test.ndb' \
   < scripts/production/fixtures/mu-launch-test.ndb
-check "test signature loads" sh -c "$COMPOSE exec -T clamav clamdscan --reload >/dev/null 2>&1 && sleep 10"
-# A signature reload holds old and new databases at once; freshclam triggers the same reload.
+# Real (non-cache) memory while signatures are reloaded, as after every daily update.
 clam_reload_fits() {
+  cid=$($COMPOSE ps -q clamav); peak=0
+  $COMPOSE exec -T clamav clamdscan --reload >/dev/null 2>&1 || return 1
   i=0
-  until $COMPOSE logs clamav 2>/dev/null | grep -q "Database correctly reloaded"; do
-    i=$((i + 5)); [ "$i" -gt 180 ] && return 1; sleep 5
+  while [ "$i" -lt 60 ]; do
+    now=$(docker exec "$cid" sed -n 's/^anon //p' /sys/fs/cgroup/memory.stat 2>/dev/null)
+    [ -n "$now" ] && [ "$now" -gt "$peak" ] && peak=$now
+    [ "$i" -gt 10 ] && $COMPOSE logs clamav 2>/dev/null | grep -q "Database correctly reloaded" && docker exec "$cid" clamdcheck.sh >/dev/null 2>&1 && break
+    sleep 1; i=$((i + 1))
   done
-  peak=$($COMPOSE exec -T clamav cat /sys/fs/cgroup/memory.peak 2>/dev/null | tr -d '\r')
-  state=$(docker inspect --format '{{.State.OOMKilled}} {{.RestartCount}}' "$($COMPOSE ps -q clamav)")
-  echo "     clamav peak memory $((${peak:-0} / 1048576)) MiB (limit 1536); OOM-killed/restarts: $state" >&3
-  [ -n "$peak" ] && [ "$peak" -lt $((1536 * 1048576)) ] && [ "$state" = "false 0" ]
+  kills=$(docker exec "$cid" sed -n 's/^oom_kill //p' /sys/fs/cgroup/memory.events | tr -d '\r')
+  echo "     clamav real memory peak $((peak / 1048576)) MiB (limit 1536); processes killed for memory: $kills" >&3
+  [ "$i" -lt 60 ] && [ "$peak" -gt 0 ] && [ "$peak" -lt $((1300 * 1048576)) ] && [ "$kills" = 0 ]
 }
-check "ClamAV signature reload fits its 1.5 GB memory limit" clam_reload_fits
+check "ClamAV reloads signatures well inside its memory limit" clam_reload_fits
 $COMPOSE up -d >/dev/null 2>&1   # backend waits for clamav; start anything still pending
 check "backend becomes healthy" wait_healthy backend 180
 # Give the frontend Caddy's local root certificate (created on Caddy's first start), then restart it.
@@ -96,6 +106,13 @@ EVENTS=$($CURL https://$SITE/events)
 printf "%s" "$EVENTS" > "$WORK/events.html"
 events_ok() { echo "$EVENTS" | grep -qi "<html" && ! echo "$EVENTS" | grep -q "Cannot reach the backend"; }
 check "server-rendered events page reaches the API" events_ok
+hsts_once() { [ "$($CURL -D - -o /dev/null "https://$SITE$1" | tr -d '\r' | grep -ic '^strict-transport-security: max-age=31536000$')" = 1 ] \
+  && [ "$($CURL -D - -o /dev/null "https://$SITE$1" | grep -ic '^strict-transport-security:')" = 1 ]; }
+check "pages send HSTS exactly once" hsts_once /
+check "the API sends HSTS exactly once" hsts_once /health
+db_env_clean() { ! docker inspect --format '{{json .Config.Env}}' "$($COMPOSE ps -q db)" | grep -qE "$(sed -n 's/^\(ADMIN\|MIGRATOR\)_DB_PASSWORD=//p' "$ENV_FILE" | paste -sd'|')"; }
+check "database passwords are not in the db container's environment" db_env_clean
+
 echo "== first System Admin (before any other account exists)"
 ADMIN_EMAIL="first-admin@example.test"
 ADMIN_PW="Admin-$(secret | cut -c1-24)"
@@ -247,6 +264,26 @@ STUDENT_LOGIN=$($CURL -H "Origin: https://$SITE" -H 'Content-Type: application/j
 check "restored student can sign in" [ "$STUDENT_LOGIN" = 200 ]
 same_uploads() { [ -n "$HASHES_BEFORE" ] && [ "$(upload_hashes)" = "$HASHES_BEFORE" ]; }
 check "restored uploaded files are byte-identical" same_uploads
+
+echo "== updating the running site"
+check "settings check accepts this environment" sh -c "sh infra/production/check-env.sh >/dev/null"
+# What a migration that adds a table leaves behind: mu_runtime has no rights on it.
+psql_admin 'REVOKE ALL ON "Complaint" FROM mu_runtime' >/dev/null
+OFFSITE_BEFORE=$(ls "$WORK/offsite" | wc -l)
+check "update.sh completes" sh -c "bash infra/production/update.sh >'$WORK/update.log' 2>&1"
+[ "$FAILURES" -eq 0 ] || tail -5 "$WORK/update.log"
+after_update() {
+  [ "$(psql_admin 'SELECT count(*) FROM "User"')" = "$ACCOUNTS_BEFORE" ] && [ "$(upload_hashes)" = "$HASHES_BEFORE" ] &&
+  [ "$(ls "$WORK/offsite" | wc -l)" -ge "$OFFSITE_BEFORE" ] &&
+  [ "$($CURL -o /dev/null -w '%{http_code}' https://$SITE/health)" = 200 ]
+}
+check "accounts and files survive the update and the site is up" after_update
+complaints_work() {
+  rm -f "$JAR"
+  $CURL -c "$JAR" -H "Origin: https://$SITE" -H 'Content-Type: application/json' -o /dev/null -d "{\"studentId\":\"SMOKE-001\",\"password\":\"$PASSWORD\"}" https://$SITE/api/auth/login
+  [ "$($CURL -b "$JAR" -o /dev/null -w '%{http_code}' https://$SITE/api/complaints/mine)" = 200 ]
+}
+check "the update repaired the permissions the app needs" complaints_work
 
 echo "== memory use (MiB)"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $($COMPOSE ps -q) 2>/dev/null

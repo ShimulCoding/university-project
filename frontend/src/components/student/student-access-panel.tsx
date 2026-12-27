@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck, UserRoundPlus } from "lucide-react";
 
@@ -504,7 +505,14 @@ export function StudentAccessPanel({
             <p className="text-sm leading-6 text-muted-foreground">
               {mode === "forgot"
                 ? "Your identity is verified by matching Student ID with the email on record."
-                : "Public event and summary pages remain accessible without signing in."}
+                : mode === "register"
+                  ? "Use your own Student ID and the email address the department has for you."
+                  : "Public event and summary pages remain accessible without signing in."}{" "}
+              {mode === "register" ? (
+                <Link href="/privacy" className="focus-ring rounded font-medium text-foreground underline underline-offset-4">
+                  How we use your information
+                </Link>
+              ) : null}
             </p>
           </div>
         </form>

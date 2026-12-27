@@ -14,6 +14,7 @@ import { paymentsService } from "../services/payments.service";
 import { authorizeOperationalUpload, uploadAdmission, uploadRateLimiter } from "../../../middlewares/upload-guard";
 import {
   incomeRecordIdParamSchema,
+  ledgerExportParamSchema,
   listIncomeRecordsSchema,
   listVerificationQueueSchema,
   paymentProofDecisionSchema,
@@ -56,6 +57,12 @@ router.post(
   authorizeEventScoped([RoleCode.SYSTEM_ADMIN, RoleCode.FINANCIAL_CONTROLLER]),
   validateRequest(paymentProofDecisionSchema),
   asyncHandler(paymentsController.decidePaymentProof),
+);
+router.get(
+  "/event/:eventId/ledger-export",
+  authorizeEventScoped([RoleCode.SYSTEM_ADMIN, RoleCode.EVENT_ADMIN, RoleCode.FINANCIAL_CONTROLLER]),
+  validateRequest(ledgerExportParamSchema),
+  asyncHandler(paymentsController.exportEventLedger),
 );
 router.get(
   "/income-records",

@@ -1,4 +1,4 @@
-import { type RegistrationPaymentState } from "@prisma/client";
+import { PaymentProofState, type Prisma, type RegistrationPaymentState } from "@prisma/client";
 
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
@@ -15,10 +15,13 @@ type CreateRegistrationData = {
   registrationCode: string;
 };
 
+// Cancelled registrations are history only: no read, list or count returns them.
+export const liveRegistration = { cancelledAt: null } as const;
+
 export const registrationsRepository = {
   findById(registrationId: string, db: DbClient = prisma) {
-    return db.registration.findUnique({
-      where: { id: registrationId },
+    return db.registration.findFirst({
+      where: { id: registrationId, ...liveRegistration },
       include: registrationDetailInclude,
     });
   },
@@ -28,19 +31,15 @@ export const registrationsRepository = {
       where: {
         participantId,
         eventId,
+        ...liveRegistration,
       },
       include: registrationDetailInclude,
     });
   },
 
   findByStudentId(eventId: string, studentId: string, db: DbClient = prisma) {
-    return db.registration.findUnique({
-      where: {
-        eventId_studentId: {
-          eventId,
-          studentId,
-        },
-      },
+    return db.registration.findFirst({
+      where: { eventId, studentId, ...liveRegistration },
       include: registrationDetailInclude,
     });
   },
@@ -52,7 +51,7 @@ export const registrationsRepository = {
     eventId?: string,
   ) {
     return db.registration.findMany({
-      where: { participantId, ...(eventId ? { eventId } : {}) },
+      where: { participantId, ...liveRegistration, ...(eventId ? { eventId } : {}) },
       include: registrationDetailInclude,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...(pagination ? { skip: pagination.skip, take: pagination.take } : {}),
@@ -61,13 +60,13 @@ export const registrationsRepository = {
 
   countByParticipant(participantId: string, db: DbClient = prisma, eventId?: string) {
     return db.registration.count({
-      where: { participantId, ...(eventId ? { eventId } : {}) },
+      where: { participantId, ...liveRegistration, ...(eventId ? { eventId } : {}) },
     });
   },
 
   listByEvent(eventId: string, pagination?: PaginationOptions, db: DbClient = prisma) {
     return db.registration.findMany({
-      where: { eventId },
+      where: { eventId, ...liveRegistration },
       include: registrationDetailInclude,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...(pagination ? { skip: pagination.skip, take: pagination.take } : {}),
@@ -76,8 +75,36 @@ export const registrationsRepository = {
 
   countByEvent(eventId: string, db: DbClient = prisma) {
     return db.registration.count({
-      where: { eventId },
+      where: { eventId, ...liveRegistration },
     });
+  },
+
+  listForExport(eventId: string, take: number, db: DbClient = prisma) {
+    return db.registration.findMany({
+      where: { eventId, ...liveRegistration },
+      select: {
+        registrationCode: true, participantName: true, studentId: true, email: true, phone: true,
+        paymentState: true, createdAt: true,
+        participant: { select: { batch: true, department: true, section: true } },
+        paymentProofs: {
+          where: { state: PaymentProofState.VERIFIED },
+          select: { amount: true, transactionReference: true },
+          orderBy: { reviewedAt: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take,
+    });
+  },
+
+  // Waits for a payment proof that is being stored for this registration.
+  async lockById(registrationId: string, db: Prisma.TransactionClient) {
+    await db.$queryRaw`SELECT 1 FROM "Registration" WHERE "id" = ${registrationId} FOR UPDATE`;
+  },
+
+  markCancelled(registrationId: string, db: Prisma.TransactionClient) {
+    return db.registration.update({ where: { id: registrationId }, data: { cancelledAt: new Date() }, select: { id: true } });
   },
 
   createRegistration(data: CreateRegistrationData, db: DbClient = prisma) {

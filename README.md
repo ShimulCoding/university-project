@@ -17,6 +17,13 @@ MU CSE Financial Transparency Platform is a full-stack academic project for even
 - Protected audit log views
 - Global System Admin governance plus isolated event-team workspaces
 - Demo-safe seed and runtime verification helpers
+- Optional student list that sign-up is checked against, so nobody can take another student's ID
+- Students can cancel their own registration until they send a payment proof
+- CSV downloads of an event's registrations and accounts, each one recorded in the audit log
+- Optional emails when a payment proof is accepted or rejected
+- Production setup for one server: HTTPS, virus-scanned uploads, encrypted backups, one-command updates
+
+![Checks](https://github.com/ShimulCoding/university-project/actions/workflows/checks.yml/badge.svg)
 
 ## Tech Stack
 - Frontend: Next.js, TypeScript, Tailwind CSS, shadcn-style component layer
@@ -154,6 +161,7 @@ npm run verify:demo:runtime --workspace backend
 - `/events/[eventLookup]`
 - `/financial-summaries`
 - `/financial-summaries/[eventLookup]`
+- `/privacy`
 
 ### Student
 - `/events/[eventLookup]/register`
@@ -246,12 +254,29 @@ The runtime demo generator creates a new local dataset and refuses to overwrite 
 - complaint history and routing
 
 ## Known Limitations
-- File storage is local-development only, not cloud object storage.
+- Uploaded files live on the server's own disk (backed up, encrypted, off the server), not in cloud object storage.
 - No live payment gateway is implemented in V1.
-- No deployment pipeline or hosting config is included in this handoff.
+- The production setup targets one server. Running several backend servers at once is not supported.
 - Public summary history is intentionally internal; public pages show only the latest published version per event.
 - The dedicated `COMPLAINT_REVIEW_AUTHORITY` role exists in the system, but the default demo seed does not create a separate standalone complaint-review demo account.
-- The project uses runtime verification scripts and manual smoke checks, not a full automated end-to-end test suite.
+- Besides password reset links, the site sends only optional payment and registration emails (`EMAIL_NOTIFICATIONS`). They are sent once: a server restart or a mail failure loses that message.
+- Returning money for a cancelled place is handled by the event team outside the site.
+
+## Checks
+Everything below also runs automatically on GitHub for every pull request.
+
+| What | Command | Needs |
+| --- | --- | --- |
+| Backend suites on throwaway databases | `bash scripts/production/verify-backend-suites.sh` | Docker |
+| Every browser test, against production builds | `node scripts/verify-browser.mjs` in a clean checkout | Docker, Microsoft Edge |
+| Database permissions, backup and restore | `bash scripts/production/verify-db-roles.sh`, `bash scripts/production/verify-backup-restore.sh` | Docker, age, rclone |
+| The complete production stack | `sh scripts/production/smoke-local.sh` | Docker, age, rclone |
+| Known vulnerabilities in the live app | `node scripts/audit-production.mjs` | network |
+
+On Windows, run the `bash` and `sh` commands inside WSL. None of them touch your own database or `.env` files.
+
+## Going Live
+Follow `docs/production/server-setup.md` for the first installation and `bash infra/production/update.sh` for every later update. Backups are covered in `docs/production/restore-runbook.md` and alerts in `docs/production/alerts.md`.
 
 ## Teacher Demo Flow
 1. Open `/` and explain the public-safe vs protected boundary.
@@ -267,6 +292,8 @@ The runtime demo generator creates a new local dataset and refuses to overwrite 
 11. Sign in as admin and open `/dashboard/audit`.
 
 ## Documentation Map
+- [docs/TASK_LIST.md](./docs/TASK_LIST.md) (current plan, in Bengali)
+- [docs/production/server-setup.md](./docs/production/server-setup.md)
 - [docs/handoff-summary.md](./docs/handoff-summary.md)
 - [docs/setup-notes.md](./docs/setup-notes.md)
 - [docs/demo-guide.md](./docs/demo-guide.md)

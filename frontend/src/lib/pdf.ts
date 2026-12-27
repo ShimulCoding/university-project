@@ -64,15 +64,3 @@ export async function createPdf(pages: PdfCommand[][], width: number, height: nu
   doc.end();
   return output;
 }
-
-export function downloadPdf(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  // Give browsers time to consume the download before releasing its URL.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

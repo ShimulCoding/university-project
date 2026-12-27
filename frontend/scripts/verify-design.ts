@@ -37,6 +37,7 @@ async function main() {
     "/complaints/new",
     "/dashboard",
     "/reset-password",
+    "/privacy",
     "/reset-password?token=design-preview-only",
     "/design-verification-missing-page",
   ];
@@ -72,6 +73,8 @@ async function main() {
       console.log(`Design checked ${route}`);
     }
     await page.goto(base + "/");
+    // The page streams in: focus moved too early is lost when its parts are replaced.
+    await page.waitForLoadState("networkidle");
     const fallbackFont = await page.evaluate(() => {
       const previous = document.body.className;
       try {

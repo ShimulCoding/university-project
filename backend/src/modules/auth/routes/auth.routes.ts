@@ -5,7 +5,7 @@ import { requireLocalBootstrap } from "../../../middlewares/local-bootstrap";
 
 import { authenticate } from "../../../middlewares/authenticate";
 import { validateRequest } from "../../../middlewares/validate-request";
-import { authRateLimiter, loginRateLimiter, sessionRateLimiter, mfaRateLimiter } from "../../../config/rate-limit";
+import { authRateLimiter, signUpRateLimiter, loginRateLimiter, sessionRateLimiter, mfaRateLimiter } from "../../../config/rate-limit";
 import { asyncHandler } from "../../../utils/async-handler";
 import { authController } from "../controllers/auth.controller";
 import {
@@ -38,7 +38,7 @@ router.post(
 );
 router.post(
   "/register",
-  authRateLimiter,
+  signUpRateLimiter,
   validateRequest(registerSchema),
   asyncHandler(authController.register),
 );

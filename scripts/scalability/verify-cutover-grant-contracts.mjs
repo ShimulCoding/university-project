@@ -12,7 +12,7 @@ export function prismaGrantManifest(source) {
     return [name, values.sort()];
   }));
   const models = [...source.matchAll(/^model (\w+) \{\s*([\s\S]*?)^\}/gm)];
-  assert.equal(models.length, 27, "Current approved grant policy covers exactly 27 application models");
+  assert.equal(models.length, 28, "Current approved grant policy covers exactly 28 application models");
   assert.equal(Object.keys(enums).length, 18, "Current approved grant policy covers exactly 18 enums");
   const names = new Set(models.map(([, name]) => name));
   const scalarTypes = { String: "text", Int: "integer", BigInt: "bigint", Boolean: "boolean", DateTime: "timestamp(3) without time zone", Json: "jsonb" };

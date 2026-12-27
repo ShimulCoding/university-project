@@ -1,10 +1,11 @@
 import { governanceTransaction } from "../../../utils/governance-transaction";
-import { DocumentCategory, FinancialOperation, IncomeState, PaymentProofState, Prisma, RegistrationPaymentState, RoleCode } from "@prisma/client";
+import { DocumentCategory, ExpenseRecordState, FinancialOperation, IncomeState, PaymentProofState, Prisma, RegistrationPaymentState, RoleCode } from "@prisma/client";
 import { financialInputHash, financialRequestKey, financialTransaction, findFinancialReplay, readCompletedFinancialSubmission, recordFinancialResult } from "../../../utils/financial-idempotency";
 
 import { documentDirectories, uploadRules } from "../../../config/uploads";
 import type { AuthenticatedUser } from "../../../types/auth";
 import { AppError } from "../../../utils/app-error";
+import { csvDate, csvIdentifier, csvMoney, exportFileName, exportRowLimit, toCsv } from "../../../utils/csv";
 import {
   assertAnyEventScopedAccess,
   assertEventScopedOperationalAccess,
@@ -17,6 +18,7 @@ import { cleanupStoredUploads, storeValidatedUploads } from "../../../utils/uplo
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
 import { eventsRepository } from "../../events/repositories/events.repository";
+import { notificationsService } from "../../notifications/notifications.service";
 import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
 import { registrationsRepository } from "../../registrations/repositories/registrations.repository";
 import {
@@ -197,7 +199,7 @@ export const paymentsService = {
     input: PaymentProofDecisionInput,
     auditMetadata?: AuditMetadata,
   ) {
-    return governanceTransaction(async (tx) => {
+    const { reviewed, notify } = await governanceTransaction(async (tx) => {
       const paymentProof = await paymentsRepository.findPaymentProofById(paymentProofId, tx);
       if (!paymentProof) {
         throw new AppError(404, "Payment proof not found.");
@@ -256,8 +258,50 @@ export const paymentsService = {
         },
         ...auditMetadata,
       }, tx);
-      return mapReviewedPaymentProof(reviewedPaymentProof);
+      const { registration } = reviewedPaymentProof;
+      return {
+        reviewed: mapReviewedPaymentProof(reviewedPaymentProof),
+        notify: { to: registration.participant?.email ?? registration.email, registration: { id: registration.id, registrationCode: registration.registrationCode, event: { title: registration.event.title } } },
+      };
     }, actor);
+    // After the commit, so a retried or refused decision never sends mail.
+    notificationsService.paymentReviewed(notify.to, notify.registration, input.decision === "APPROVE", sanitizeOptionalText(input.remark));
+    return reviewed;
+  },
+
+  /** Every payment, other income and expense of one event as a spreadsheet file. */
+  async exportEventLedger(viewer: AuthenticatedUser, eventId: string, auditMetadata?: AuditMetadata) {
+    const event = await eventsRepository.findById(eventId);
+    if (!event) throw new AppError(404, "Event not found.");
+    assertEventFinanceReadPermissions(viewer, event.id);
+
+    const { proofs, income, expenses } = await paymentsRepository.listLedger(event.id, exportRowLimit + 1);
+    const rows = [
+      ...proofs.map((proof) => ({
+        at: proof.reviewedAt ?? proof.submittedAt, type: "Registration payment", status: proof.state, counted: proof.state === PaymentProofState.VERIFIED,
+        label: proof.registration.participantName, detail: `${proof.externalChannel} (${proof.registration.registrationCode})`,
+        reference: proof.transactionReference, moneyIn: proof.amount, moneyOut: null,
+      })),
+      ...income.map((record) => ({
+        at: record.collectedAt ?? record.createdAt, type: "Other income", status: record.state, counted: record.state === IncomeState.VERIFIED,
+        label: record.sourceLabel, detail: record.sourceType, reference: record.referenceText, moneyIn: record.amount, moneyOut: null,
+      })),
+      ...expenses.map((record) => ({
+        at: record.paidAt ?? record.createdAt, type: "Expense", status: record.state, counted: record.state === ExpenseRecordState.SETTLED,
+        label: record.category, detail: record.description, reference: null, moneyIn: null, moneyOut: record.amount,
+      })),
+    ].sort((a, b) => a.at.getTime() - b.at.getTime());
+    if (rows.length > exportRowLimit) throw new AppError(409, "This event has too many entries for one file.");
+
+    const csv = toCsv(
+      ["Date (Dhaka)", "Type", "Name or category", "Details", "Reference", "Status", "Counted in totals", "Money in (BDT)", "Money out (BDT)"],
+      rows.map((row) => [csvDate(row.at), row.type, row.label, row.detail, csvIdentifier(row.reference), row.status, row.counted ? "Yes" : "No", csvMoney(row.moneyIn), csvMoney(row.moneyOut)]),
+    );
+    await auditService.record({
+      actorId: viewer.id, eventId: event.id, action: "accounts.export", entityType: "Event", entityId: event.id,
+      summary: `Downloaded ${rows.length} account entries for ${event.title}`, context: { eventId: event.id, rows: rows.length }, ...auditMetadata,
+    });
+    return { csv, fileName: exportFileName("accounts", event.slug) };
   },
 
   async createIncomeRecord(

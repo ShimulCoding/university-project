@@ -3,6 +3,7 @@ import { pieSlices } from "../src/lib/charts";
 import { apiFetchClient, recoverClientSession } from "../src/lib/api/client";
 import { accessCookieExpired } from "../src/lib/session";
 import { formatMoney } from "../src/lib/format";
+import { getApiErrorMessage } from "../src/lib/api/shared";
 
 async function main() {
   const originalFetch = globalThis.fetch;
@@ -81,7 +82,22 @@ async function main() {
     assert.equal(slices.length, 2);
     assert.equal(slices.at(-1)?.endAngle, 360);
     assert(slices.every((slice) => slice.endAngle >= slice.startAngle && slice.endAngle <= 360));
-    console.log("Client API verification passed: refresh sharing, auth exclusions, abort cleanup, recovery hints, and exact monetary display.");
+    // Registration rush: an upload refused by the server's 2-at-a-time scan limit must
+    // reach the student as the server's retry instruction, without touching the session.
+    let busyRefreshes = 0;
+    globalThis.fetch = async (input) => {
+      if (String(input).includes("/auth/refresh")) busyRefreshes++;
+      return new Response(JSON.stringify({ message: "Uploads are busy. Please retry shortly." }), { status: 503 });
+    };
+    const busy = await apiFetchClient("/payments/registrations/clx0000000000000000000000/proofs", { method: "POST" }).then(
+      () => assert.fail("busy upload resolved"),
+      (error: unknown) => error,
+    );
+    assert.equal((busy as { status: number }).status, 503);
+    assert.equal(getApiErrorMessage(busy, "Unable to submit the payment proof."), "Uploads are busy. Please retry shortly.");
+    assert.equal(busyRefreshes, 0, "A busy upload triggered session rotation");
+
+    console.log("Client API verification passed: refresh sharing, auth exclusions, abort cleanup, recovery hints, busy-upload retry message, and exact monetary display.");
   } finally { globalThis.fetch = originalFetch; }
 }
 main().catch((e) => { console.error(e); process.exitCode = 1; });

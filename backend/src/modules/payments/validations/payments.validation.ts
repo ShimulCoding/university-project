@@ -69,6 +69,12 @@ export const listIncomeRecordsSchema = z.object({
   }),
 });
 
+export const ledgerExportParamSchema = z.object({
+  params: z.object({
+    eventId: z.string().cuid(),
+  }),
+});
+
 export const incomeRecordIdParamSchema = z.object({
   params: z.object({
     incomeRecordId: z.string().cuid(),

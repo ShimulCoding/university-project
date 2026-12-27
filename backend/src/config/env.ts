@@ -27,6 +27,9 @@ const rawEnvSchema = z.object({
   ACCESS_TOKEN_COOKIE_NAME: z.string().default("mu_access_token"),
   REFRESH_TOKEN_COOKIE_NAME: z.string().default("mu_refresh_token"),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(14).default(12),
+  // off: only password resets. payments: also payment decisions. all: also every
+  // registration, which can mean thousands of messages on one busy day.
+  EMAIL_NOTIFICATIONS: z.enum(["off", "payments", "all"]).default("off"),
   UPLOADS_ROOT: z.string().min(1).default("uploads"),
   UPLOAD_SCAN_REQUIRED: z.enum(["true", "false"]).default("false"),
   CLAMD_HOST: z.string().trim().min(1).max(253).refine((host) => isIP(host) > 0 || /^[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(host), "CLAMD_HOST must be a hostname or IP, not a URL.").optional(),

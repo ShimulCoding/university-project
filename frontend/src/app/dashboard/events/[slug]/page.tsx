@@ -23,6 +23,7 @@ import { eventDashboardNavigation } from "@/lib/navigation";
 import type { AppRole, ManagedEvent } from "@/types";
 import type { PaginatedList } from "@/lib/api/list";
 import { Badge } from "@/components/ui/badge";
+import { EventDownloads } from "@/components/internal/event-downloads";
 import { EventStatusControl } from "@/components/internal/events-actions";
 import {
   Card,
@@ -99,6 +100,16 @@ export default async function EventWorkspaceOverviewPage({
     ]);
 
   const basePath = `/dashboard/events/${slug}`;
+
+  const hasRole = (...roles: AppRole[]) => isSystemAdmin(user) || eventRoles.some((role) => roles.includes(role));
+  const downloads = [
+    ...(hasRole("EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER")
+      ? [{ label: "Registrations", path: `/registrations/event/${event.id}/export`, fileName: `registrations-${event.slug}.csv` }]
+      : []),
+    ...(hasRole("EVENT_ADMIN", "FINANCIAL_CONTROLLER")
+      ? [{ label: "Income and expenses", path: `/payments/event/${event.id}/ledger-export`, fileName: `accounts-${event.slug}.csv` }]
+      : []),
+  ];
 
   const navigation = eventDashboardNavigation.filter(
     (item) =>
@@ -255,6 +266,8 @@ export default async function EventWorkspaceOverviewPage({
       </section>
 
       {canManageLifecycle ? <EventStatusControl key={event.id + event.status} event={event} /> : null}
+
+      {downloads.length > 0 ? <EventDownloads downloads={downloads} /> : null}
 
       {/* QUICK ROUTES */}
       <Card className="border-border/40 shadow-panel bg-panel">

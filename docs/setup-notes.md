@@ -53,6 +53,7 @@ Copy:
 | `SMTP_HOST`, `SMTP_FROM` | Yes for production recovery | Real email transport host and sender |
 | `SMTP_PORT`, `SMTP_SECURE` | For SMTP | Default 587 requires verified STARTTLS; 465 defaults to implicit TLS. Other ports must use verified TLS too. |
 | `SMTP_USER`, `SMTP_PASS` | For authenticated SMTP | Transport credentials |
+| `EMAIL_NOTIFICATIONS` | No | Courtesy emails to students: `off` (default), `payments`, or `all` (also one per registration) |
 
 Environment files do not overwrite values already supplied by the shell or deployment. Relative `UPLOADS_ROOT` resolves from the backend directory in both source and compiled runtime. SMTP is used when configured in development; otherwise development can use Ethereal. Mail errors do not reveal matching recovery details. Connection/greeting timeouts are 5 seconds and socket timeout is 10 seconds; real delivery is an integration check separate from local privacy tests.
 
@@ -174,6 +175,8 @@ Remove-Item Env:VERIFY_FRONTEND_BASE_URL
 ```
 
 Use a local isolated database for verification. Stop the backend before running Prisma client generation on Windows.
+
+The quickest way to run every browser suite is `node scripts/verify-browser.mjs` from a clean checkout (no `.env` files). It builds both apps, starts a throwaway database with demo data and runs all suites. The manual steps below remain available for single suites.
 
 To include actual browser interactions, install/use Microsoft Edge (the default channel), start both built apps, then run:
 

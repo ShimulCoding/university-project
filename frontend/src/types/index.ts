@@ -82,6 +82,12 @@ export type EventRoleAssignment = {
   };
 };
 
+export type StudentRosterSummary = {
+  entries: number;
+  withoutEmail: number;
+  updatedAt: string | null;
+};
+
 export type UserProfile = {
   mfaEnrolled?: boolean;
   id: string;
@@ -204,6 +210,7 @@ export type RegistrationRecord = {
   updatedAt: string;
   event: RegistrationEventSummary;
   paymentProofs: RegistrationPaymentProof[];
+  canCancel?: boolean;
 };
 
 export type ComplaintRoutingSummary = {

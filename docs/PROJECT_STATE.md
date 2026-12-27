@@ -2,6 +2,58 @@
 
 ## Active Architecture
 
+- 2026-12-27 student tools, tasks 5.1 to 5.3 (merged to `main` with the launch branch on 2026-12-27).
+  - **Cancelling a registration:** `POST /api/registrations/:id/cancel`, owner only (anyone else gets 404). Allowed while the event is published or registration-closed, has not started, and no payment proof exists. Once a proof exists the event team decides, so no refund rule is needed.
+    - The row stays with `Registration.cancelledAt`. Every read, list, count and capacity check must filter `cancelledAt: null` (`liveRegistration` in the registrations repository).
+    - "One registration per student and account" is now two partial unique indexes in the migration (`Registration_live_student`, `Registration_live_participant`). Prisma cannot name them, so look rows up with `findFirst`, not `findUnique` or `upsert`, and keep the indexes if a generated migration tries to drop them.
+    - Cancelling locks the event, then the registration row, so it cannot race a payment proof.
+  - **Downloads:** `GET /api/registrations/event/:eventId/export` (System Admin, Event Admin, Event Management, Finance; only finance gets amounts and references) and `GET /api/payments/event/:eventId/ledger-export` (finance readers). CSV with a byte order mark, formula text neutralised, at most 20,000 rows, every download audited. Buttons are on the event workspace page.
+  - **Courtesy emails:** `EMAIL_NOTIFICATIONS` = `off` (default), `payments` (recommended in `env.example`) or `all`. Sent after the commit, one at a time, from memory: a restart drops waiting messages, and a failed message is logged without the address and not retried. `all` can use up a mail plan's daily limit on a busy day and block password resets.
+  - **Verification on 2026-12-27 (local, fake data):** backend suites 7 of 7 (`verify:student-tools` is new, 62 checks), browser suites 1,690 checks (policy 15, MFA 74, reset 91, public design 298, workspaces 1,212), database permissions, backup and restore, 27 production contract tests, 29 grant contract checks, types, lint, client/pdf/ui. The complete stack (smoke-local.sh) passed twice, once from an empty signature store.
+  - **GitHub checks:** all five jobs passed on `306e018` and `103b5e7`. On `46ba2bb` the full-stack job failed once, about two minutes later than a passing run ends. It could not be reproduced and the cause is unknown. A failed check now shows its name, duration and service states as a public annotation, so read that first if it happens again.
+  - **Test images:** `fixture-db.sh` and `verify-backend-suites.sh` now run images by id, and the permission and backup checks always build theirs. Before, two checkouts shared the name `mu-migrator:launch` and one could test the other's tables. Still do not run the same script from two checkouts at once: container names are shared.
+
+- 2026-12-27 launch preparation, phases 1 and 2 of `docs/TASK_LIST.md` (branch `launch/single-server`). The task list is the current plan; this entry supersedes the older lines below where they differ.
+  - **Updates on a live server:** `infra/production/update.sh` takes a backup, builds, migrates, repairs the runtime role's grants (`db-roles.sh` can now be re-run) and restarts. Every new table or column must be added to `docs/security-runtime-grants.sql`; `scripts/scalability/verify-cutover-grant-contracts.mjs` fails otherwise.
+  - **Student list:** `StudentRosterEntry` and `/api/student-roster` (System Admin only). While a list exists, self sign-up needs a listed Student ID with that student's email; every mismatch gets the same answer. Without a list, sign-up is unchanged. Rows are marked removed, never deleted.
+  - **Limits:** sign-up 60 per address per 15 minutes; session renewal 30 per account; recovery and similar routes 10 per address; sign-in 10 failures per address.
+  - **Transactions:** session renewal uses `sessionTransaction`. Event registration locks the event `FOR NO KEY UPDATE`, then the user and the live sessions `FOR SHARE`, so a suspension or sign-out can no longer race it.
+  - **Backups** are streamed (no second copy on disk). A failed restore leaves a clear way to run it again. Database passwords are no longer in container environments.
+  - **Checks:** `.github/workflows/checks.yml` runs builds, types, lint, contracts, audit gate, database suites, every browser suite and (outside pull requests) the full stack. The same commands are in the README.
+  - **Verification on 2026-12-27 (local, fake data):**
+    - Backend suites: signup 15, refresh 7, registration authority 4, student list 29, project audit 81, event workspaces 96.
+    - Browser suites against production builds: policy 15, MFA 74, reset 91, design 298, workspaces 1183.
+    - `smoke-local.sh`: 43 checks, ClamAV real memory peak 955 of 1536 MiB.
+    - `verify-db-roles.sh` 12, `verify-backup-restore.sh` 10, lockfile install, lint, client, UI, policy and glob checks pass.
+    - Full `npm audit`: only the accepted Prisma command-line item (GHSA-7589-6fvf-x4pw) is left.
+  - **Still open:** the real server, email delivery, alerts, off-site backup and the 2,000-student run need the owner's accounts.
+
+- 2026-12-12 single-server launch branch `launch/single-server` (from merged `main` `afd51af`, PR #2). Built and verified locally. The real server, email, alert and capacity runs are pending owner accounts.
+  - **Production layout:** `infra/production/compose.yaml`.
+    - Caddy is the only public service (80/443).
+    - The rest run privately: Next standalone frontend, Express backend, PostgreSQL 16 and ClamAV, with memory limits, restart policies and rotated logs.
+    - Database roles: `mu_admin` (operator), `mu_migrator` (schema owner, `migrate` profile) and `mu_runtime`, created by `db-roles.sh` from `docs/security-runtime-grants.sql`.
+    - Operator tools: `check-env.sh` settings check, `create-first-admin.sh` (owner-approved: one System Admin plus one 24 h MFA enrollment code, refuses once any account exists), and nightly age-encrypted backups with a failure alert (`infra/production/backup`).
+    - Runbooks are in `docs/production/`.
+  - **Transaction changes (owner-approved after registration-rush dry runs):**
+    - Student self sign-up uses `sessionTransaction`, after syncing the role catalog in its own `governanceTransaction`. `AGENTS.md` records the exception.
+    - Event registration uses `eventRegistrationTransaction`: the event row is locked `FOR UPDATE` first, under READ COMMITTED.
+    - Capacity and duplicate checks stay exact. Administrator role, team and status changes keep `governanceTransaction`.
+  - **Verification on 2026-12-12 (WSL Docker, fake data):**
+    - `scripts/production/smoke-local.sh` passes 37/37. It covers:
+      - HTTPS, server-side rendering, uploads and scanning, fail-closed scanner, forged `X-Forwarded-For`
+      - 20 simultaneous sign-ups plus a same-instant duplicate
+      - 30 simultaneous registrations, with capacity 10 exact
+      - first admin and MFA code, 429 counting, ClamAV reload peak 1172 MB of 1536
+      - restart, and backup → wipe → restore with byte-identical uploads
+    - `scripts/production/verify-backend-suites.sh` runs the DB-backed suites in a throwaway `mu_scale_*` database. The concurrent-signup check, project-audit (81) and event-workspaces (96) all pass; project-audit passed 3/3 repeats.
+    - Contract tests: 27. Rush dry run, 50 students: 0 errors.
+  - **Limits:**
+    - Laptop numbers are not server capacity.
+    - Sign-up p95 is about 1.5 s locally (bcrypt cost 12, an owner decision).
+    - The real reboot, real email/SPF/DKIM, alert delivery, off-site backup and the 2,000-student server run are still to do (see `docs/production/alerts.md` and `rush-test-report.md`).
+    - The multi-server quota work stays parked on `park/shared-quota-multi-server`.
+
 - 2026-12-11 launch direction:
   - **What changed.** The owner chose a single-server launch for about 2,000 students. Spec: `docs/superpowers/specs/2026-12-01-launch-readiness-design.md`. Plan: `docs/superpowers/plans/2026-12-09-single-server-launch.md`.
   - **Parked work.** The uncommitted shared-quota/Valkey wiring, native image draft, third-party notices, scalability reviews and the direct-vendor-payment draft are parked unverified on `park/shared-quota-multi-server` (`5183f13`). The parked draft requires Valkey in production and must not reach `main` unfinished.

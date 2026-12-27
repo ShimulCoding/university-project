@@ -14,7 +14,7 @@
 - Enforce authorization in the backend for lists, direct IDs, documents, and mutations. Frontend navigation is not an authorization boundary.
 - Required event roles use separate accounts. System Admin accounts cannot also hold event operational roles.
 - Preserve student ownership, protected evidence, revision/decision history, and public summary disclosure rules.
-- Use the shared governance transaction for event teams, global role changes, and account status changes; keep their audit writes in the same transaction.
+- Use the shared governance transaction for event teams, global role changes, and account status changes; keep their audit writes in the same transaction. Owner-approved exception (2026-12-12): student self sign-up, which only creates a new account with its own GENERAL_STUDENT role, uses `sessionTransaction`; unique indexes stay authoritative for duplicate Student IDs and emails.
 - Never infer event assignments from a legacy global operational role. The System Admin chooses each event's personnel.
 
 ## Verification
@@ -23,6 +23,8 @@
 - Stop the backend before regenerating Prisma on Windows.
 - Use the isolated `verify:event-workspaces` fixtures for event access and concurrency verification. Do not reseed an existing database merely to run this check.
 - For project-wide changes, run `verify:project-audit` in the backend and `verify:client`, `verify:pdf`, and `verify:ui` in the frontend. Include browser workspaces for affected UI flows using the setup notes.
+- Quick full runs: `scripts/production/verify-backend-suites.sh` (all database suites, needs Docker) and `node scripts/verify-browser.mjs` (every browser suite, from a clean checkout without `.env` files).
+- When a migration adds a table, column or enum, update `docs/security-runtime-grants.sql` in the same commit; the live database account gets nothing by default.
 - Record actual verification results and material limitations; do not claim browser interaction or deployment based only on builds or API checks.
 - Keep local environment secrets, credentials, uploads, and generated build output out of commits.
 

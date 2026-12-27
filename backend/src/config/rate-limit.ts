@@ -1,7 +1,11 @@
-import rateLimit from "express-rate-limit";
+import type { Request } from "express";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+
+import { verifyRefreshToken } from "../utils/tokens";
+import { authCookieNames } from "./auth";
 
 /**
- * Strict rate limiter for sensitive auth endpoints (login, register, bootstrap-admin).
+ * Strict rate limiter for sensitive auth endpoints (recovery, email change, bootstrap-admin).
  * Limits each IP to 10 requests per 15 minutes to prevent brute-force attacks.
  */
 export const authRateLimiter = rateLimit({
@@ -10,6 +14,19 @@ export const authRateLimiter = rateLimit({
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: { message: "Too many authentication attempts. Please try again later." },
+});
+
+/**
+ * Student sign-up. Mobile operators put many phones behind one address, so a
+ * registration rush needs more room than the strict limit above. The student
+ * list, unique Student IDs and emails, and password hashing still apply.
+ */
+export const signUpRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { message: "Too many sign-ups from this network. Please try again in a few minutes." },
 });
 
 // Successful sign-ins must not exhaust the shared campus IP's failure budget.
@@ -23,12 +40,28 @@ export const loginRateLimiter = rateLimit({
 });
 
 /**
- * Lighter rate limiter for session refresh and logout endpoints.
- * Limits each IP to 30 requests per 15 minutes.
+ * Counts session refreshes per account when the token was really issued by this
+ * server, so students sharing one network address cannot sign each other out.
+ * Missing, expired or made-up tokens share the allowance of their address.
  */
+export function sessionLimitKey(request: Request) {
+  const token: unknown = request.cookies?.[authCookieNames.refreshToken];
+  if (typeof token === "string") {
+    try {
+      const payload = verifyRefreshToken(token);
+      if (payload.type === "refresh") return `account:${payload.sub}`;
+    } catch {
+      // Not one of ours: fall through to the address.
+    }
+  }
+  return ipKeyGenerator(request.ip ?? "");
+}
+
+/** Session refresh and logout: 30 requests per 15 minutes. */
 export const sessionRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
+  keyGenerator: sessionLimitKey,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: { message: "Too many session requests. Please try again later." },

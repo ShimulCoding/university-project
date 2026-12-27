@@ -16,6 +16,7 @@ import { eventScopedInternalRoles } from "../../../utils/event-scope";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
 import { rolesRepository } from "../../roles/repositories/roles.repository";
+import { studentRosterService } from "../../student-roster/student-roster.service";
 import { mapUserProfile } from "../../users/users.mappers";
 import { usersRepository } from "../../users/repositories/users.repository";
 import type {
@@ -106,6 +107,7 @@ export const authService = {
 
   async register(input: RegisterInput, auditMetadata?: AuditMetadata): Promise<AuthSessionResult> {
     const studentId = input.studentId.trim();
+    await studentRosterService.assertMaySignUp(studentId, normalizeEmail(input.email));
     // Friendly preflight outside the transaction; unique indexes remain the
     // authoritative check for concurrent email/Student ID registration.
     const existingStudent = await usersRepository.findByStudentId(studentId);
@@ -113,10 +115,22 @@ export const authService = {
       throw new AppError(409, "An account with this Student ID already exists.");
     }
     const passwordHash = await hashPassword(input.password);
-    return governanceTransaction(async (tx) => {
+    // Owner-approved exception (2026-12-12): self sign-up creates only a brand-new
+    // account with its own GENERAL_STUDENT role, so it uses the sign-in snapshot
+    // (RepeatableRead) instead of the serializable governance transaction. Under a
+    // registration rush the serializable version was cancelled by unrelated
+    // registrations/uploads until retries ran out (409). Unique indexes on Student
+    // ID and email stay authoritative for concurrent duplicates. Role changes by
+    // administrators, event teams and account status keep governanceTransaction.
+    //
+    // The role catalog is created or repaired first, in its own serializable
+    // governance transaction: there PostgreSQL reports simultaneous catalog
+    // inserts as retryable serialization failures. Inside the sign-up snapshot
+    // the same inserts raised non-retryable unique violations on Role.name.
+    await governanceTransaction((tx) => rolesRepository.syncCatalog(tx));
+    return sessionTransaction(async (tx) => {
       const email = normalizeEmail(input.email);
       const session = await (async () => {
-        await rolesRepository.syncCatalog(tx);
         const user = await usersRepository.createUser({
           fullName: input.fullName.trim(),
           email,
@@ -316,7 +330,11 @@ export const authService = {
   },
 
   async refreshSession(refreshToken: string | undefined, auditMetadata?: AuditMetadata): Promise<AuthSessionResult> {
-    return governanceTransaction(async (tx) => {
+    // One account renewing its own session, so it uses the sign-in snapshot: the
+    // serializable version was cancelled by other students' unrelated renewals.
+    // Both writes below hit this account's own rows, so a second use of the same
+    // token or a suspension conflicts, retries and is then refused.
+    return sessionTransaction(async (tx) => {
       if (!refreshToken) {
         throw new AppError(401, "Refresh token is required.");
       }

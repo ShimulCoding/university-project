@@ -1,0 +1,12 @@
+[Unit]
+Description=University project nightly encrypted backup
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+OnFailure=mu-backup-failed.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mu
+ExecStart=/bin/bash /opt/mu/infra/production/backup/backup.sh
+Nice=10
+IOSchedulingClass=idle

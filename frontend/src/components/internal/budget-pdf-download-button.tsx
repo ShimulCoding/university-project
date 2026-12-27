@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { createPdf, downloadPdf, pdfText as unicodeText, type PdfCommand } from "@/lib/pdf";
+import { downloadBlob } from "@/lib/download";
+import { createPdf, pdfText as unicodeText, type PdfCommand } from "@/lib/pdf";
 import { getApiErrorMessage } from "@/lib/api/shared";
 
 import { Download } from "lucide-react";
@@ -174,7 +175,7 @@ export function BudgetPdfDownloadButton({ budget }: { budget: BudgetRecord }) {
       <Button type="button" disabled={pending} onClick={async () => {
         setPending(true);
         setError(null);
-        try { downloadPdf(await createBudgetPdfBlob(budget), buildFileName(budget)); }
+        try { downloadBlob(await createBudgetPdfBlob(budget), buildFileName(budget)); }
         catch (error) { setError(getApiErrorMessage(error, "Unable to generate the PDF. Please retry.")); }
         finally { setPending(false); }
       }}>

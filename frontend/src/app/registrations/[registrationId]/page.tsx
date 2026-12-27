@@ -11,6 +11,7 @@ import {
   formatFileSize,
   getPaymentStateTone,
 } from "@/lib/format";
+import { CancelRegistrationCard } from "@/components/student/cancel-registration-card";
 import { StudentAccessPanel } from "@/components/student/student-access-panel";
 import { StudentSessionCard } from "@/components/student/student-session-card";
 import { ParticipationSteps } from "@/components/student/participation-steps";
@@ -237,6 +238,10 @@ export default async function RegistrationStatusPage({
                   title="Your latest proof is under review"
                   description="Finance review is pending. A new proof cannot be submitted until the current pending proof is reviewed."
                 />
+              ) : null}
+
+              {registration.canCancel ? (
+                <CancelRegistrationCard registrationId={registration.id} eventSlug={registration.event.slug} />
               ) : null}
 
               {myRegistrations.length > 1 ? (

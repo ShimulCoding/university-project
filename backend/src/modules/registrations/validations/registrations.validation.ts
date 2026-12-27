@@ -23,6 +23,12 @@ export const registrationIdParamSchema = z.object({
   }),
 });
 
+export const eventExportParamSchema = z.object({
+  params: z.object({
+    eventId: z.string().cuid(),
+  }),
+});
+
 export const eventRegistrationsParamSchema = z.object({
   params: z.object({
     eventId: z.string().cuid(),

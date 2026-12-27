@@ -891,3 +891,22 @@ test("the expense record screens carry the payment details", async () => {
     assert(listed.length > 0 && listed.every((record: { documents: unknown[] }) => record.documents.length === 0));
   }
 });
+
+test("the accounts download names the vendor and counts only confirmed payments", async () => {
+  const team = await createControlledEvent();
+  const { id, vendor } = await approvedRequest(team);
+  const transactionReference = `TRX-${unique()}`;
+  const payment = await paid(team, id, { transactionReference });
+  const line = async () => {
+    const res = await api(team.finance, "GET", `/payments/event/${team.eventId}/ledger-export`);
+    assert.equal(res.status, 200);
+    return String(res.body).split(/\r?\n/).find((row) => row.includes(transactionReference)) ?? "";
+  };
+  const recorded = await line();
+  assert.ok(recorded.includes(`${vendor.legalName}: Stage hire payment`), recorded);
+  assert.ok(recorded.includes("RECORDED") && recorded.includes("No"), "an unconfirmed payment is listed but not counted");
+  assert.equal((await confirm(team.approver, payment.id)).status, 200);
+  const settled = await line();
+  assert.ok(settled.includes("SETTLED") && settled.includes("Yes"), settled);
+  assert.equal((await api(team.manager, "GET", `/payments/event/${team.eventId}/ledger-export`)).status, 403, "organizers cannot download the accounts");
+});

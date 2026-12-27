@@ -81,6 +81,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      EMAIL_NOTIFICATIONS: ${EMAIL_NOTIFICATIONS:-off}
     volumes:
       - uploads:/var/lib/university-project/uploads
     depends_on:

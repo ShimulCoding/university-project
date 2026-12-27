@@ -366,13 +366,16 @@ model Registration {
   paymentState     RegistrationPaymentState @default(PAYMENT_PENDING)
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
+  /// Cancelled by the student before any payment proof. Kept as history and
+  /// left out of every list, count and capacity check.
+  cancelledAt      DateTime?
   event            Event                    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   participant      User?                    @relation("RegistrationParticipant", fields: [participantId], references: [id])
   paymentProofs    PaymentProof[]
 
-  @@unique([eventId, studentId])
-  @@unique([eventId, participantId])
+  // One live registration per student and per account: partial unique indexes in the migration.
   @@index([eventId])
+  @@index([participantId])
 }
 
 model PaymentProof {

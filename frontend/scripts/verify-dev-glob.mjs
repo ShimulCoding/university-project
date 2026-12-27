@@ -38,16 +38,23 @@ parser.Minimatch.prototype.firstPhasePreProcess = function (parts) {
 const cap = 8;
 const pattern = "a/**/../".repeat(7) + "target.ts";
 const started = performance.now();
+// Two safe outcomes: the expansion stays inside the cap, or (minimatch 11.0.2x)
+// the parser refuses the pattern with its own explicit limit error.
+let refused = false;
 try {
   const compiled = new parser.Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: cap });
   check(typeof compiled.match("a/target.ts") === "boolean", "Compiler did not return a matcher");
+} catch (error) {
+  refused = error instanceof RangeError && /too many patterns|too complex/.test(error.message);
+  if (!refused) throw error;
+  checks++;
 } finally {
   parser.Minimatch.prototype.firstPhasePreProcess = original;
 }
-check(observations.length > 0, "Actual preprocessing was not observed");
-const peak = Math.max(...observations);
+check(refused || observations.length > 0, "Actual preprocessing was not observed");
+const peak = observations.length > 0 ? Math.max(...observations) : 0;
 console.log(JSON.stringify({ phase: "amplification", version: metadata.version,
-  patternBytes: Buffer.byteLength(pattern), cap, peak, elapsedMs: performance.now() - started }));
+  patternBytes: Buffer.byteLength(pattern), cap, peak, refused, elapsedMs: performance.now() - started }));
 
 // These include positive and negative allowDefaultProject cases. The actual
 // typescript-estree caller uses only minimatch(path, pattern, { dot: true }).
@@ -66,10 +73,11 @@ for (const [file, glob, expected] of cases)
 
 const path = require("node:path");
 const { createRequire } = require("node:module");
-const realMatch = parser.minimatch;
+// Observe the class: newer releases load as an ES module, whose exports cannot be replaced.
+const realMatch = parser.Minimatch.prototype.match;
 const consumerCalls = [];
-parser.minimatch = function (...args) {
-  consumerCalls.push({ file: args[0], dot: args[2]?.dot });
+parser.Minimatch.prototype.match = function (...args) {
+  consumerCalls.push({ file: args[0], dot: this.options.dot });
   return Reflect.apply(realMatch, this, args);
 };
 try {
@@ -104,13 +112,13 @@ try {
     "Actual consumer did not use the selected parser for its denied file");
   consumer.clearCaches();
 } finally {
-  parser.minimatch = realMatch;
+  parser.Minimatch.prototype.match = realMatch;
 }
 console.log(JSON.stringify({ phase: "consumer", consumerCases: cases.length,
   actualProjectServiceChecks: 4, checks }));
 check(peak <= cap, "Glob preprocessing exceeded its configured expansion bound");
 console.log(JSON.stringify({ passed: true, checks, version: metadata.version, consumerCases: cases.length,
-  peak, cap, scope: "Real development parser only; bounded input, no application or database operation" }));
+  peak, cap, refused, scope: "Real development parser only; bounded input, no application or database operation" }));
 `;
 const result = spawnSync(process.execPath, ["--input-type=commonjs", "--eval", code,
   entry, fromConsumer.resolve("minimatch/package.json"), consumer, fixture], {

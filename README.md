@@ -18,6 +18,9 @@ MU CSE Financial Transparency Platform is a full-stack academic project for even
 - Global System Admin governance plus isolated event-team workspaces
 - Demo-safe seed and runtime verification helpers
 - Optional student list that sign-up is checked against, so nobody can take another student's ID
+- Students can cancel their own registration until they send a payment proof
+- CSV downloads of an event's registrations and accounts, each one recorded in the audit log
+- Optional emails when a payment proof is accepted or rejected
 - Production setup for one server: HTTPS, virus-scanned uploads, encrypted backups, one-command updates
 
 ![Checks](https://github.com/ShimulCoding/university-project/actions/workflows/checks.yml/badge.svg)
@@ -158,6 +161,7 @@ npm run verify:demo:runtime --workspace backend
 - `/events/[eventLookup]`
 - `/financial-summaries`
 - `/financial-summaries/[eventLookup]`
+- `/privacy`
 
 ### Student
 - `/events/[eventLookup]/register`
@@ -255,7 +259,8 @@ The runtime demo generator creates a new local dataset and refuses to overwrite 
 - The production setup targets one server. Running several backend servers at once is not supported.
 - Public summary history is intentionally internal; public pages show only the latest published version per event.
 - The dedicated `COMPLAINT_REVIEW_AUTHORITY` role exists in the system, but the default demo seed does not create a separate standalone complaint-review demo account.
-- The only email the site sends is the password reset link.
+- Besides password reset links, the site sends only optional payment and registration emails (`EMAIL_NOTIFICATIONS`). They are sent once: a server restart or a mail failure loses that message.
+- Returning money for a cancelled place is handled by the event team outside the site.
 
 ## Checks
 Everything below also runs automatically on GitHub for every pull request.
@@ -287,6 +292,8 @@ Follow `docs/production/server-setup.md` for the first installation and `bash in
 11. Sign in as admin and open `/dashboard/audit`.
 
 ## Documentation Map
+- [docs/TASK_LIST.md](./docs/TASK_LIST.md) (current plan, in Bengali)
+- [docs/production/server-setup.md](./docs/production/server-setup.md)
 - [docs/handoff-summary.md](./docs/handoff-summary.md)
 - [docs/setup-notes.md](./docs/setup-notes.md)
 - [docs/demo-guide.md](./docs/demo-guide.md)

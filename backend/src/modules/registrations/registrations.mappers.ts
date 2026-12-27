@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { EventStatus, Prisma, RegistrationPaymentState } from "@prisma/client";
 
 const safeSupportingDocumentSelect = Prisma.validator<Prisma.SupportingDocumentSelect>()({
   id: true,
@@ -106,9 +106,23 @@ function buildBaseRegistrationShape(registration: RegistrationWithContext) {
   };
 }
 
+// Why the owner can no longer cancel, or null when they still can. Once a proof
+// exists money may have been paid, so the event team decides instead.
+export function cancellationBlocker(registration: RegistrationWithContext, now = new Date()): string | null {
+  const { status, startsAt } = registration.event;
+  if (registration.paymentState !== RegistrationPaymentState.PAYMENT_PENDING || registration.paymentProofs.length > 0) {
+    return "A payment proof has been submitted for this registration, so it cannot be cancelled online. Contact the event team.";
+  }
+  if ((status !== EventStatus.PUBLISHED && status !== EventStatus.REGISTRATION_CLOSED) || (startsAt && now >= startsAt)) {
+    return "This event has already started or ended, so the registration cannot be cancelled online.";
+  }
+  return null;
+}
+
 export function mapRegistrationForOwner(registration: RegistrationWithContext) {
   return {
     ...buildBaseRegistrationShape(registration),
+    canCancel: cancellationBlocker(registration) === null,
     paymentProofs: registration.paymentProofs.map((proof) => ({
       id: proof.id,
       externalChannel: proof.externalChannel,

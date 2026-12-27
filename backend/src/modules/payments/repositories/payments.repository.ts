@@ -274,4 +274,33 @@ export const paymentsRepository = {
       include: incomeRecordDetailInclude,
     });
   },
+
+  /** One consistent snapshot of everything that makes up an event's accounts. */
+  async listLedger(eventId: string, take: number) {
+    const [proofs, income, expenses] = await prisma.$transaction([
+      prisma.paymentProof.findMany({
+        where: { registration: { eventId } },
+        select: {
+          state: true, amount: true, externalChannel: true, transactionReference: true, submittedAt: true, reviewedAt: true,
+          registration: { select: { participantName: true, registrationCode: true } },
+        },
+        take,
+      }),
+      prisma.incomeRecord.findMany({
+        where: { eventId },
+        select: { state: true, amount: true, sourceType: true, sourceLabel: true, referenceText: true, collectedAt: true, createdAt: true },
+        take,
+      }),
+      prisma.expenseRecord.findMany({
+        where: { eventId },
+        select: {
+          state: true, amount: true, category: true, description: true, paidAt: true, createdAt: true, transactionReference: true,
+          vendorInvoice: { select: { vendor: { select: { legalName: true } } } },
+          cashAdvanceLine: { select: { merchantName: true } },
+        },
+        take,
+      }),
+    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    return { proofs, income, expenses };
+  },
 };

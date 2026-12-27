@@ -13,7 +13,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 docker info >/dev/null 2>&1 || systemctl start containerd.service docker.service
-[ $# -gt 0 ] || set -- verify-concurrent-signup verify-concurrent-refresh verify-registration-authority verify-student-roster verify-project-audit verify-event-workspaces
+[ $# -gt 0 ] || set -- verify-concurrent-signup verify-concurrent-refresh verify-registration-authority verify-student-roster verify-student-tools verify-project-audit verify-event-workspaces \
+  direct-payments/{schema,vendors,requests,payments,cash-advances,closing,public}.test
 
 PG=mu-verify-pg
 PG_IMAGE=postgres@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
@@ -26,8 +27,9 @@ docker rm -f "$PG" >/dev/null 2>&1 || true
 
 docker run -d --name "$PG" -e POSTGRES_USER=mu_verify_admin -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" "$PG_IMAGE" \
   -c max_connections=200 >/dev/null
-docker build -q -f infra/production/backend.Dockerfile --target migrator -t mu-migrator:launch . >/dev/null
-docker build -q -f infra/production/backend.Dockerfile --target builder -t mu-backend-builder:verify . >/dev/null
+# Run by id: another checkout may move the names while these suites are still working.
+MIGRATOR=$(docker build -q -f infra/production/backend.Dockerfile --target migrator -t mu-migrator:verify .)
+BUILDER=$(docker build -q -f infra/production/backend.Dockerfile --target builder -t mu-backend-builder:verify .)
 # The image restarts PostgreSQL once after initialising; wait for the final server.
 for _ in $(seq 1 60); do docker logs "$PG" 2>&1 | grep -q "init process complete" && docker exec "$PG" pg_isready -q -U mu_verify_admin -d postgres && break; sleep 1; done
 admin() { docker exec -i "$PG" psql -X -q -v ON_ERROR_STOP=1 -U mu_verify_admin "$@"; }
@@ -38,7 +40,7 @@ run_suite() { # index suite
   mig=$(openssl rand -hex 24); rt=$(openssl rand -hex 24)
   printf "CREATE ROLE %s_migration LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '%s';\nCREATE DATABASE %s OWNER %s_migration;\nREVOKE CREATE, TEMPORARY ON DATABASE %s FROM PUBLIC;\n" \
     "$db" "$mig" "$db" "$db" "$db" | admin -d postgres
-  docker run --rm --network "container:$PG" -e DATABASE_URL="postgresql://${db}_migration:${mig}@127.0.0.1:5432/${db}" mu-migrator:launch >/dev/null
+  docker run --rm --network "container:$PG" -e DATABASE_URL="postgresql://${db}_migration:${mig}@127.0.0.1:5432/${db}" "$MIGRATOR" >/dev/null
   admin -d "$db" -v database_name="$db" -v runtime_role="${db}_runtime" -v migration_role="${db}_migration" \
     -v operator_role=mu_verify_admin -v reviewed_policy=2026-10-12-column-grants-v1 < docs/security-runtime-grants.sql >/dev/null
   printf "ALTER ROLE %s_runtime PASSWORD '%s';\n" "$db" "$rt" | admin -d "$db" >/dev/null
@@ -55,7 +57,7 @@ run_suite() { # index suite
     -e VERIFY_ISOLATED_RUNTIME=true \
     -e JWT_ACCESS_SECRET="$(openssl rand -hex 32)" -e JWT_REFRESH_SECRET="$(openssl rand -hex 32)" \
     -e MFA_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
-    --entrypoint /usr/local/bin/node mu-backend-builder:verify /app/node_modules/tsx/dist/cli.mjs $test "scripts/$2.ts"
+    --entrypoint /usr/local/bin/node "$BUILDER" /app/node_modules/tsx/dist/cli.mjs $test "scripts/$2.ts"
 }
 
 index=0

@@ -41,7 +41,7 @@ export const eventManageInclude = Prisma.validator<Prisma.EventInclude>()({
   },
   _count: {
     select: {
-      registrations: true,
+      registrations: { where: { cancelledAt: null } },
     },
   },
 });

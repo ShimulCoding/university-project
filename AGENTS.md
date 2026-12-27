@@ -23,6 +23,8 @@
 - Stop the backend before regenerating Prisma on Windows.
 - Use the isolated `verify:event-workspaces` fixtures for event access and concurrency verification. Do not reseed an existing database merely to run this check.
 - For project-wide changes, run `verify:project-audit` in the backend and `verify:client`, `verify:pdf`, and `verify:ui` in the frontend. Include browser workspaces for affected UI flows using the setup notes.
+- Quick full runs: `scripts/production/verify-backend-suites.sh` (all database suites, needs Docker) and `node scripts/verify-browser.mjs` (every browser suite, from a clean checkout without `.env` files).
+- When a migration adds a table, column or enum, update `docs/security-runtime-grants.sql` in the same commit; the live database account gets nothing by default.
 - Record actual verification results and material limitations; do not claim browser interaction or deployment based only on builds or API checks.
 - Keep local environment secrets, credentials, uploads, and generated build output out of commits.
 

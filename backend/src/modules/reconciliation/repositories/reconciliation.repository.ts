@@ -152,6 +152,7 @@ export const reconciliationRepository = {
     return db.registration.count({
       where: {
         eventId,
+        cancelledAt: null,
         paymentState: RegistrationPaymentState.VERIFIED,
       },
     });

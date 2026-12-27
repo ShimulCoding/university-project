@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chromium, type BrowserContext } from "playwright";
 import { prisma } from "../src/config/prisma";
 import { checkPageDesign } from "../../frontend/scripts/browser-design-checks";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 type Fixture = {
@@ -110,6 +111,15 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
     await page.getByRole("button", { name: "Verify sign-in", exact: true }).click();
     await bodyIncludes("Event Team Active");
     await reviewDesign(`/dashboard/events/${fixture.eventSlug}?signed-in`);
+    for (const [button, prefix, column] of [["Registrations", "registrations", "Verified amount (BDT)"], ["Income and expenses", "accounts", "Counted in totals"]] as const) {
+      const downloaded = page.waitForEvent("download");
+      await page.getByRole("button", { name: button, exact: true }).click();
+      const download = await downloaded;
+      assert.equal(download.suggestedFilename(), `${prefix}-${fixture.eventSlug}.csv`);
+      const text = await readFile(await download.path(), "utf8");
+      assert(text.startsWith("\uFEFF") && text.includes(column) && text.trimEnd().split("\r\n").length > 1, `The ${button} file must hold a header and rows`);
+      checks += 2;
+    }
     await visit(
       `/dashboard/events/${fixture.otherSlug}/income-records`,
       "Access restricted",
@@ -388,12 +398,30 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
       fixture.studentId,
       "Registration did not use the account's Student ID",
     );
-    await page
-      .locator("form")
-      .getByRole("button", { name: "Register for this event", exact: true })
-      .click();
-    await page.waitForURL(/\/registrations\/[^/]+$/);
-    await page.getByRole("heading", { level: 1, name: / registration$/i }).waitFor({ state: "visible" });
+    const register = async () => {
+      await page
+        .locator("form")
+        .getByRole("button", { name: "Register for this event", exact: true })
+        .click();
+      await page.waitForURL(/\/registrations\/[^/]+$/);
+      await page.getByRole("heading", { level: 1, name: / registration$/i }).waitFor({ state: "visible" });
+    };
+    await register();
+    // Change one's mind, cancel, then register again.
+    const cancelledUrl = page.url();
+    await page.getByRole("button", { name: "Cancel registration", exact: true }).click();
+    await page.getByRole("button", { name: "Keep it", exact: true }).click();
+    await page.getByRole("button", { name: "Cancel registration", exact: true }).click();
+    await reviewDesign(new URL(cancelledUrl).pathname + "?confirming-cancel");
+    await page.getByRole("button", { name: "Yes, cancel my registration", exact: true }).click();
+    await page.waitForURL(`${fixture.frontend}/events/${fixture.eventSlug}`);
+    // The page streams behind a loading screen, so its own status is 200; check what the student sees.
+    await page.goto(cancelledUrl);
+    await page.getByRole("heading", { name: "This page or record could not be found" }).waitFor({ state: "visible" });
+    await visit(`/events/${fixture.eventSlug}/register`, "Create your registration");
+    await register();
+    assert.notEqual(page.url(), cancelledUrl, "Registering again must open a new registration");
+    checks += 3;
     const registrationUrl = page.url();
     await reviewDesign(new URL(registrationUrl).pathname);
     await visit(
@@ -417,6 +445,8 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
       .click();
     await page.waitForURL(registrationUrl);
     await bodyIncludes("browser-proof.pdf");
+    assert.equal(await page.getByRole("button", { name: "Cancel registration", exact: true }).count(), 0, "A paid registration must not offer cancelling");
+    checks++;
     await reviewDesign(new URL(registrationUrl).pathname + "?proof-submitted");
     await visit("/complaints/new", "Submit a complaint");
     await reviewDesign("/complaints/new?student-signed-in");

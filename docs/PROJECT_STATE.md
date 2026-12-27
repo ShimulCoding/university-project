@@ -2,6 +2,31 @@
 
 ## Active Architecture
 
+- 2026-12-27 student tools, tasks 5.1 to 5.3 (branch `feature/student-tools`, on top of `launch/single-server`).
+  - **Cancelling a registration:** `POST /api/registrations/:id/cancel`, owner only (anyone else gets 404). Allowed while the event is published or registration-closed, has not started, and no payment proof exists. Once a proof exists the event team decides, so no refund rule is needed.
+    - The row stays with `Registration.cancelledAt`. Every read, list, count and capacity check must filter `cancelledAt: null` (`liveRegistration` in the registrations repository).
+    - "One registration per student and account" is now two partial unique indexes in the migration (`Registration_live_student`, `Registration_live_participant`). Prisma cannot name them, so look rows up with `findFirst`, not `findUnique` or `upsert`, and keep the indexes if a generated migration tries to drop them.
+    - Cancelling locks the event, then the registration row, so it cannot race a payment proof.
+  - **Downloads:** `GET /api/registrations/event/:eventId/export` (System Admin, Event Admin, Event Management, Finance; only finance gets amounts and references) and `GET /api/payments/event/:eventId/ledger-export` (finance readers). CSV with a byte order mark, formula text neutralised, at most 20,000 rows, every download audited. Buttons are on the event workspace page.
+  - **Courtesy emails:** `EMAIL_NOTIFICATIONS` = `off` (default), `payments` (recommended in `env.example`) or `all`. Sent after the commit, one at a time, from memory: a restart drops waiting messages, and a failed message is logged without the address and not retried. `all` can use up a mail plan's daily limit on a busy day and block password resets.
+  - **Verification on 2026-12-27 (local, fake data):** backend suites 7 of 7 (`verify:student-tools` is new, 62 checks), browser suites 1,690 checks (policy 15, MFA 74, reset 91, public design 298, workspaces 1,212), database permissions, backup and restore, 27 production contract tests, 29 grant contract checks, types, lint, client/pdf/ui. The full-stack smoke run was not repeated for this branch.
+  - **Test images:** `fixture-db.sh` and `verify-backend-suites.sh` now run images by id, and the permission and backup checks always build theirs. Before, two checkouts shared the name `mu-migrator:launch` and one could test the other's tables. Still do not run the same script from two checkouts at once: container names are shared.
+
+- 2026-12-27 launch preparation, phases 1 and 2 of `docs/TASK_LIST.md` (branch `launch/single-server`). The task list is the current plan; this entry supersedes the older lines below where they differ.
+  - **Updates on a live server:** `infra/production/update.sh` takes a backup, builds, migrates, repairs the runtime role's grants (`db-roles.sh` can now be re-run) and restarts. Every new table or column must be added to `docs/security-runtime-grants.sql`; `scripts/scalability/verify-cutover-grant-contracts.mjs` fails otherwise.
+  - **Student list:** `StudentRosterEntry` and `/api/student-roster` (System Admin only). While a list exists, self sign-up needs a listed Student ID with that student's email; every mismatch gets the same answer. Without a list, sign-up is unchanged. Rows are marked removed, never deleted.
+  - **Limits:** sign-up 60 per address per 15 minutes; session renewal 30 per account; recovery and similar routes 10 per address; sign-in 10 failures per address.
+  - **Transactions:** session renewal uses `sessionTransaction`. Event registration locks the event `FOR NO KEY UPDATE`, then the user and the live sessions `FOR SHARE`, so a suspension or sign-out can no longer race it.
+  - **Backups** are streamed (no second copy on disk). A failed restore leaves a clear way to run it again. Database passwords are no longer in container environments.
+  - **Checks:** `.github/workflows/checks.yml` runs builds, types, lint, contracts, audit gate, database suites, every browser suite and (outside pull requests) the full stack. The same commands are in the README.
+  - **Verification on 2026-12-27 (local, fake data):**
+    - Backend suites: signup 15, refresh 7, registration authority 4, student list 29, project audit 81, event workspaces 96.
+    - Browser suites against production builds: policy 15, MFA 74, reset 91, design 298, workspaces 1183.
+    - `smoke-local.sh`: 43 checks, ClamAV real memory peak 955 of 1536 MiB.
+    - `verify-db-roles.sh` 12, `verify-backup-restore.sh` 10, lockfile install, lint, client, UI, policy and glob checks pass.
+    - Full `npm audit`: only the accepted Prisma command-line item (GHSA-7589-6fvf-x4pw) is left.
+  - **Still open:** the real server, email delivery, alerts, off-site backup and the 2,000-student run need the owner's accounts.
+
 - 2026-12-12 single-server launch branch `launch/single-server` (from merged `main` `afd51af`, PR #2). Built and verified locally. The real server, email, alert and capacity runs are pending owner accounts.
   - **Production layout:** `infra/production/compose.yaml`.
     - Caddy is the only public service (80/443).
@@ -251,5 +276,8 @@
 - Finance pays approved vendors directly. `ExpenseRecord` stays the single spending ledger and events carry `directPaymentRequired` (existing events exempt). See `architecture-decisions.md` section 8 and `superpowers/specs/2026-11-19-direct-vendor-payment-design.md`.
 - The public summary lists each published expense line with item, category, amount, payment date, payment type and vendor or merchant, with a "Report a concern" link that opens the complaint form for that line. Older summaries render as before.
 - Verification commands: backend `verify:direct-payment-rules`, `verify:direct-payments` (serial, needs a disposable database), frontend `verify:direct-payment-ui`. Never run the payment suites against a real database.
-- Verified: direct-payment rules 10/10, direct-payment suites 170/170, project audit (81 checks), finance, event-workspaces (96 checks) and financial replay (62 checks) against an isolated local database; frontend client, PDF, UI and direct-payment UI (15 tests) checks, type check, full frontend lint and production build.
+- Review follow-ups (2026-12-27, branch `feature/direct-vendor-payments`, contains the launch and student-tools code): the split rule ignores spacing and capitals in the category; a written quotation reason is cleared when vendor or quotation changes; rejecting a vendor needs a note; a reused invoice must repeat its date; organizers and System Admin do not get links to payment files they cannot open; receipt phones are indexed; the accounts download names the vendor and the transaction reference.
+- Owner policy defaults, changeable: the split rule is per vendor and category (categories are free text, so a different word still avoids it), and the cash cap counts approved requests at their full amount.
+- Verified on 2026-12-27 (local, fake data): rules 12, direct-payment suites 172, the other 7 backend suites, database permissions, 27 contract tests, frontend client/PDF/UI/direct-payment UI, types, lint, builds, and every browser suite: policy 15, MFA 74, reset 91, design 298, workspaces 1,212 and the new `payments` suite (45 workflow and 260 design checks; `backend/scripts/verify-direct-payments-browser.ts`). Not repeated here: the full-stack smoke run and the financial replay suite.
+- Not merged to `main` before the launch: it brings the new design and six new tables, and the owner decided it goes live after the launch.
 - Not verified: no page was rendered in a browser and no browser interaction was run for the new screens; sign-in return from the concern link was reasoned from the existing flow (the query string stays on the page), not exercised; the browser design suite was not re-run; no deployment, and production migrations were not applied.

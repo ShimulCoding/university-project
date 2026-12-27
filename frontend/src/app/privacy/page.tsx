@@ -15,7 +15,7 @@ const sections: { title: string; points: string[] }[] = [
     title: "What we keep",
     points: [
       "Your account: name, Student ID, batch, department, section and email address. Your password is stored only in a scrambled form that nobody can read back.",
-      "Your event registrations, and your phone number if you give one.",
+      "Your event registrations, including ones you cancel, and your phone number if you give one.",
       "The payment proofs you upload, with the payment method, reference and amount.",
       "Concerns you submit, with any evidence you attach.",
       "A security log of sign-ins and important actions, with the network address and browser that were used.",
@@ -34,6 +34,7 @@ const sections: { title: string; points: string[] }[] = [
     title: "Who can see it",
     points: [
       "The team assigned to an event sees what its role needs for that event. For example, the finance controller checks payment proofs.",
+      "An event’s organizers can download its registration list to run the event. Every download is recorded.",
       "System administrators manage accounts and can read the security log.",
       "The public sees only approved totals in financial summaries. Names, Student IDs, contact details and payment proofs are never published.",
       "We do not sell your information, show advertising or use tracking cookies. The only cookies here keep you signed in.",

@@ -3,7 +3,7 @@
 # first run creates the restricted runtime role, later runs refresh its grants
 # after a migration, and a refused refresh leaves the working role untouched.
 #   bash scripts/production/verify-db-roles.sh
-# Needs the mu-migrator:launch image (built here when missing).
+# Builds the mu-migrator:launch image from this checkout first.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 docker info >/dev/null 2>&1 || systemctl start containerd.service docker.service
@@ -25,8 +25,7 @@ done > "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 RUNTIME_PW=$(sed -n 's/^RUNTIME_DB_PASSWORD=//p' "$ENV_FILE")
 
-docker image inspect mu-migrator:launch >/dev/null 2>&1 \
-  || docker build -q -f infra/production/backend.Dockerfile --target migrator -t mu-migrator:launch . >/dev/null
+docker build -q -f infra/production/backend.Dockerfile --target migrator -t mu-migrator:launch . >/dev/null
 $COMPOSE up -d db >/dev/null 2>&1
 for _ in $(seq 1 60); do [ "$($COMPOSE ps --format '{{.Health}}' db 2>/dev/null)" = healthy ] && break; sleep 1; done
 $COMPOSE --profile ops run --rm -T migrate >/dev/null 2>&1 || { echo "FAIL migrations"; exit 1; }

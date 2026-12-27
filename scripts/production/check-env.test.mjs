@@ -55,6 +55,11 @@ test("rejects a malformed MFA key and short JWT secrets", () => {
   assert.equal(run({ JWT_REFRESH_SECRET: hex(20) }).status, 1);
 });
 
+test("checks the student email setting only when it is given", () => {
+  for (const good of ["off", "payments", "all", ""]) assert.equal(run({ EMAIL_NOTIFICATIONS: good }).status, 0, good);
+  assert.equal(run({ EMAIL_NOTIFICATIONS: "yes" }).status, 1);
+});
+
 test("rejects identical database passwords and missing settings", () => {
   assert.equal(run({ RUNTIME_DB_PASSWORD: valid.ADMIN_DB_PASSWORD }).status, 1);
   assert.equal(run({ ALERT_URL: "" }).status, 1);

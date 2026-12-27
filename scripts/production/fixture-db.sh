@@ -12,14 +12,15 @@ PORT=${FIXTURE_DB_PORT:-15499}
 PG=mu-fixture-pg
 DB="mu_scale_web$(date +%s)"
 MIG=$(openssl rand -hex 24); RT=$(openssl rand -hex 24)
-cleanup() { docker rm -f -v "$PG" >/dev/null 2>&1 || true; }
+# This run's own image name: Docker drops an image as soon as another build takes over its name.
+MIGRATOR="mu-migrator:fixture-$(date +%s)-$$"
+cleanup() { docker rm -f -v "$PG" >/dev/null 2>&1 || true; docker rmi "$MIGRATOR" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 cleanup
 
 docker run -d --name "$PG" -p "127.0.0.1:$PORT:5432" -e POSTGRES_USER=mu_verify_admin -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" \
   postgres@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9 >/dev/null
-# Run by id: another checkout may move the name while this one is still working.
-MIGRATOR=$(docker build -q -f infra/production/backend.Dockerfile --target migrator -t mu-migrator:verify .)
+docker build -q -f infra/production/backend.Dockerfile --target migrator -t "$MIGRATOR" . >/dev/null
 for _ in $(seq 1 60); do docker logs "$PG" 2>&1 | grep -q "init process complete" && docker exec "$PG" pg_isready -q -U mu_verify_admin -d postgres && break; sleep 1; done
 admin() { docker exec -i "$PG" psql -X -q -v ON_ERROR_STOP=1 -U mu_verify_admin "$@"; }
 

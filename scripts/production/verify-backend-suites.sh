@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 docker info >/dev/null 2>&1 || systemctl start containerd.service docker.service
-[ $# -gt 0 ] || set -- verify-concurrent-signup verify-concurrent-refresh verify-registration-authority verify-student-roster verify-student-tools verify-event-operations verify-complaints verify-project-audit verify-event-workspaces
+[ $# -gt 0 ] || set -- verify-concurrent-signup verify-concurrent-refresh verify-registration-authority verify-student-roster verify-student-tools verify-event-operations verify-complaints verify-event-work verify-project-audit verify-governance-closure-slice verify-finance-workflow-slice verify-events-payments-slice verify-event-scope verify-event-workspaces
 
 PG=mu-verify-pg
 PG_IMAGE=postgres@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9

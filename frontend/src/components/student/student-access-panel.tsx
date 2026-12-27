@@ -19,12 +19,13 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import { Badge } from "@/components/ui/badge";
 import { MfaAccessPanel, type PasswordLoginResponse } from "@/components/auth/mfa-access-panel";
 
 type StudentAccessPanelProps = {
   title: string;
   description: string;
+  /** Where most people come without an account yet, start with creating one. */
+  startWith?: "login" | "register";
 };
 
 type FieldKey =
@@ -43,9 +44,10 @@ type AccessMode = "register" | "login" | "forgot";
 export function StudentAccessPanel({
   title,
   description,
+  startWith = "login",
 }: StudentAccessPanelProps) {
   const router = useRouter();
-  const [mode, setMode] = useState<AccessMode>("register");
+  const [mode, setMode] = useState<AccessMode>(startWith);
   const [fullName, setFullName] = useState("");
   const [studentId, setStudentId] = useState("");
   const [batch, setBatch] = useState("");
@@ -64,12 +66,8 @@ export function StudentAccessPanel({
   /* Only two top-level tabs — forgot is reached via inline link */
   const options = useMemo(
     () => [
-      {
-        value: "register",
-        label: "Create access",
-        meta: "New student account",
-      },
-      { value: "login", label: "Sign in", meta: "Student ID + password" },
+      { value: "login", label: "Sign in", meta: "I have an account" },
+      { value: "register", label: "Create account", meta: "My first time here" },
     ],
     [],
   );
@@ -164,7 +162,7 @@ export function StudentAccessPanel({
           password,
         });
         setSuccessMessage(
-          "Student access created. Loading your private session...",
+          "Your account is ready. One moment…",
         );
         setIsSubmitting(false);
         startTransition(() => {
@@ -178,7 +176,7 @@ export function StudentAccessPanel({
         setPassword("");
         if ("mfaRequired" in result) { setMfaMode(result.mode); setIsSubmitting(false); return; }
         setSuccessMessage(
-          "Signed in successfully. Loading your private session...",
+          "You are signed in. One moment…",
         );
         setIsSubmitting(false);
         startTransition(() => {
@@ -215,14 +213,11 @@ export function StudentAccessPanel({
     );
 
   return (
-    <Card className="mx-auto max-w-3xl p-6 sm:p-8">
+    <Card className="w-full max-w-3xl p-6 sm:p-8">
       <CardHeader>
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/10 bg-primary/5 text-primary">
           {modeIcon}
         </div>
-        <Badge variant="info" className="mt-4 w-fit">
-          Your student account
-        </Badge>
         <CardTitle className="mt-3 text-2xl">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
@@ -242,9 +237,8 @@ export function StudentAccessPanel({
               <p className="text-sm font-medium text-foreground">
                 Reset your password
               </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Verify your identity using Student ID + registered email, then
-                set a new password.
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                We send a link to the email address of your account.
               </p>
             </div>
             <button
@@ -280,7 +274,7 @@ export function StudentAccessPanel({
               </Field>
               <Field
                 label="Student ID"
-                description="Your unique university student ID. Each ID can only register once."
+                description="As it stands on your student card."
                 error={fieldErrors.studentId}
               >
                 <Input
@@ -296,8 +290,7 @@ export function StudentAccessPanel({
               </Field>
               <Field
                 label="Batch"
-                description="Your intake batch number."
-                error={fieldErrors.batch}
+                                error={fieldErrors.batch}
               >
                 <Input
                   value={batch}
@@ -312,8 +305,7 @@ export function StudentAccessPanel({
               </Field>
               <Field
                 label="Department"
-                description="Your department or program."
-                error={fieldErrors.department}
+                                error={fieldErrors.department}
               >
                 <Input
                   value={department}
@@ -328,8 +320,7 @@ export function StudentAccessPanel({
               </Field>
               <Field
                 label="Section"
-                description="Your class section."
-                error={fieldErrors.section}
+                                error={fieldErrors.section}
               >
                 <Input
                   value={section}
@@ -344,7 +335,7 @@ export function StudentAccessPanel({
               </Field>
               <Field
                 label="Email"
-                description="Used for account recovery and important account information."
+                description="We write here if you forget your password."
                 error={fieldErrors.email}
               >
                 <Input
@@ -386,8 +377,7 @@ export function StudentAccessPanel({
               <Field
                 className="md:col-span-2"
                 label="Student ID"
-                description="Enter the Student ID you used when creating your account."
-                error={fieldErrors.studentId}
+                                error={fieldErrors.studentId}
               >
                 <Input
                   value={studentId}
@@ -403,7 +393,6 @@ export function StudentAccessPanel({
               <Field
                 className="md:col-span-2"
                 label="Password"
-                description="Use at least 8 characters."
                 error={fieldErrors.password}
               >
                 <PasswordInput
@@ -437,8 +426,7 @@ export function StudentAccessPanel({
               <Field
                 className="md:col-span-2"
                 label="Student ID"
-                description="Enter the Student ID used when creating your account."
-                error={fieldErrors.studentId}
+                                error={fieldErrors.studentId}
               >
                 <Input
                   value={studentId}
@@ -453,8 +441,8 @@ export function StudentAccessPanel({
               </Field>
               <Field
                 className="md:col-span-2"
-                label="Registered email"
-                description="We verify your identity by matching your Student ID with the email on file."
+                label="Email of your account"
+                description="The one you gave when you created your account."
                 error={fieldErrors.email}
               >
                 <Input
@@ -492,28 +480,24 @@ export function StudentAccessPanel({
             <Button type="submit" disabled={isBusy}>
               {isBusy
                 ? mode === "register"
-                  ? "Creating access..."
+                  ? "Creating your account…"
                   : mode === "login"
-                    ? "Signing in..."
-                    : "Resetting password..."
+                    ? "Signing in…"
+                    : "Sending…"
                 : mode === "register"
-                  ? "Create student access"
+                  ? "Create account"
                   : mode === "login"
                     ? "Sign in"
                     : "Send reset link"}
             </Button>
-            <p className="text-sm leading-6 text-muted-foreground">
-              {mode === "forgot"
-                ? "Your identity is verified by matching Student ID with the email on record."
-                : mode === "register"
-                  ? "Use your own Student ID and the email address the department has for you."
-                  : "Public event and summary pages remain accessible without signing in."}{" "}
-              {mode === "register" ? (
+            {mode === "register" ? (
+              <p className="text-sm leading-6 text-muted-foreground">
+                Use your own Student ID and the email address the department has for you.{" "}
                 <Link href="/privacy" className="focus-ring rounded font-medium text-foreground underline underline-offset-4">
                   How we use your information
                 </Link>
-              ) : null}
-            </p>
+              </p>
+            ) : null}
           </div>
         </form>
       </CardContent>

@@ -9,11 +9,14 @@ export function EventDashboardShell({
   user,
   event,
   eventRoles,
+  waiting,
 }: {
   children: React.ReactNode;
   user: UserProfile;
   event: ManagedEvent;
   eventRoles: AppRole[];
+  /** Waiting things per page, for the menu. */
+  waiting: Record<string, number>;
 }) {
   return (
     <div className="workspace-frame">
@@ -21,6 +24,7 @@ export function EventDashboardShell({
         user={user}
         event={event}
         eventRoles={eventRoles}
+        waiting={waiting}
       />
       <div className="workspace-content">
         <EventDashboardHeader

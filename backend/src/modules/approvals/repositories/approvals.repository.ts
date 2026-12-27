@@ -11,7 +11,8 @@ import {
   budgetRequestDetailInclude,
   expenseRequestDetailInclude,
 } from "../../requests/requests.mappers";
-import type { ApprovalQueueFilters } from "../types/approvals.types";
+import { budgetDetailInclude } from "../../budgets/budgets.mappers";
+import type { ApprovalQueueEntity, ApprovalQueueFilters } from "../types/approvals.types";
 import type { PaginationOptions } from "../../../utils/pagination";
 
 function buildPendingStatesWhere() {
@@ -33,12 +34,16 @@ function queueSql(filters: ApprovalQueueFilters) {
     UNION ALL
     SELECT "id", "createdAt", 'EXPENSE_REQUEST' AS "entityType" FROM "ExpenseRequest"
     WHERE "state" IN ('SUBMITTED', 'PENDING_REVIEW') AND ${scope}
-      AND ${!filters.entityType || filters.entityType === "EXPENSE_REQUEST"}`;
+      AND ${!filters.entityType || filters.entityType === "EXPENSE_REQUEST"}
+    UNION ALL
+    SELECT "id", "createdAt", 'BUDGET' AS "entityType" FROM "Budget"
+    WHERE "state" = 'SUBMITTED' AND ${scope}
+      AND ${!filters.entityType || filters.entityType === "BUDGET"}`;
 }
 
 export const approvalsRepository = {
   listQueueReferences(filters: ApprovalQueueFilters, pagination: PaginationOptions, db: DbClient = prisma) {
-    return db.$queryRaw<Array<{ id: string; entityType: ApprovalEntityType }>>(Prisma.sql`
+    return db.$queryRaw<Array<{ id: string; entityType: ApprovalQueueEntity }>>(Prisma.sql`
       SELECT * FROM (${queueSql(filters)}) queue
       ORDER BY "createdAt" ASC, "id" ASC, "entityType" ASC
       OFFSET ${pagination.skip} LIMIT ${pagination.take}`);
@@ -47,6 +52,13 @@ export const approvalsRepository = {
   async countQueue(filters: ApprovalQueueFilters, db: DbClient = prisma) {
     const [row] = await db.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`SELECT COUNT(*) AS total FROM (${queueSql(filters)}) queue`);
     return Number(row?.total ?? 0);
+  },
+
+  findBudgetsByIds(ids: string[], db: DbClient = prisma) {
+    return db.budget.findMany({
+      where: { id: { in: ids } },
+      include: budgetDetailInclude,
+    });
   },
 
   findBudgetRequestsByIds(ids: string[], db: DbClient = prisma) {

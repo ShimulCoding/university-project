@@ -1,497 +1,185 @@
-import { ListPagination } from "@/components/ui/list-pagination";
-import { queryPage } from "@/lib/api/list";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  SearchSlash,
-  ShieldAlert,
-  TriangleAlert,
-  Scale,
-  RefreshCcw,
-  FileCheck,
-  Globe,
-  Database,
-  ArrowRight,
-} from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Hourglass } from "lucide-react";
 
-import { getCurrentUser } from "@/lib/api/student";
-import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
-import {
-  getReconciliationReport,
-  listReconciliationReports,
-} from "@/lib/api/internal";
-import { apiFetchServer } from "@/lib/api/server";
+import { getReconciliationReport, listReconciliationReports } from "@/lib/api/internal";
+import { queryPage } from "@/lib/api/list";
+import { getEventWorkspace } from "@/lib/api/workspace";
 import { buildRelativeHref } from "@/lib/detail-query";
-import { ApiError } from "@/lib/api/shared";
-import {
-  formatDateTime,
-  formatEnumLabel,
-  formatMoney,
-  getEventStatusTone,
-  getReconciliationStateTone,
-} from "@/lib/format";
-import type { ManagedEvent } from "@/types";
-import {
-  ReconciliationActionPanel,
-  ReconciliationGenerateForm,
-} from "@/components/internal/reconciliation-actions";
-import { FilterCard } from "@/components/internal/filter-card";
+import { formatDateTime, formatMoney } from "@/lib/format";
+import { describeReport } from "@/lib/money-states";
+import { describeWarning } from "@/lib/report-warnings";
+import type { ReconciliationReport } from "@/types";
+import { ReportLines, ReportTotals } from "@/components/internal/money-lines";
+import { PostButton } from "@/components/internal/post-button";
+import { LoadProblem, NotYourRole, RecordList, WorkspaceIntro } from "@/components/internal/workspace-page";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
+import { ListPagination } from "@/components/ui/list-pagination";
 import { StatePanel } from "@/components/ui/state-panel";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
+export const metadata = { title: "Final accounts" };
 export const dynamic = "force-dynamic";
 
-async function getEventBySlug(slug: string) {
-  try {
-    const response = await apiFetchServer<{ event: ManagedEvent }>(`/events/manage/${slug}`);
-    return response.event;
-  } catch {
-    return null;
-  }
+const steps = ["Finance Controller prepares", "Finance Controller checks", "Approver confirms", "Approver publishes"];
+
+/** How many of the four steps are done. */
+function doneSteps(report: ReconciliationReport | null) {
+  if (!report || report.isStale) return 0;
+  if (report.publicSummarySnapshots.some((snapshot) => snapshot.status === "PUBLISHED")) return 4;
+  return { DRAFT: 1, REVIEWED: 2, FINALIZED: 3 }[report.status];
 }
 
-export default async function EventReconciliationPage({
-  params,
-  searchParams,
-}: {
+function Steps({ done }: { done: number }) {
+  return (
+    <ol aria-label="Steps of the final accounts" className="grid gap-3 rounded-2xl border border-border bg-panel p-5 sm:grid-cols-2 xl:grid-cols-4">
+      {steps.map((label, index) => (
+        <li key={label} aria-current={index === done ? "step" : undefined} className="flex items-center gap-3">
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${index < done ? "bg-success text-white" : index === done ? "bg-primary text-white" : "border border-border bg-canvas text-muted-foreground"}`}>
+            {index < done ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : index + 1}
+          </span>
+          <span className={`text-sm ${index <= done ? "font-medium" : "text-muted-foreground"}`}>
+            {label}
+            {index < done ? <span className="sr-only">: done</span> : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export default async function EventFinalAccountsPage({ params, searchParams }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { slug } = await params;
-  const sParams = await searchParams;
-  const status = typeof sParams.status === "string" ? sParams.status : undefined;
-  const reportId = typeof sParams.reportId === "string" ? sParams.reportId : undefined;
-
-  const [user, event] = await Promise.all([getCurrentUser(), getEventBySlug(slug)]);
-
-  if (!user || !event) return null;
-
-  const eventRoles = isSystemAdmin(user) ? ["SYSTEM_ADMIN" as const] : getEventRolesForEvent(user, event.id);
-  const canSeeReconciliation = isSystemAdmin(user) || eventRoles.includes("EVENT_ADMIN") || eventRoles.includes("FINANCIAL_CONTROLLER") || eventRoles.includes("ORGANIZATIONAL_APPROVER") || eventRoles.includes("EVENT_MANAGEMENT_USER");
-
-  if (!canSeeReconciliation) {
-    return <StatePanel icon={ShieldAlert} tone="warning" title="Access restricted" description="Your event role does not include access to view reconciliation reports." />;
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const workspace = await getEventWorkspace(slug);
+  if (!workspace) return null;
+  const { event, has, canSee } = workspace;
+  if (!canSee("EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER", "ORGANIZATIONAL_APPROVER")) {
+    return <NotYourRole>The people who organize the event and look after its money can see the final accounts.</NotYourRole>;
   }
-
-  const canManage = eventRoles.includes("FINANCIAL_CONTROLLER");
-  const canFinalize = eventRoles.includes("ORGANIZATIONAL_APPROVER");
+  const basePath = `${workspace.basePath}/reconciliation`;
+  const isOver = event.status === "COMPLETED" || event.status === "CLOSED";
+  const isFinance = has("FINANCIAL_CONTROLLER");
+  const isApprover = has("ORGANIZATIONAL_APPROVER");
 
   try {
-    const reports = await listReconciliationReports({ page: queryPage(sParams.page), eventId: event.id, status });
-    const reconcilableEvents = (event.status === "COMPLETED" || event.status === "CLOSED") ? [event] : [];
-
-    const selectedReportId = reports.find((report) => report.id === reportId)?.id ?? reports[0]?.id;
-    const selectedReport = selectedReportId ? await getReconciliationReport(selectedReportId) : null;
-
-    const hasPublishedSnapshot =
-      selectedReport?.publicSummarySnapshots.some((snapshot) => snapshot.status === "PUBLISHED") ??
-      false;
-    const isPublishEligible =
-      selectedReport &&
-      selectedReport.status === "FINALIZED" &&
-      !selectedReport.isStale &&
-      (selectedReport.event.status === "COMPLETED" || selectedReport.event.status === "CLOSED");
-
-    const finalizedCount = reports.filter((r) => r.status === "FINALIZED").length;
-
-    const basePath = `/dashboard/events/${slug}/reconciliation`;
+    const reports = await listReconciliationReports({ page: queryPage(query.page), eventId: event.id });
+    // Newest first: only the newest version can move on.
+    const latest = reports.pagination.page === 1 ? reports[0] : undefined;
+    const selectedId = reports.find((report) => report.id === query.reportId)?.id ?? reports[0]?.id;
+    const selected = selectedId ? await getReconciliationReport(selectedId) : null;
+    const isLatest = selected !== null && selected.id === latest?.id;
+    const status = selected ? describeReport(selected) : null;
+    const mustPrepare = isOver && reports.pagination.page === 1 && (!latest || latest.isStale);
+    const prepare = (
+      <PostButton endpoint="/reconciliation/generate" payload={{ eventId: event.id }} done="The final accounts are ready to be checked.">
+        {latest ? "Prepare them again" : "Prepare the final accounts"}
+      </PostButton>
+    );
 
     return (
       <div className="flex flex-col gap-6 pb-8">
-        {/* HERO SECTION */}
-        <section className="workspace-intro">
+        <WorkspaceIntro title="Final accounts">
+          <p>What the event received, what it spent and what is left. The Finance Controller prepares and checks the totals, and the Approver confirms them. After that everybody can read them.</p>
+        </WorkspaceIntro>
 
+        {!isOver ? (
+          <StatePanel icon={CalendarClock} title="The event is not over yet" description="The Event Admin or the Event Manager finishes the event on the overview page. After that the final accounts can be prepared here." />
+        ) : reports.pagination.page === 1 ? (
+          <Steps done={doneSteps(latest ?? null)} />
+        ) : null}
 
-
-          <div className="relative z-10 flex flex-col lg:flex-row gap-6 lg:items-center justify-between">
-            <div className="space-y-5 max-w-2xl">
-              <div className="flex items-center gap-3 flex-wrap">
-                <Badge variant="info" className="px-3 py-1 font-semibold border-primary/30 bg-primary/10 text-primary">
-                  <Scale className="w-3 h-3 mr-1.5 inline-block" />
-                  Ledger Reconciliation
-                </Badge>
-                <Badge variant="info" className="px-3 py-1 font-semibold border-info/30 bg-info/10 text-info">
-                  {event.title}
-                </Badge>
-              </div>
-
-              <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-                Financial <span className="text-success">Reconciliation</span>
-              </h1>
-
-              <p className="text-muted-foreground text-lg leading-relaxed font-normal">
-                Compare verified income with settled expenses for this event. Review warnings, finalize the report, and prepare its approved public summary.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Badge variant="neutral" className="bg-panel border-border/50 text-sm py-1.5">
-                  <RefreshCcw className="w-4 h-4 mr-2 inline-block text-primary" />
-                  {reports.length} Generated Report(s)
-                </Badge>
-                {finalizedCount > 0 && (
-                  <Badge variant="success" className="text-sm py-1.5 border-success/30 bg-success/10">
-                    <CheckCircle2 className="w-4 h-4 mr-2 inline-block" />
-                    {finalizedCount} Finalized
-                  </Badge>
-                )}
-              </div>
-            </div>
-
-            <Link
-              href={`/dashboard/events/${slug}/publications`}
-              className="flex items-center gap-3 rounded-2xl border border-primary/15 bg-panel px-6 py-5 shadow-panel hover:bg-primary/5 hover:border-primary/30 transition-all group"
-            >
-              <div>
-                <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-1">Release Protocol</div>
-                <div className="text-base font-semibold text-foreground group-hover:text-primary transition-colors">Publication Engine</div>
-                <div className="text-xs text-muted-foreground font-normal mt-1">View financial publications</div>
-              </div>
-              <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
-            </Link>
-          </div>
-        </section>
-
-        {/* FILTERS */}
-        <FilterCard resetHref={basePath}>
-          <Field label="Reconciliation State">
-            <Select
-              name="status"
-              defaultValue={status ?? ""}
-              options={[
-                { value: "", label: "All States" },
-                { value: "DRAFT", label: "Draft Generation" },
-                { value: "REVIEWED", label: "Controller Reviewed" },
-                { value: "FINALIZED", label: " Finalized" },
-              ]}
-            />
-          </Field>
-        </FilterCard>
-
-        {/* WORKSPACE */}
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
-
-          {/* REPORTS TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
-              <CardTitle className="text-xl tracking-tight">Reconciliation Ledger</CardTitle>
-              <CardDescription>Select a report to review its totals, warnings and finalization status.</CardDescription>
+        {mustPrepare && !latest ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-xl">Nothing is prepared yet</CardTitle>
+              <CardDescription>The system adds up the accepted student payments, the confirmed other income and the paid expenses.</CardDescription>
             </CardHeader>
-            <CardContent className="p-0">
-              {reports.length === 0 ? (
-                <div className="p-12">
-                  <StatePanel
-                    icon={SearchSlash}
-                    title="No Reports Match Filters"
-                    description="Reconciliation generation requires fully verified inflows and settled disbursements."
-                    tone="empty"
-                  />
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader className="bg-muted/30">
-                    <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Event</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Total income</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Total expenses</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">State</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {reports.map((report) => {
-                      const isSelected = report.id === selectedReportId;
+            <CardContent>{isFinance ? prepare : <p className="text-sm">The Finance Controller does this.</p>}</CardContent>
+          </Card>
+        ) : null}
+
+        {selected && status ? (
+          <div id="details-panel" key={selected.id + selected.status} className="scroll-mt-6 space-y-6">
+            <Card>
+              <CardHeader>
+                <Badge variant={status.tone} className="w-fit">{status.label}</Badge>
+                <CardTitle className="mt-2 text-2xl">{isLatest ? "The totals" : `Totals of ${formatDateTime(selected.createdAt)}`}</CardTitle>
+                <CardDescription>
+                  {status.text}
+                  {selected.isStale && selected.staleReason ? ` ${selected.staleReason}` : ""}
+                  {isLatest || selected.isStale ? "" : " There is a newer version."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <ReportTotals report={selected} />
+                <p className="text-sm leading-6 text-muted-foreground">
+                  Prepared by {selected.generatedBy?.fullName ?? "an unknown person"}, {formatDateTime(selected.createdAt)}.
+                  {selected.finalizedAt ? ` Confirmed ${formatDateTime(selected.finalizedAt)}.` : ""}
+                </p>
+                {isLatest ? (
+                  selected.isStale ? (isFinance && isOver ? prepare : <p className="text-sm font-medium">The Finance Controller has to prepare them again.</p>)
+                    : selected.status === "DRAFT" ? (isFinance ? (
+                      <div className="space-y-3">
+                        <p className="text-sm leading-6">Compare the lines below with the bank account, the cash and the receipts. If something is wrong, correct it on its own page and prepare the totals again.</p>
+                        <PostButton endpoint={`/reconciliation/${selected.id}/review`} done="Checked. The Approver can confirm the totals now.">I checked them, send to the Approver</PostButton>
+                      </div>
+                    ) : null)
+                    : selected.status === "REVIEWED" ? (isApprover ? (
+                      <PostButton endpoint={`/reconciliation/${selected.id}/finalize`} done="Confirmed. You can publish the totals now." question="Are these totals right? A confirmed version cannot be changed; a correction needs a new version.">Confirm the totals</PostButton>
+                    ) : null)
+                    : <Button asChild variant={isApprover ? undefined : "outline"}><Link href={`${workspace.basePath}/publications`}>Open the public summary <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></Button>
+                ) : null}
+              </CardContent>
+            </Card>
+
+            {selected.warnings.length > 0 ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-xl"><Hourglass className="h-5 w-5 text-warning" aria-hidden="true" />Look at these first</CardTitle>
+                  <CardDescription>They can be right, but usually something was forgotten.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ul className="divide-y divide-border border-y border-border">
+                    {selected.warnings.map((warning) => {
+                      const { href, text } = describeWarning(warning);
                       return (
-                        <TableRow
-                          key={report.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
-                        >
-                          <TableCell className="align-top px-6 py-4">
-                            <Link
-                              href={`${buildRelativeHref(basePath, sParams, { reportId: report.id })}#details-panel`}
-                              className={`font-bold transition-colors ${isSelected ? "text-primary" : "text-foreground hover:text-primary"}`}
-                              aria-current={isSelected ? "page" : undefined}
-                            >
-                              {report.event.title}
-                            </Link>
-                            <div className="mt-2 flex flex-wrap gap-2">
-                              <Badge variant={getEventStatusTone(report.event.status)} className="text-xs px-1.5 py-0 shadow-sm">
-                                {formatEnumLabel(report.event.status)}
-                              </Badge>
-                              {report.warnings.length > 0 ? (
-                                <Badge variant="warning" className="text-xs px-1.5 py-0 shadow-sm">
-                                  {report.warnings.length} Warning(s)
-                                </Badge>
-                              ) : (
-                                <Badge variant="success" className="text-xs px-1.5 py-0 shadow-sm">
-                                  Valid
-                                </Badge>
-                              )}
-                              {report.isStale && <Badge variant="danger" className="text-xs px-1.5 py-0 shadow-sm">Stale</Badge>}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-semibold text-success">{formatMoney(report.totalIncome)}</TableCell>
-                          <TableCell className="text-right font-mono font-semibold text-destructive">{formatMoney(report.totalExpense)}</TableCell>
-                          <TableCell className="text-center">
-                            <Badge variant={getReconciliationStateTone(report.status)} className="text-xs px-2 py-0.5">
-                              {formatEnumLabel(report.status)}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
+                        <li key={warning.code} className="py-3 text-sm leading-6">
+                          {href ? <Link className="focus-ring flex items-center justify-between gap-3 rounded hover:text-success" href={workspace.basePath + href}>{text}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link> : text}
+                        </li>
                       );
                     })}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* DETAIL PANEL */}
-          <div id="details-panel" className="space-y-6">
-            {selectedReport ? (
-              <div key={selectedReport.id} className="space-y-6">
-
-                {/* REPORT DETAIL CARD */}
-                <Card className="border-primary/20 shadow-panel bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                    <Database className="w-40 h-40" />
-                  </div>
-                  <CardHeader className="pb-4">
-                    <div className="flex items-center gap-2 mb-3 flex-wrap">
-                      <Badge variant={getReconciliationStateTone(selectedReport.status)} className="text-xs px-2 py-1 shadow-sm">
-                        {formatEnumLabel(selectedReport.status)}
-                      </Badge>
-                      <Badge variant={getEventStatusTone(selectedReport.event.status)} className="text-xs px-2 py-1 shadow-sm">
-                        {formatEnumLabel(selectedReport.event.status)}
-                      </Badge>
-                      {hasPublishedSnapshot && (
-                        <Badge variant="info" className="text-xs px-2 py-1 shadow-sm bg-info/10 text-info border-info/30">
-                          <Globe className="w-3 h-3 mr-1 inline-block" /> Live Broadcast Active
-                        </Badge>
-                      )}
-                    </div>
-                    <CardTitle className="text-2xl tracking-tight">Report details</CardTitle>
-                    <CardDescription className="text-primary/80 font-medium">
-                      {selectedReport.event.title}
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className="space-y-5">
-                    {/* STALE ALERT */}
-                    {selectedReport.isStale && (
-                      <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-5 py-4 shadow-sm flex gap-4 items-start">
-                        <AlertTriangle className="w-6 h-6 text-destructive shrink-0 mt-0.5" />
-                        <div>
-                          <div className="text-sm font-semibold text-destructive mb-1">State Mutation Detected</div>
-                          <div className="text-xs text-destructive leading-relaxed font-normal">
-                            {selectedReport.staleReason ?? "Underlying financial ledger has mutated since this report was sealed. A fresh reconciliation generation is required prior to further progression."}
-                          </div>
-                          {selectedReport.staledAt && (
-                            <div className="text-xs uppercase tracking-widest text-destructive mt-2 font-mono">
-                              Invalidated at {formatDateTime(selectedReport.staledAt)}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* METRICS ROW */}
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="rounded-xl border border-success/20 bg-success/5 px-4 py-3 shadow-sm">
-                        <div className="text-xs font-semibold tracking-widest uppercase text-success mb-2">Total income</div>
-                        <div className="text-xl font-semibold text-success tracking-tight">
-                          {formatMoney(selectedReport.totalIncome)}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 shadow-sm">
-                        <div className="text-xs font-semibold tracking-widest uppercase text-destructive mb-2">Total expenses</div>
-                        <div className="text-xl font-semibold text-destructive tracking-tight">
-                          {formatMoney(selectedReport.totalExpense)}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 shadow-sm">
-                        <div className="text-xs font-semibold tracking-widest uppercase text-primary/80 mb-2">Net Retained</div>
-                        <div className="text-xl font-semibold text-primary tracking-tight">
-                          {formatMoney(selectedReport.closingBalance)}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* AUDIT FOOTER */}
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
-                          <FileCheck className="h-3 w-3" /> Created by
-                        </div>
-                        <div className="font-semibold text-sm text-foreground">
-                          {selectedReport.generatedBy?.fullName ?? "System"}
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground font-mono">
-                          {formatDateTime(selectedReport.createdAt)}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
-                          <CheckCircle2 className="h-3 w-3" /> Final review
-                        </div>
-                        <div className="font-semibold text-sm text-foreground">
-                          {selectedReport.reviewedBy?.fullName ?? "Awaiting review"}
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground font-mono">
-                          {selectedReport.finalizedAt ? formatDateTime(selectedReport.finalizedAt) : "N/A"}
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* BREAKDOWN & INTEGRITY */}
-                <Card className="border-border/40 shadow-panel bg-panel">
-                  <CardHeader className="pb-4">
-                    <CardTitle className="text-lg tracking-tight">Report checks</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-3 pt-0 md:grid-cols-2">
-                    <div className="rounded-xl border border-border/50 bg-panel px-4 py-3 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Verified Registration</div>
-                      <div className="text-sm font-mono font-semibold text-foreground">{formatMoney(selectedReport.breakdown.verifiedRegistrationIncome)}</div>
-                    </div>
-                    <div className="rounded-xl border border-border/50 bg-panel px-4 py-3 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Manual Ledgers</div>
-                      <div className="text-sm font-mono font-semibold text-foreground">{formatMoney(selectedReport.breakdown.manualIncome)}</div>
-                    </div>
-                    <div className="rounded-xl border border-border/50 bg-panel px-4 py-3 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Settled Disbursements</div>
-                      <div className="text-sm font-mono font-semibold text-foreground">{formatMoney(selectedReport.breakdown.settledExpense)}</div>
-                    </div>
-                    <div className="rounded-xl border border-border/50 bg-panel px-4 py-3 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Dangling Requests</div>
-                      <div className="text-sm font-mono font-semibold text-foreground">{selectedReport.breakdown.approvedExpenseRequestsWithoutSettledRecord}</div>
-                    </div>
-                    <div className="rounded-xl border border-border/50 bg-panel px-4 py-3 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Incomplete Proofs</div>
-                      <div className="text-sm font-mono font-semibold text-foreground">{selectedReport.breakdown.verifiedPaymentProofsMissingAmount}</div>
-                    </div>
-                    <div className="rounded-xl border border-border/50 bg-panel px-4 py-3 shadow-sm">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Pending Settlements</div>
-                      <div className="text-sm font-mono font-semibold text-foreground">{selectedReport.breakdown.pendingExpenseRecordCount}</div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* WARNINGS */}
-                {selectedReport.warnings.length > 0 ? (
-                  <Card className="border-warning/20 shadow-panel shadow-warning/5 bg-panel relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-4 opacity-[0.03] pointer-events-none">
-                      <TriangleAlert className="w-24 h-24 text-warning" />
-                    </div>
-                    <CardHeader className="pb-4">
-                      <CardTitle className="text-lg tracking-tight text-warning flex items-center gap-2">
-                        <TriangleAlert className="w-4 h-4" /> Items need attention
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-3 pt-0">
-                      {selectedReport.warnings.map((warning, index) => (
-                        <div
-                          key={`${warning.code}-${index}`}
-                          className="rounded-xl border border-warning/20 bg-warning/5 px-4 py-3 shadow-sm"
-                        >
-                          <div className="flex flex-wrap items-center gap-2 mb-2">
-                            <Badge variant={warning.severity === "info" ? "info" : "warning"} className="text-xs px-2 py-0.5 shadow-sm">
-                              {formatEnumLabel(warning.severity)}
-                            </Badge>
-                            <span className="text-xs font-semibold text-foreground">
-                              {warning.message}
-                            </span>
-                          </div>
-                          <div className="text-xs font-mono text-warning">
-                            CODE: {warning.code}
-                            {typeof warning.count === "number" ? ` | FREQ: ${warning.count}` : ""}
-                          </div>
-                        </div>
-                      ))}
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <StatePanel
-                    icon={CheckCircle2}
-                    title="No warnings in this report"
-                    description="No reconciliation warnings were found for this report."
-                    tone="success"
-                  />
-                )}
-
-                {/* ACTION PANEL */}
-                {(canManage || canFinalize) && !selectedReport.isStale ? (
-                  <ReconciliationActionPanel key={selectedReport.id}
-                    reportId={selectedReport.id}
-                    canReview={canManage}
-                    canFinalize={canFinalize}
-                    status={selectedReport.status}
-                  />
-                ) : null}
-
-                {!isPublishEligible && selectedReport.status === "FINALIZED" ? (
-                  <StatePanel
-                    icon={TriangleAlert}
-                    title={
-                      selectedReport.isStale
-                        ? "Report needs refreshing Active"
-                        : "Publication Lock Active"
-                    }
-                    description={
-                      selectedReport.isStale
-                        ? "A settled expense changed after generation. Generate, review, and finalize a fresh report before publishing."
-                        : "Complete or close the event before publishing its financial summary."
-                    }
-                    tone="warning"
-                  />
-                ) : null}
-              </div>
+                  </ul>
+                </CardContent>
+              </Card>
             ) : null}
+
+            <ReportLines report={selected} title="What the totals are made of" />
           </div>
-        </div>
+        ) : null}
 
-        {canManage ? <ReconciliationGenerateForm events={reconcilableEvents} /> : null}
-      <ListPagination pagination={reports.pagination} />
-        </div>
-    );
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 403) {
-      return (
-        <div className="pt-12">
-          <StatePanel
-            icon={ShieldAlert}
-            title="Access restricted"
-            description="Reconciliation generation and review routines are restricted to Finance Controllers. Finalization requires Organizational Approver credentials."
-            tone="warning"
+        {reports.pagination.totalItems > 1 ? (
+          <RecordList
+            title="All versions"
+            description="Every version is kept. The newest one counts."
+            selectedId={selectedId}
+            rows={reports.map((report) => ({
+              id: report.id,
+              href: buildRelativeHref(basePath, query, { reportId: report.id }),
+              title: formatDateTime(report.createdAt),
+              detail: `Received ${formatMoney(report.totalIncome)}, spent ${formatMoney(report.totalExpense)}`,
+              amount: formatMoney(report.closingBalance),
+              status: describeReport(report),
+            }))}
+            empty={{ icon: Hourglass, title: "No version", description: "" }}
           />
-        </div>
-      );
-    }
-
-    return (
-      <div className="pt-12">
-        <StatePanel
-          icon={AlertTriangle}
-          title="Unable to load this page"
-          description={
-            error instanceof ApiError
-              ? error.message
-              : "An unexpected error disrupted the connection to the reconciliation engine."
-          }
-          tone="error"
-        />
+        ) : null}
+        <ListPagination pagination={reports.pagination} />
       </div>
     );
+  } catch (error) {
+    return <LoadProblem what="The final accounts" error={error} />;
   }
 }

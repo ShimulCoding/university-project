@@ -314,11 +314,11 @@ export const complaintsService = {
   async listReviewQueue(viewer: AuthenticatedUser, filters: ComplaintQueueFilters) {
     assertAnyEventScopedAccess(viewer, reviewRoles, "You are not allowed to review complaints.");
     const scopedFilters = scopeEventFilters(viewer, filters, reviewRoles);
-    const eventTeam = !isSystemAdmin(viewer);
+    const reader = { id: viewer.id, eventTeam: !isSystemAdmin(viewer) };
     const paginationOptions = getPaginationOptions(filters);
     const [complaints, totalItems] = await Promise.all([
-      complaintsRepository.listReviewQueue(scopedFilters, eventTeam, paginationOptions),
-      complaintsRepository.countReviewQueue(scopedFilters, eventTeam),
+      complaintsRepository.listReviewQueue(scopedFilters, reader, paginationOptions),
+      complaintsRepository.countReviewQueue(scopedFilters, reader),
     ]);
     return { complaints: complaints.map(mapComplaintQueueItem), pagination: buildPaginationResult(paginationOptions, totalItems) };
   },

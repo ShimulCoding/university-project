@@ -1,10 +1,14 @@
+import { cache } from "react";
+
 import { apiList } from "@/lib/api/list";
-import type { ComplaintListItem, ComplaintRecord, RegistrationRecord, UserProfile } from "@/types";
+import type { Pagination } from "@/lib/api/list";
+import type { ComplaintListItem, ComplaintRecord, RegistrationRecord, RemovedRegistration, UserProfile } from "@/types";
 
 import { ApiError } from "@/lib/api/shared";
 import { apiFetchServer } from "@/lib/api/server";
 
-export async function getCurrentUser() {
+/** Asked once per page, however many parts of the page need it. */
+export const getCurrentUser = cache(async () => {
   try {
     const response = await apiFetchServer<{ user: UserProfile }>("/auth/me");
     return response.user;
@@ -15,7 +19,7 @@ export async function getCurrentUser() {
 
     throw error;
   }
-}
+});
 
 export async function getRegistration(registrationId: string) {
   const response = await apiFetchServer<{ registration: RegistrationRecord }>(
@@ -27,6 +31,11 @@ export async function getRegistration(registrationId: string) {
 
 export async function listMyRegistrations(page?: string, eventId?: string) {
   return apiList<RegistrationRecord>("/registrations/me", "registrations", { page, eventId });
+}
+
+/** Also the registrations an event team removed, with the reason. */
+export async function getMyRegistrations(page?: string) {
+  return apiFetchServer<{ registrations: RegistrationRecord[]; removed: RemovedRegistration[]; pagination: Pagination }>("/registrations/me", { query: { page } });
 }
 
 export async function listMyComplaints(page?: string) {

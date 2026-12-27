@@ -6,7 +6,7 @@ import { paginationQuerySchema } from "../../../utils/pagination-validation";
 export const listApprovalQueueSchema = z.object({
   query: z.object({
     ...paginationQuerySchema,
-    entityType: z.nativeEnum(ApprovalEntityType).optional(),
+    entityType: z.union([z.nativeEnum(ApprovalEntityType), z.literal("BUDGET")]).optional(),
     eventId: z.string().cuid().optional(),
   }),
 });

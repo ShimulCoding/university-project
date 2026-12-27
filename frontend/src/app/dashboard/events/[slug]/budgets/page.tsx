@@ -1,336 +1,138 @@
-import { ListPagination } from "@/components/ui/list-pagination";
-import { queryPage } from "@/lib/api/list";
 import Link from "next/link";
-import { AlertTriangle, SearchSlash, ShieldAlert, Briefcase, FileText, CheckCircle2, FileBarChart, PieChart, ShieldCheck } from "lucide-react";
+import { WalletCards } from "lucide-react";
 
-import { BudgetPdfDownloadButton } from "@/components/internal/budget-pdf-download-button";
-
-import { getCurrentUser } from "@/lib/api/student";
-import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
 import { getBudget, listBudgets } from "@/lib/api/internal";
-import { apiFetchServer } from "@/lib/api/server";
+import { queryPage } from "@/lib/api/list";
+import { getEventWork, getEventWorkspace } from "@/lib/api/workspace";
+import { describeBudget } from "@/lib/budgets";
 import { buildRelativeHref } from "@/lib/detail-query";
-import { ApiError } from "@/lib/api/shared";
-import {
-  formatDateTime,
-  formatEnumLabel,
-  formatMoney,
-  getBudgetStateTone,
-} from "@/lib/format";
-import type { ManagedEvent } from "@/types";
+import { formatDateTime, formatMoney } from "@/lib/format";
+import type { BudgetRecord } from "@/types";
+import { BudgetItemsCard } from "@/components/internal/budget-items";
+import { BudgetPdfDownloadButton } from "@/components/internal/budget-pdf-download-button";
+import { BudgetForm, SendBudgetCard } from "@/components/internal/budgets-actions";
+import { ListAndDetails, LoadProblem, NotYourRole, RecordList, WorkspaceIntro } from "@/components/internal/workspace-page";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatePanel } from "@/components/ui/state-panel";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { InfoItem } from "@/components/ui/info-item";
+import { ListPagination } from "@/components/ui/list-pagination";
 
+export const metadata = { title: "Budget" };
 export const dynamic = "force-dynamic";
 
-async function getEventBySlug(slug: string) {
-  try {
-    const response = await apiFetchServer<{ event: ManagedEvent }>(`/events/manage/${slug}`);
-    return response.event;
-  } catch {
-    return null;
-  }
-}
+const nameOf = (budget: BudgetRecord) => (budget.title ? `${budget.title} (version ${budget.version})` : `Version ${budget.version}`);
 
-export default async function EventBudgetsPage({
+export default async function EventBudgetPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { slug } = await params;
-  const sParams = await searchParams;
-  const budgetId = typeof sParams.budgetId === "string" ? sParams.budgetId : undefined;
-
-  const [user, event] = await Promise.all([getCurrentUser(), getEventBySlug(slug)]);
-
-  if (!user || !event) return null;
-
-  const eventRoles = isSystemAdmin(user) ? ["SYSTEM_ADMIN" as const] : getEventRolesForEvent(user, event.id);
-  const canSeeFinance = isSystemAdmin(user) || eventRoles.includes("FINANCIAL_CONTROLLER") || eventRoles.includes("EVENT_ADMIN") || eventRoles.includes("ORGANIZATIONAL_APPROVER") || eventRoles.includes("EVENT_MANAGEMENT_USER");
-
-  if (!canSeeFinance) {
-    return <StatePanel icon={ShieldAlert} tone="warning" title="Access restricted" description="Your event role does not include access to view master budgets." />;
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const workspace = await getEventWorkspace(slug);
+  if (!workspace) return null;
+  const { event, has, canSee } = workspace;
+  if (!canSee("EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER", "ORGANIZATIONAL_APPROVER")) {
+    return <NotYourRole>The people who organize the event and look after its money can see the budget.</NotYourRole>;
   }
+  const basePath = `${workspace.basePath}/budgets`;
+  const organizes = has("EVENT_ADMIN", "EVENT_MANAGEMENT_USER");
 
   try {
-    const budgets = await listBudgets({ page: queryPage(sParams.page), eventId: event.id, state: "APPROVED", isActive: "true" });
-    const selectedBudgetId = budgets.find((budget) => budget.id === budgetId)?.id ?? budgets[0]?.id;
-    const selectedBudget = selectedBudgetId ? await getBudget(selectedBudgetId) : null;
-
-    const basePath = `/dashboard/events/${slug}/budgets`;
+    const [budgets, work] = await Promise.all([listBudgets({ page: queryPage(query.page), eventId: event.id }), getEventWork(slug)]);
+    // Newest first, so the first line of the first page is the version people work on.
+    const latest = budgets.pagination.page === 1 ? budgets[0] : undefined;
+    const selectedId = budgets.find((budget) => budget.id === query.budgetId)?.id ?? budgets[0]?.id;
+    const selected = selectedId ? await getBudget(selectedId) : null;
+    const status = selected ? describeBudget(selected) : null;
+    const canChange = organizes && selected !== null && selected.id === latest?.id;
 
     return (
       <div className="flex flex-col gap-6 pb-8">
-        {/* HERO SECTION */}
-        <section className="workspace-intro">
+        <WorkspaceIntro title="Budget">
+          <p>
+            The event team plans what each thing may cost, and the Approver decides.
+            {work?.money?.budget ? ` The event may spend ${formatMoney(work.money.budget)} now.` : " No budget is approved yet."}
+          </p>
+        </WorkspaceIntro>
 
-
-
-          <div className="relative z-10 flex flex-col gap-5 max-w-3xl">
-            <div className="flex items-center gap-3 flex-wrap">
-              <Badge variant="neutral" className="px-3 py-1 font-semibold tracking-wide border-primary/20 bg-primary/5 text-primary">
-                <Briefcase className="w-3.5 h-3.5 mr-1.5 inline-block" />
-                Financial Management
-              </Badge>
-              <Badge variant="neutral" className="px-3 py-1 font-medium tracking-wide border-muted-foreground/20 bg-muted/50 text-muted-foreground">
-                {event.title}
-              </Badge>
-            </div>
-
-            <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Master <span className="text-success">Budgets</span>
-            </h1>
-
-            <p className="text-muted-foreground text-base md:text-lg leading-relaxed font-medium">
-              Review and manage approved financial allocations for this event. This workspace displays exclusively finalized and active budgets. Drafts, pending approvals, and historical revisions remain secured within the Budget Requests queue.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Badge variant="neutral" className="bg-panel border-border/60 text-sm py-1.5 px-3 shadow-sm">
-                <FileBarChart className="w-4 h-4 mr-2 inline-block text-primary/70" />
-                {budgets.length} Finalized Budget(s)
-              </Badge>
-              <Link
-                href={`/dashboard/events/${slug}/budget-requests`}
-                className="inline-flex h-9 items-center rounded-lg border border-border bg-background px-4 text-sm font-medium text-foreground shadow-sm transition hover:border-primary/30 hover:bg-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                <PieChart className="w-4 h-4 mr-2 text-muted-foreground" />
-                Go to Budget Requests
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* WORKSPACE */}
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
-
-          {/* BUDGETS TABLE */}
-          <Card className="border-border/40 shadow-sm bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
-              <CardTitle className="text-xl tracking-tight">Approved Allocations</CardTitle>
-              <CardDescription>Select a finalized budget to view its detailed breakdown.</CardDescription>
+        {organizes && budgets.pagination.totalItems === 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-xl">Plan the budget</CardTitle>
+              <CardDescription>Write one line for each thing the event has to pay for.</CardDescription>
             </CardHeader>
-            <CardContent className="p-0">
-              {budgets.length === 0 ? (
-                <div className="p-12">
-                  <StatePanel
-                    icon={SearchSlash}
-                    title="No Matching Records"
-                    description="There are currently no final budgets available. Approved allocations will populate here automatically."
-                    tone="empty"
-                  />
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader className="bg-muted/30">
-                    <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Version ID</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Allocated Total</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {budgets.map((budget) => {
-                      const isSelected = budget.id === selectedBudgetId;
-                      return (
-                        <TableRow
-                          key={budget.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
-                        >
-                          <TableCell className="align-top px-6 py-4">
-                            <Link
-                              href={`${buildRelativeHref(basePath, sParams, {
-                                budgetId: budget.id,
-                              })}#details-panel`}
-                              className={`font-bold transition-colors ${isSelected ? "text-primary" : "text-foreground hover:text-primary"}`}
-                              aria-current={isSelected ? "page" : undefined}
-                            >
-                              v{budget.version}
-                              {budget.title ? ` - ${budget.title}` : ""}
-                            </Link>
-                            <div className="mt-1 flex items-center gap-1 text-xs uppercase tracking-widest font-mono text-muted-foreground">
-                              <ShieldCheck className="w-3 h-3" /> Final Record
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-sm font-semibold">
-                            {budget.totalAmount ? formatMoney(budget.totalAmount) : "Pending"}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <Badge variant={getBudgetStateTone(budget.state)} className="text-xs px-2 py-0.5">
-                              {formatEnumLabel(budget.state)}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
+            <CardContent><BudgetForm eventId={event.id} goTo={basePath} /></CardContent>
           </Card>
-
-          {/* DETAIL PANEL */}
-          <div id="details-panel" className="space-y-6">
-            {selectedBudget ? (
-              <div key={selectedBudget.id} className="space-y-6">
-                <Card className="border-border/50 shadow-sm bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.02] pointer-events-none">
-                    <FileBarChart className="w-40 h-40" />
-                  </div>
-                  <CardHeader className="pb-4">
-                    <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <Badge variant={getBudgetStateTone(selectedBudget.state)} className="text-xs px-2 py-1 shadow-sm">
-                        {formatEnumLabel(selectedBudget.state)}
-                      </Badge>
-                      {selectedBudget.isActive ? <Badge variant="success" className="text-xs px-2 py-1 shadow-sm">Active</Badge> : null}
-                      <div className="ml-auto relative z-10">
-                        <BudgetPdfDownloadButton key={selectedBudget.id} budget={selectedBudget} />
-                      </div>
-                    </div>
-                    <CardTitle className="text-2xl tracking-tight">Allocation Ledger</CardTitle>
-                    <CardDescription className="text-muted-foreground font-mono text-xs mt-1">
-                      Reference ID: {selectedBudget.id}
-                    </CardDescription>
+        ) : (
+          <ListAndDetails
+            list={
+              <RecordList
+                title="Versions"
+                description="Every version is kept, so everybody can see what changed."
+                selectedId={selectedId}
+                rows={budgets.map((budget) => ({
+                  id: budget.id,
+                  href: buildRelativeHref(basePath, query, { budgetId: budget.id }),
+                  title: nameOf(budget),
+                  detail: `${budget.createdBy?.fullName ?? "Unknown person"}, ${formatDateTime(budget.createdAt)}`,
+                  amount: budget.totalAmount === null ? "Not calculated" : formatMoney(budget.totalAmount),
+                  status: describeBudget(budget),
+                }))}
+                empty={{ icon: WalletCards, title: "No budget yet", description: "The Event Admin or Event Manager plans it and sends it to the Approver." }}
+              />
+            }
+          >
+            {selected && status ? (
+              <div key={selected.id + selected.state} className="space-y-6">
+                <Card>
+                  <CardHeader>
+                    <Badge variant={status.tone} className="w-fit">{status.label}</Badge>
+                    <CardTitle className="mt-2 text-2xl">{nameOf(selected)}</CardTitle>
+                    <CardDescription>{status.text}</CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-5">
-
-                    <div className="rounded-xl border border-border/50 bg-panel p-5 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
-                        <FileText className="h-3 w-3" /> Budget Profile
-                      </div>
-                      <div className="text-base font-semibold text-foreground">
-                        {selectedBudget.title ?? `Version ${selectedBudget.version}`}
-                      </div>
-                      <div className="mt-1 text-sm text-muted-foreground font-medium">
-                        {selectedBudget.event.title}
-                      </div>
-                    </div>
-
+                  <CardContent className="space-y-4">
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
-                          <PieChart className="h-3 w-3" /> Allocated Funds
-                        </div>
-                        <div className="text-xl font-semibold text-foreground">
-                          {selectedBudget.totalAmount
-                            ? formatMoney(selectedBudget.totalAmount)
-                            : "Pending"}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3">
-                          <CheckCircle2 className="h-3 w-3" /> Authorized On
-                        </div>
-                        <div className="font-mono text-sm text-foreground mt-2">
-                          {formatDateTime(selectedBudget.createdAt)}
-                        </div>
-                      </div>
+                      <InfoItem label="Total"><span className="text-lg font-semibold">{selected.totalAmount === null ? "Not calculated" : formatMoney(selected.totalAmount)}</span></InfoItem>
+                      <InfoItem label="Made by">{selected.createdBy?.fullName ?? "Unknown person"}, {formatDateTime(selected.createdAt)}</InfoItem>
+                      {selected.decision ? (
+                        <InfoItem label={selected.decision.state === "APPROVED" ? "Approved by" : "Sent back by"} className="sm:col-span-2">
+                          {selected.decision.decidedBy?.fullName ?? "Unknown person"}, {formatDateTime(selected.decision.decidedAt)}
+                          {selected.decision.comment ? <span className="mt-2 block whitespace-pre-line font-normal">{selected.decision.comment}</span> : null}
+                        </InfoItem>
+                      ) : null}
                     </div>
-
-                    <div className="space-y-3 pt-2">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-3 px-1">
-                        Line-Item Breakdown
-                      </div>
-                      {selectedBudget.items.map((item) => (
-                        <div
-                          key={item.id}
-                          className="rounded-xl border border-border/40 bg-muted/20 p-4 transition-colors hover:bg-muted/40"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                              <div className="text-sm font-semibold text-foreground">
-                                {item.label}
-                              </div>
-                              <div className="mt-1 flex items-center gap-1.5">
-                                <Badge variant="neutral" className="text-xs px-1.5 py-0 border-border/50 bg-panel">
-                                  {item.category}
-                                </Badge>
-                              </div>
-                            </div>
-                            <div className="text-sm font-semibold text-foreground">
-                              {formatMoney(item.amount)}
-                            </div>
-                          </div>
-                          {item.notes ? (
-                            <div className="mt-3 text-sm leading-relaxed text-muted-foreground font-normal border-t border-border/40 pt-2">
-                              {item.notes}
-                            </div>
-                          ) : null}
-                        </div>
-                      ))}
-                    </div>
+                    {selected.state === "APPROVED" ? <BudgetPdfDownloadButton key={selected.id} budget={selected} /> : null}
+                    {selected.state === "SUBMITTED" && has("ORGANIZATIONAL_APPROVER") ? (
+                      <Button asChild><Link href={`${workspace.basePath}/approvals?id=${selected.id}`}>Decide about this budget</Link></Button>
+                    ) : null}
                   </CardContent>
                 </Card>
-
-                <Card className="border-border/40 bg-muted/10 shadow-sm relative overflow-hidden">
-                  <CardHeader>
-                    <div className="flex items-center gap-2 mb-2">
-                      <ShieldCheck className="w-4 h-4 text-muted-foreground" />
-                      <Badge variant="neutral" className="w-fit text-xs px-2 py-0.5">Read-Only View</Badge>
-                    </div>
-                    <CardTitle className="text-lg tracking-tight">Access Control</CardTitle>
-                    <CardDescription className="text-sm leading-relaxed mt-2">
-                      Modifications cannot be made to finalized budgets. Financial revisions or new budgetary drafts must be initiated through the Budget Requests module.
-                    </CardDescription>
-                  </CardHeader>
-                </Card>
+                <BudgetItemsCard budget={selected} />
+                {canChange && selected.state === "DRAFT" ? <SendBudgetCard budgetId={selected.id} /> : null}
+                {canChange ? (
+                  <details open={selected.state === "REVISED"} className="rounded-2xl border border-border bg-panel p-5">
+                    <summary className="focus-ring cursor-pointer rounded font-semibold">
+                      {selected.state === "DRAFT" ? "Change it" : "Make a new version"}
+                    </summary>
+                    <p className="mb-6 mt-3 text-sm leading-6 text-muted-foreground">
+                      {selected.state === "APPROVED"
+                        ? "The approved budget stays valid until the Approver accepts the new version."
+                        : `This makes version ${selected.version + 1}. Version ${selected.version} stays in the list.`}
+                    </p>
+                    <BudgetForm eventId={event.id} budget={selected} goTo={basePath} />
+                  </details>
+                ) : null}
               </div>
-            ) : (
-              <Card className="border-border/40 bg-panel shadow-sm relative overflow-hidden h-full flex flex-col justify-center min-h-[400px]">
-                <div className="absolute top-0 right-0 p-4 opacity-[0.02] pointer-events-none">
-                  <Briefcase className="w-32 h-32" />
-                </div>
-                <StatePanel
-                  icon={PieChart}
-                  title="No Selection"
-                  description="Select a finalized budget from the ledger to view its detailed line-item breakdown and download official documentation."
-                  tone="empty"
-                />
-              </Card>
-            )}
-          </div>
-        </div>
-      <ListPagination pagination={budgets.pagination} />
-        </div>
-    );
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 403) {
-      return (
-        <div className="pt-12">
-          <StatePanel
-            icon={ShieldAlert}
-            title="Access restricted"
-            description="Access to master budgets is restricted to authorized financial officers, review board members, and executive administrators."
-            tone="warning"
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div className="pt-12">
-        <StatePanel
-          icon={AlertTriangle}
-          title="Unable to load this page"
-          description={
-            error instanceof ApiError
-              ? error.message
-              : "An unexpected error disrupted the connection to the financial ledger."
-          }
-          tone="error"
-        />
+            ) : null}
+          </ListAndDetails>
+        )}
+        <ListPagination pagination={budgets.pagination} />
       </div>
     );
+  } catch (error) {
+    return <LoadProblem what="The budget" error={error} />;
   }
 }

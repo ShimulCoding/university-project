@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Fraunces, IBM_Plex_Mono, Public_Sans } from "next/font/google";
-import { cookies } from "next/headers";
+import { NoticeRegion } from "@/components/ui/notice-region";
 import { SessionRecovery } from "@/components/providers/session-recovery";
-import { accessCookieExpired } from "@/lib/session";
+import { readSessionCookies } from "@/lib/session-server";
 
 import "./globals.css";
 
@@ -39,15 +39,13 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies();
-  const access = cookieStore.get(process.env.ACCESS_TOKEN_COOKIE_NAME || "mu_access_token")?.value;
-  const refresh = cookieStore.has(process.env.REFRESH_TOKEN_COOKIE_NAME || "mu_refresh_token");
-  const expired = accessCookieExpired(access);
+  const { needsRenewal } = await readSessionCookies();
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${publicSans.variable} ${fraunces.variable} ${plexMono.variable}`} suppressHydrationWarning>
         <a href="#main-content" className="skip-link">Skip to content</a>
-        <SessionRecovery needed={refresh && expired}>{children}</SessionRecovery>
+        <SessionRecovery needed={needsRenewal}>{children}</SessionRecovery>
+        <NoticeRegion />
       </body>
     </html>
   );

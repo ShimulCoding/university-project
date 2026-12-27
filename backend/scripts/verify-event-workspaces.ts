@@ -223,11 +223,11 @@ async function main() {
       const financeHtml = await (await fetch(`${frontend}/dashboard/events/${eventA.slug}/income-records`, { headers: { Cookie: financeCookie } })).text();
       assert(financeHtml.includes("Scope donation"), "Assigned finance workspace did not render fixture data");
       const deniedHtml = await (await fetch(`${frontend}/dashboard/events/${eventB.slug}/income-records`, { headers: { Cookie: financeCookie } })).text();
-      assert(deniedHtml.includes("Access restricted"), "An event manager saw finance data in the second event");
+      assert(deniedHtml.includes("Not part of your role") && !deniedHtml.includes("Scope donation"), "An event manager saw finance data in the second event");
       const fundingHtml = await (await fetch(`${frontend}/dashboard/events/${eventA.slug}/funding-requests`, { headers: { Cookie: managerCookie } })).text();
-      assert(fundingHtml.includes("Scope funding request") && fundingHtml.includes("Create budget request"), "Funding workflow was not available in the event workspace");
+      assert(fundingHtml.includes("Scope funding request") && fundingHtml.includes("/funding-requests?new=1#details-panel"), "Funding workflow was not available in the event workspace");
       const managerReportHtml = await (await fetch(`${frontend}/dashboard/events/${eventA.slug}/reconciliation`, { headers: { Cookie: managerCookie } })).text();
-      assert(!managerReportHtml.includes("Access restricted") && managerReportHtml.includes("Reconciliation"), "Manager closure oversight was hidden");
+      assert(!managerReportHtml.includes("Not part of your role") && managerReportHtml.includes("Final accounts"), "Manager closure oversight was hidden");
       const accountsHtml = await (await fetch(`${frontend}/dashboard/users`, { headers: { Cookie: adminCookie } })).text();
       assert(accountsHtml.includes("Platform accounts") && accountsHtml.includes("Create account"), "System account administration did not render");
       const platformHtml = await (await fetch(`${frontend}/dashboard/complaints?search=Scope+platform+complaint&complaintId=${platformComplaint.id}`, { headers: { Cookie: adminCookie } })).text();

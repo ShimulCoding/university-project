@@ -31,7 +31,8 @@ export function PaymentInstructions({ event }: { event: RegistrationRecord["even
   );
 }
 
-function describe(registration: RegistrationRecord): { title: string; text: string; canPay: boolean; tone: "default" | "success" | "muted" } {
+/** What the student has to do next, in words. */
+export function describeNextStep(registration: RegistrationRecord): { title: string; text: string; canPay: boolean; tone: "default" | "success" | "muted" } {
   const { event } = registration;
   if (event.status === "ARCHIVED") {
     return { title: "This event was cancelled or put away", text: "Ask the organizers if you have already paid something.", canPay: false, tone: "muted" };
@@ -54,7 +55,7 @@ function describe(registration: RegistrationRecord): { title: string; text: stri
 }
 
 export function NextStepCard({ registration }: { registration: RegistrationRecord }) {
-  const step = describe(registration);
+  const step = describeNextStep(registration);
   return (
     <Card tone={step.tone}>
       <CardHeader>

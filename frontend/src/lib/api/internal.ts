@@ -15,6 +15,8 @@ import type {
   RegistrationPaymentState,
 } from "@/types";
 
+import { cache } from "react";
+
 import { apiFetchServer } from "@/lib/api/server";
 
 type QueryValue = string | undefined;
@@ -77,6 +79,12 @@ export async function listBudgets(query?: { page?: string;
   return apiList<BudgetRecord>("/budgets", "budgets", query);
 }
 
+/** The categories of the budget in force, to file expenses under. */
+export async function getApprovedCategories(eventId: string) {
+  const [budget] = await listBudgets({ eventId, state: "APPROVED", isActive: "true" });
+  return [...new Set(budget?.items.map((item) => item.category))];
+}
+
 export async function getBudget(budgetId: string) {
   const response = await apiFetchServer<{ budget: BudgetRecord }>(`/budgets/${budgetId}`);
   return response.budget;
@@ -87,10 +95,6 @@ export async function listBudgetRequests(query?: { page?: string;
   state?: QueryValue;
 }) {
   return apiList<BudgetRequestRecord>("/requests/budget-requests", "budgetRequests", query);
-}
-
-export async function listMyBudgetRequests(page?: string) {
-  return apiList<BudgetRequestRecord>("/requests/budget-requests/mine", "budgetRequests", { page });
 }
 
 export async function getBudgetRequest(budgetRequestId: string) {
@@ -108,8 +112,10 @@ export async function listExpenseRequests(query?: { page?: string;
   return apiList<ExpenseRequestRecord>("/requests/expense-requests", "expenseRequests", query);
 }
 
-export async function listMyExpenseRequests(page?: string) {
-  return apiList<ExpenseRequestRecord>("/requests/expense-requests/mine", "expenseRequests", { page });
+/** Approved requests without an expense that counts. */
+export async function listOpenExpenseRequests(eventId: string) {
+  const approved = await apiOptions<ExpenseRequestRecord>("/requests/expense-requests", "expenseRequests", { eventId, state: "APPROVED" });
+  return approved.filter((request) => request.expenseRecords.every((record) => record.state === "VOIDED"));
 }
 
 export async function getExpenseRequest(expenseRequestId: string) {
@@ -150,6 +156,9 @@ export async function listComplaintReviewQueue(query?: { page?: string;
 }) {
   return apiList<ComplaintQueueItem>("/complaints/review-queue", "complaints", query);
 }
+
+/** Open complaints this person has to answer, for the menu and the overview. */
+export const countMyComplaints = cache(async () => (await listComplaintReviewQueue({ state: "MINE" })).pagination.totalItems);
 
 export async function listReconciliationReports(query?: { page?: string;
   eventId?: QueryValue;

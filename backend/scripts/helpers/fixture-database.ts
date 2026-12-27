@@ -37,10 +37,13 @@ export async function disconnectFixtureDatabase() {
 }
 
 export function fixtureFailureDiagnostics(value: unknown) {
-  const error = value as { name?: unknown; code?: unknown; meta?: { code?: unknown }; statusCode?: unknown; actual?: unknown; expected?: unknown };
-  const knownKinds = ["Error", "TypeError", "ReferenceError", "AssertionError", "ZodError", "PrismaClientInitializationError", "PrismaClientKnownRequestError", "PrismaClientUnknownRequestError", "PrismaClientValidationError", "AppError"];
+  const error = value as { name?: unknown; stack?: unknown; code?: unknown; meta?: { code?: unknown }; statusCode?: unknown; actual?: unknown; expected?: unknown };
+  const knownKinds = ["Error", "TypeError", "ReferenceError", "AssertionError", "TimeoutError", "ZodError", "PrismaClientInitializationError", "PrismaClientKnownRequestError", "PrismaClientUnknownRequestError", "PrismaClientValidationError", "AppError"];
+  // Only the place in the suite: messages can hold fixture passwords or addresses.
+  const place = typeof error?.stack === "string" ? /[\\/]scripts[\\/]([\w-]+\.ts:\d+)/.exec(error.stack)?.[1] : undefined;
   return {
     verificationFailure: true,
+    ...(place ? { at: place } : {}),
     ...(typeof error?.name === "string" && knownKinds.includes(error.name) ? { kind: error.name } : {}),
     ...(typeof error?.code === "string" && /^[A-Z][A-Z0-9_]{0,30}$/.test(error.code) ? { code: error.code } : {}),
     ...(typeof error?.meta?.code === "string" && /^[A-Z0-9]{5}$/.test(error.meta.code) ? { databaseCode: error.meta.code } : {}),

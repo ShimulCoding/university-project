@@ -42,13 +42,13 @@ export default async function RegistrationStatusPage({
           <main id="main-content" tabIndex={-1} className="section-shell py-12 sm:py-16">
             <PageHeader
               eyebrow="My registration"
-              title="Sign in to view your registration status"
-              description="Only you can open your registration, so sign in with your student account first."
+              title="Your registration"
+              description="Only you and the event team can open it, so sign in first."
             />
             <div className="mt-8">
               <StudentAccessPanel
-                title="Open your private registration view"
-                description="Sign in or create student access to view registration status, payment state, and proof history."
+                title="Sign in to see your registration"
+                description="Use the account you registered with."
               />
             </div>
           </main>

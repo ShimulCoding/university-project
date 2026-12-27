@@ -26,7 +26,7 @@ type SupportingDocumentData = {
 
 function stateFilter(state: ComplaintStateFilter): Prisma.ComplaintWhereInput {
   if (state === "ALL") return {};
-  return { state: state === "OPEN" ? { in: openComplaintStates } : state };
+  return { state: state === "OPEN" || state === "MINE" ? { in: openComplaintStates } : state };
 }
 
 function searchFilter(search: string | undefined, includeSubmitter: boolean): Prisma.ComplaintWhereInput {
@@ -55,11 +55,22 @@ function buildSubmitterWhere(submittedById: string, filters: ComplaintQueueFilte
   };
 }
 
-/** `eventTeam`: the reader belongs to the event, so complaints about that team stay invisible. */
-function buildQueueWhere(filters: ComplaintQueueFilters, eventTeam: boolean): Prisma.ComplaintWhereInput {
+/** `eventTeam`: somebody from the event's team reads, so complaints about that team stay invisible. */
+export type ComplaintReader = { id: string; eventTeam: boolean };
+
+/** Complaints the reader decides, and did not send themself. */
+function decidedBy({ id, eventTeam }: ComplaintReader): Prisma.ComplaintWhereInput[] {
+  return [
+    eventTeam ? { withSystemAdmin: false } : { OR: [{ eventId: null }, { aboutEventTeam: true }, { withSystemAdmin: true }] },
+    { OR: [{ submittedById: null }, { submittedById: { not: id } }] },
+  ];
+}
+
+function buildQueueWhere(filters: ComplaintQueueFilters, reader: ComplaintReader): Prisma.ComplaintWhereInput {
   return {
+    ...(filters.state === "MINE" ? { AND: decidedBy(reader) } : {}),
     ...(filters.eventId ? { eventId: filters.eventId } : filters.eventIds ? { eventId: { in: filters.eventIds } } : {}),
-    ...(eventTeam ? { aboutEventTeam: false } : {}),
+    ...(reader.eventTeam ? { aboutEventTeam: false } : {}),
     ...stateFilter(filters.state ?? "OPEN"),
     ...searchFilter(filters.search, true),
   };
@@ -86,9 +97,9 @@ export const complaintsRepository = {
     return db.complaint.count({ where: buildSubmitterWhere(submittedById, filters) });
   },
 
-  listReviewQueue(filters: ComplaintQueueFilters, eventTeam: boolean, pagination: PaginationOptions, db: DbClient = prisma) {
+  listReviewQueue(filters: ComplaintQueueFilters, reader: ComplaintReader, pagination: PaginationOptions, db: DbClient = prisma) {
     return db.complaint.findMany({
-      where: buildQueueWhere(filters, eventTeam),
+      where: buildQueueWhere(filters, reader),
       include: complaintListInclude,
       orderBy: latestFirst,
       skip: pagination.skip,
@@ -96,8 +107,8 @@ export const complaintsRepository = {
     });
   },
 
-  countReviewQueue(filters: ComplaintQueueFilters, eventTeam: boolean, db: DbClient = prisma) {
-    return db.complaint.count({ where: buildQueueWhere(filters, eventTeam) });
+  countReviewQueue(filters: ComplaintQueueFilters, reader: ComplaintReader, db: DbClient = prisma) {
+    return db.complaint.count({ where: buildQueueWhere(filters, reader) });
   },
 
   createComplaint(data: Prisma.ComplaintUncheckedCreateInput, db: DbClient = prisma) {

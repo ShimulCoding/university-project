@@ -274,6 +274,12 @@ async function main() {
     check(new Set([...summaryFirst.summaries, ...summarySecond.summaries].map((summary) => summary.event.id)).size === 22, "An event was duplicated across public summary pages");
     check(summaryFirst.pagination.historicalSnapshotCount === 1, "Historical public snapshot count was truncated");
     check((await publicService.listPublishedFinancialSummaries({ search: `%${run}`, latestOnly: true })).pagination.totalItems === 0, "Public search treated literal percent as a wildcard");
+    const twice = summaryFirst.summaries.concat(summarySecond.summaries).find((summary) => summary.event.slug === `audit-${run}-page-0`)!;
+    await assert.rejects(() => publicService.unpublishFinancialSummary(approver, twice.id), (error: { statusCode?: number }) => error.statusCode === 403); checks++;
+    await prisma.eventTeamMember.create({ data: { eventId: twice.event.id, userId: approver.id, roleCode: "ORGANIZATIONAL_APPROVER" } });
+    await publicService.unpublishFinancialSummary({ ...approver, eventRoles: [...approver.eventRoles, { eventId: twice.event.id, roleCode: RoleCode.ORGANIZATIONAL_APPROVER }] }, twice.id);
+    await assert.rejects(() => publicService.getPublishedFinancialSummary(twice.event.slug), (error: { statusCode?: number }) => error.statusCode === 404, "An older public version came back after unpublishing"); checks++;
+    check((await publicService.listPublishedFinancialSummaries({ search: run, latestOnly: true })).pagination.totalItems === 21, "The public list still shows an unpublished event");
     const incomesBeforeRevocation = await prisma.incomeRecord.count({ where: { eventId: event.id } });
     await prisma.eventTeamMember.updateMany({ where: { eventId: event.id, userId: finance.id }, data: { revokedAt: new Date() } });
     await assert.rejects(() => paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "1.00", sourceType: "DONATION", sourceLabel: "Revoked actor", referenceText: "Must be rejected" }, [], randomUUID()), (error: { statusCode?: number }) => error.statusCode === 403); checks++;

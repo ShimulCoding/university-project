@@ -37,6 +37,7 @@ async function main() {
     createdBy: null,
     approvedBy: null,
     approvedAt: null,
+    decision: null,
     items: Array.from({ length: 45 }, (_, index) => ({
       id: String(index),
       category: "আয়োজন",

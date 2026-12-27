@@ -2,8 +2,8 @@ import type { ComplaintState, RoleCode } from "@prisma/client";
 
 import type { PaginationInput } from "../../../utils/pagination";
 
-/** OPEN is everything still waiting for an answer, and the default. */
-export type ComplaintStateFilter = ComplaintState | "OPEN" | "ALL";
+/** OPEN is everything not solved yet, and the default. MINE is the part of it this reader decides. */
+export type ComplaintStateFilter = ComplaintState | "OPEN" | "MINE" | "ALL";
 
 export type ComplaintQueueFilters = PaginationInput & {
   eventId?: string | undefined;

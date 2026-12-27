@@ -65,7 +65,13 @@ export const updateBudgetStateSchema = z.object({
   params: z.object({
     budgetId: z.string().cuid(),
   }),
-  body: z.object({
-    state: z.nativeEnum(BudgetState),
-  }),
+  body: z
+    .object({
+      state: z.nativeEnum(BudgetState),
+      comment: z.string().trim().max(1000).optional(),
+    })
+    .refine((value) => value.state !== BudgetState.REVISED || Boolean(value.comment), {
+      message: "Say what has to change, so the event team can correct the budget.",
+      path: ["comment"],
+    }),
 });

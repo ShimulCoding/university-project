@@ -2,85 +2,81 @@
 
 import { useState } from "react";
 
-import type { ApprovalQueueItem } from "@/types";
-import { postJson } from "@/lib/api/client";
+import type { ApprovalDecisionType, ApprovalQueueItem } from "@/types";
+import { patchJson, postJson } from "@/lib/api/client";
+import { approvalKinds } from "@/lib/approvals";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FeedbackMessage, useActionState } from "@/components/internal/action-utils";
 
-export function ApprovalDecisionForm({
-  item,
-  canDecide = true,
-}: {
-  item: ApprovalQueueItem;
-  canDecide?: boolean;
-}) {
-  const [decision, setDecision] = useState("APPROVED");
+export function ApprovalDecisionForm({ item }: { item: Pick<ApprovalQueueItem, "entityType" | "entityId"> }) {
   const [comment, setComment] = useState("");
+  const [missingReason, setMissingReason] = useState(false);
   const { feedback, isPending, clearFeedback, runAction } = useActionState();
+
+  const decide = (decision: ApprovalDecisionType) => {
+    const message = comment.trim();
+    if (decision !== "APPROVED" && message.length < 3) {
+      setMissingReason(true);
+      return;
+    }
+    void runAction(
+      () =>
+        item.entityType === "BUDGET"
+          ? patchJson(`/budgets/${item.entityId}/state`, { state: decision === "APPROVED" ? "APPROVED" : "REVISED", comment: message || undefined })
+          : postJson(`/approvals/${item.entityType}/${item.entityId}/decisions`, { decision, comment: message }),
+      decision === "APPROVED"
+        ? approvalKinds[item.entityType].approved
+        : decision === "RETURNED"
+          ? "Sent back. The event team reads your message and can correct it."
+          : "Rejected. The event team can read why.",
+    );
+  };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Decision view</CardTitle>
+        <CardTitle className="text-xl">Your decision</CardTitle>
         <CardDescription>
-          {canDecide
-            ? "Approvals remain explicit and auditable. Reject or return actions require a comment."
-            : "This approval record is visible for oversight. Only the assigned event Approver can decide it."}
+          {item.entityType === "BUDGET"
+            ? "Send it back when something has to change. The event team then makes a new version."
+            : "Send it back when it can be corrected. Reject it when the answer is no."}
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4 pt-0">
-        {!canDecide ? (
-          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
-            Decision controls are disabled for this session.
-          </div>
-        ) : null}
-        <Field label="Decision">
-          <Select
-            disabled={!canDecide}
-            value={decision}
-            onChange={(event) => {
-              clearFeedback();
-              setDecision(event.target.value as "APPROVED" | "RETURNED" | "REJECTED");
-            }}
-            options={[
-              { value: "APPROVED", label: "Approve" },
-              { value: "RETURNED", label: "Return for revision" },
-              { value: "REJECTED", label: "Reject" },
-            ]}
-          />
-        </Field>
-        <Field label="Comment">
+      <CardContent className="space-y-4 pt-0">
+        <Field
+          label="Message to the event team"
+          description="They read this. Needed unless you approve."
+          error={missingReason ? "Tell them why, so they know what to do next." : undefined}
+        >
           <Textarea
-            disabled={!canDecide}
-            rows={4}
+            rows={3}
+            maxLength={1000}
             value={comment}
             onChange={(event) => {
-              clearFeedback();
               setComment(event.target.value);
+              setMissingReason(false);
+              clearFeedback();
             }}
-            placeholder="Add the protected decision context."
+            placeholder="The hall costs more than last year. Please add the new price list."
           />
         </Field>
         <FeedbackMessage feedback={feedback} />
-        <Button
-          disabled={isPending || !canDecide}
-          onClick={() =>
-            void runAction(
-              () =>
-                postJson(`/approvals/${item.entityType}/${item.entityId}/decisions`, {
-                  decision,
-                  comment,
-                }),
-              "Approval decision recorded.",
-            )
-          }
-        >
-          {isPending ? "Saving decision..." : "Save approval decision"}
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" disabled={isPending} onClick={() => decide("APPROVED")}>
+            {isPending ? "Saving…" : "Approve"}
+          </Button>
+          <Button type="button" variant="outline" disabled={isPending} onClick={() => decide("RETURNED")}>
+            Send back
+          </Button>
+          {item.entityType === "BUDGET" ? null : (
+            <Button type="button" variant="danger" disabled={isPending} onClick={() => decide("REJECTED")}>
+              Reject
+            </Button>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

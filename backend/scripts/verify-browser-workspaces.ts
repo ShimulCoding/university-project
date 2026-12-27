@@ -92,7 +92,7 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
       throw error;
     }
     assert(
-      !/Unable to load|Cannot reach the backend|Application error|Something went wrong|System Sync Error/.test(
+      !/Unable to load|Cannot reach the backend|Application error|Something went wrong|could not be loaded/.test(
         await page.locator("body").innerText(),
       ),
       `Browser route rendered an error: ${path}`,
@@ -109,7 +109,7 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
     await bodyIncludes("Verify your sign-in");
     await page.getByLabel("Authenticator or recovery code").fill(fixture.financeRecoveryCode);
     await page.getByRole("button", { name: "Verify sign-in", exact: true }).click();
-    await bodyIncludes("Event Team Active");
+    await bodyIncludes("Waiting for you");
     await reviewDesign(`/dashboard/events/${fixture.eventSlug}?signed-in`);
     for (const [button, prefix, column] of [["Registrations", "registrations", "Verified amount (BDT)"], ["Income and expenses", "accounts", "Counted in totals"]] as const) {
       const downloaded = page.waitForEvent("download");
@@ -122,10 +122,10 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
     }
     await visit(
       `/dashboard/events/${fixture.otherSlug}/income-records`,
-      "Access restricted",
+      "Not part of your role",
     );
     await visit(
-      `/dashboard/events/${fixture.eventSlug}/income-records`,
+      `/dashboard/events/${fixture.eventSlug}/income-records?new=1`,
       "Scope donation",
     );
     const label = `Browser audit ${fixture.eventSlug}`;
@@ -189,7 +189,7 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
       "Scope participant",
     );
 
-    await visit(`/dashboard/events/${fixture.eventSlug}/expense-records`, "Create expense record");
+    await visit(`/dashboard/events/${fixture.eventSlug}/expense-records?new=1`, "Create expense record");
     const expenseForm = page.locator("form").filter({ has: page.locator('[name="description"]') });
     const expenseDescription = `Browser replay expense ${fixture.eventSlug}`;
     await expenseForm.locator('[name="amount"]').fill("2.00");
@@ -217,23 +217,22 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
     await page.unroute("**/api/requests/expense-records");
 
     await setSession(context, fixture.managerCookie);
-    await visit("/dashboard/my-events", "Event Workspaces");
+    await visit("/dashboard/my-events", "My events");
     for (const [path, text] of [
-      ["", "Event Team Active"],
-      ["/budgets", "Final"],
-      ["/budget-requests", "Scope budget"],
-      ["/funding-requests", "Event funding"],
+      ["", "Waiting for you"],
+      ["/budgets", "Scope budget"],
+      ["/funding-requests", "Funding requests"],
       ["/expense-requests", "Scope expense request"],
       ["/expense-records", "Scope expense"],
-      ["/reconciliation", "Reconciliation"],
-      ["/publications", "Public"],
+      ["/reconciliation", "Final accounts"],
+      ["/publications", "Always private"],
     ]) {
       await visit(`/dashboard/events/${fixture.eventSlug}${path}`, text!);
     }
     await setSession(context, fixture.approverCookie);
     await visit(
       `/dashboard/events/${fixture.eventSlug}/approvals`,
-      "Approval Decisions",
+      "Waiting for a decision",
     );
     await visit(
       `/dashboard/events/${fixture.eventSlug}/complaints`,

@@ -1,5 +1,5 @@
 import { governanceTransaction } from "../../../utils/governance-transaction";
-import { EventStatus, ReconciliationState, RoleCode } from "@prisma/client";
+import { EventStatus, PublicSummaryStatus, ReconciliationState, RoleCode } from "@prisma/client";
 
 import type { AuthenticatedUser } from "../../../types/auth";
 import { AppError } from "../../../utils/app-error";
@@ -48,7 +48,7 @@ function assertReportEventSnapshotIsCurrent(
   ) {
     throw new AppError(
       409,
-      "This reconciliation report is stale because the event changed after generation. Generate and finalize a fresh report before publishing.",
+      "The event was changed after these final accounts were made. They have to be prepared and confirmed again before they can be published.",
     );
   }
 }
@@ -108,10 +108,12 @@ export const publicService = {
         throw new AppError(404, "Public financial summary not found.");
       }
       if (summary.status !== "PUBLISHED") {
-        throw new AppError(409, "Only published summaries can be unpublished.");
+        throw new AppError(409, "This summary is not public any more.");
       }
       assertPublishPermissions(actor, summary.eventId);
-      const unpublishedSummary = await publicRepository.unpublishSummary(publicSummaryId, tx);
+      // Older published versions of the same event would show up again, so all of them go.
+      const { count: hiddenVersions } = await publicRepository.unpublishEventSummaries(summary.eventId, tx);
+      const unpublishedSummary = { ...summary, status: PublicSummaryStatus.DRAFT };
       await auditService.record({
         actorId: actor.id,
         action: "public_summary.unpublish",
@@ -121,6 +123,7 @@ export const publicService = {
         context: {
           eventId: unpublishedSummary.event.id,
           reconciliationReportId: unpublishedSummary.reconciliationReportId,
+          hiddenVersions,
           status: unpublishedSummary.status,
         },
         ...auditMetadata,
@@ -141,18 +144,18 @@ export const publicService = {
       }
       assertPublishPermissions(actor, report.eventId);
       if (report.status !== ReconciliationState.FINALIZED) {
-        throw new AppError(409, "Only finalized reconciliation reports can be published publicly.");
+        throw new AppError(409, "The Approver has to confirm the final accounts before they can be published.");
       }
       if (report.isStale) {
-        throw new AppError(409, "This reconciliation report is stale because event financial records changed. Generate and finalize a fresh report before publishing.");
+        throw new AppError(409, "Something changed after these final accounts were made. They have to be prepared and confirmed again before they can be published.");
       }
       assertReportEventSnapshotIsCurrent(report);
       if (!publishableEventStatuses.includes(report.event.status)) {
-        throw new AppError(409, "Public summaries can only be published after the event is completed or closed.");
+        throw new AppError(409, "The totals can be published after the event is over.");
       }
       const latestReport = await reconciliationRepository.findLatestReportForEvent(report.eventId, tx);
       if (!latestReport || latestReport.id !== report.id) {
-        throw new AppError(409, "Only the latest reconciliation report can be published.");
+        throw new AppError(409, "There are newer final accounts for this event. Publish those.");
       }
       const existingSummary = await publicRepository.findPublishedSummaryByReportId(report.id, tx);
       if (existingSummary) {

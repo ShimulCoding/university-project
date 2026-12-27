@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 export function StudentSessionCard({
   user,
   title = "Your student account",
-  description = "Your participation, payment evidence, and complaints stay private.",
+  description = "Only you and the people who handle them see your registrations, payments and complaints.",
 }: {
   user: UserProfile;
   title?: string;
@@ -16,7 +16,7 @@ export function StudentSessionCard({
     <Card tone="muted">
       <div className="flex items-center gap-2 text-xs font-medium text-success">
         <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
-        Private student session
+        You are signed in
       </div>
       <h3 className="mt-4 text-base font-semibold">{title}</h3>
       <div className="mt-5 flex min-w-0 items-start gap-3">

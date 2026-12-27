@@ -653,7 +653,7 @@ export const requestsService = {
         }
         const initialState = input.paidAt ? ExpenseRecordState.SETTLED : ExpenseRecordState.RECORDED;
         const staledAt = new Date();
-        const staleReason = "Expense records changed; reconciliation must be regenerated.";
+        const staleReason = "An expense was added.";
         const { record, staleReportCount } = await (async () => {
           const createdRecord = await requestsRepository.createExpenseRecord(actor.id, input, initialState, tx);
           if (storedUploads && storedUploads.length > 0) {
@@ -730,7 +730,7 @@ export const requestsService = {
         throw new AppError(409, "Expense record is already settled.");
       }
       const staledAt = new Date();
-      const staleReason = `Expense record ${existingRecord.id} was settled; reconciliation must be regenerated.`;
+      const staleReason = "An expense was marked as paid.";
       const { record, staleReportCount } = await (async () => {
         const settledRecord = await requestsRepository.updateExpenseRecordState(expenseRecordId, {
           state: ExpenseRecordState.SETTLED,
@@ -780,7 +780,7 @@ export const requestsService = {
       if (existingRecord.state === ExpenseRecordState.VOIDED) {
         throw new AppError(409, "Expense record is already voided.");
       }
-      const staleReason = `Settled expense record ${existingRecord.id} was voided; reconciliation must be regenerated.`;
+      const staleReason = "An expense was cancelled.";
       const staledAt = new Date();
       const { record, staleReportCount } = await (async () => {
         const voidedRecord = await requestsRepository.updateExpenseRecordState(expenseRecordId, {

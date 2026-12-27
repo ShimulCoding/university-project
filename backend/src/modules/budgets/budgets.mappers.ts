@@ -17,7 +17,8 @@ export const budgetDetailInclude = Prisma.validator<Prisma.BudgetInclude>()({
     },
   },
   items: {
-    orderBy: [{ category: "asc" }, { label: "asc" }],
+    // The ids are made one after another, so this is the order in which the lines were typed.
+    orderBy: { id: "asc" },
   },
 });
 

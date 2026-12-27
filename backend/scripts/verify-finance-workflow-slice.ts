@@ -846,7 +846,7 @@ async function main() {
           ),
       );
 
-      assertCondition(markedBudgetId === baseBudget.id, "Previous budget version was not marked as revised.");
+      assertCondition(markedBudgetId === null, "The approved budget lost its force before the new version was approved.");
       assertCondition(createdBudgetInput.value?.version === 3, "Budget revision did not increment the version.");
       assertCondition(result.version === 3, "Returned revision did not expose the new version.");
       assertCondition(
@@ -854,7 +854,7 @@ async function main() {
         `Expected revised total to be 1500.75, received ${result.totalAmount}.`,
       );
       assertCondition(auditEntries.length === 1, "Budget revision was not audit logged.");
-      assertCondition(staleReportCount === 1, "Revising an active budget did not invalidate reconciliation reports.");
+      assertCondition(staleReportCount === 0, "A proposed budget version invalidated reconciliation reports.");
 
       await expectAppError(
         "Budget invalid state transition",
@@ -876,7 +876,7 @@ async function main() {
         "cannot transition",
       );
 
-      return "budget revisions create a new version, mark the old one revised, and block invalid direct state rewrites";
+      return "budget revisions create a new version, keep the approved one in force, and block invalid direct state rewrites";
     }),
   );
 

@@ -239,7 +239,7 @@ export const paymentsService = {
         : RegistrationPaymentState.REJECTED;
       const shouldInvalidateReconciliation = proofState === PaymentProofState.VERIFIED;
       const staledAt = new Date();
-      const staleReason = `Payment proof ${paymentProof.id} was verified; reconciliation must be regenerated.`;
+      const staleReason = "A student payment was accepted.";
       const { reviewedPaymentProof, staleReportCount } = await (async () => {
         await paymentsRepository.updatePaymentProofReview(paymentProofId, {
           state: proofState,
@@ -316,7 +316,7 @@ export const paymentsService = {
       const staleReports = paymentProof.state === PaymentProofState.VERIFIED
         ? await reconciliationRepository.markReportsStaleForEvent({
             eventId: registration.eventId,
-            reason: `The decision on payment proof ${paymentProof.id} was taken back; reconciliation must be regenerated.`,
+            reason: "The decision on a student payment was taken back.",
             staledAt: new Date(),
           }, tx)
         : { count: 0 };
@@ -440,7 +440,7 @@ export const paymentsService = {
         })();
         await reconciliationRepository.markReportsStaleForEvent({
           eventId: incomeRecord.eventId,
-          reason: "Manual income records changed; reconciliation must be regenerated.",
+          reason: "An income entry was added.",
           staledAt: new Date(),
         }, tx);
         await auditService.record({
@@ -485,7 +485,7 @@ export const paymentsService = {
       if (existingRecord.state === IncomeState.REJECTED) {
         throw new AppError(409, "Income record is already voided or rejected.");
       }
-      const staleReason = `Manual income record ${existingRecord.id} was voided; reconciliation must be regenerated.`;
+      const staleReason = "An income entry was cancelled.";
       const staledAt = new Date();
       const { incomeRecord, staleReportCount } = await (async () => {
         const voidedRecord = await paymentsRepository.updateIncomeRecordState(incomeRecordId, {
@@ -538,7 +538,7 @@ export const paymentsService = {
       if (existingRecord.state === IncomeState.REJECTED) {
         throw new AppError(409, "Voided or rejected income records cannot be verified.");
       }
-      const staleReason = `Manual income record ${existingRecord.id} was verified; reconciliation must be regenerated.`;
+      const staleReason = "An income entry was confirmed.";
       const staledAt = new Date();
       const { incomeRecord, staleReportCount } = await (async () => {
         const verifiedRecord = await paymentsRepository.updateIncomeRecordState(incomeRecordId, {

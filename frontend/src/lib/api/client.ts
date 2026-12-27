@@ -1,6 +1,8 @@
 import { ApiError, buildApiUrl, parseApiResponse } from "@/lib/api/shared";
 
 const CLIENT_REQUEST_TIMEOUT_MS = 15_000;
+// Files need longer on a slow connection.
+const UPLOAD_TIMEOUT_MS = 180_000;
 
 let refreshingSession: Promise<boolean> | null = null;
 
@@ -50,7 +52,7 @@ export async function apiFetchClient<T>(
 ) {
   const headers = new Headers(options?.headers);
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), CLIENT_REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), options?.body instanceof FormData ? UPLOAD_TIMEOUT_MS : CLIENT_REQUEST_TIMEOUT_MS);
   const abortFromCaller = () => controller.abort();
 
   if (!headers.has("accept")) {
@@ -95,7 +97,7 @@ export async function apiFetchClient<T>(
 
     if (error instanceof TypeError) {
       throw new ApiError(
-        "Cannot reach the backend right now. Check that the local servers are running and try again.",
+        "The server cannot be reached right now. Check your internet connection and try again.",
         503,
       );
     }

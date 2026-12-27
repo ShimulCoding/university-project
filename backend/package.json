@@ -19,6 +19,7 @@
     "verify:student-tools": "tsx scripts/verify-student-tools.ts",
     "verify:event-operations": "tsx scripts/verify-event-operations.ts",
     "verify:complaints": "tsx scripts/verify-complaints.ts",
+    "verify:event-work": "tsx scripts/verify-event-work.ts",
     "verify:security-logging": "tsx scripts/verify-security-logging.ts",
     "verify:security-cors": "tsx scripts/verify-security-cors.ts",
     "verify:security-seed": "tsx scripts/verify-security-seed.ts",

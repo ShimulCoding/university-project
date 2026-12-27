@@ -116,13 +116,10 @@ export const publicRepository = {
     });
   },
 
-  unpublishSummary(publicSummaryId: string, db: DbClient = prisma) {
-    return db.publicSummarySnapshot.update({
-      where: { id: publicSummaryId },
-      data: {
-        status: PublicSummaryStatus.DRAFT,
-      },
-      include: publicSummaryDetailInclude,
+  unpublishEventSummaries(eventId: string, db: DbClient = prisma) {
+    return db.publicSummarySnapshot.updateMany({
+      where: { eventId, status: PublicSummaryStatus.PUBLISHED },
+      data: { status: PublicSummaryStatus.DRAFT },
     });
   },
 

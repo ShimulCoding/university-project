@@ -339,6 +339,27 @@ export type ManagedEvent = PublicEvent & {
   }>;
 };
 
+export type EventTaskCode =
+  | "PAYMENTS_TO_CHECK"
+  | "DECISIONS_TO_MAKE"
+  | "COMPLAINTS_TO_ANSWER"
+  | "BUDGET_TO_MAKE"
+  | "BUDGET_TO_SEND"
+  | "BUDGET_TO_CORRECT"
+  | "FUNDING_REQUESTS_TO_CORRECT"
+  | "EXPENSE_REQUESTS_TO_CORRECT"
+  | "INCOME_TO_CONFIRM"
+  | "EXPENSES_TO_RECORD"
+  | "EXPENSES_TO_SETTLE"
+  | "REPORT_TO_MAKE"
+  | "REPORT_TO_REVIEW"
+  | "REPORT_TO_FINALIZE"
+  | "REPORT_TO_PUBLISH";
+
+export type EventMoney = { budget: string | null; income: string; spent: string; committed: string };
+
+export type EventWork = { tasks: Array<{ code: EventTaskCode; count: number }>; money: EventMoney | null };
+
 export type PaymentVerificationQueueItem = {
   id: string;
   state: PaymentProofState;
@@ -404,6 +425,8 @@ export type BudgetRecord = {
   createdBy: ActorSummary | null;
   approvedBy: ActorSummary | null;
   approvedAt: string | null;
+  /** The Approver's last decision about this version. */
+  decision: { state: "APPROVED" | "REVISED"; comment: string | null; decidedAt: string; decidedBy: ActorSummary | null } | null;
   items: BudgetItem[];
 };
 
@@ -478,7 +501,7 @@ export type ExpenseRecord = {
 };
 
 export type ApprovalQueueItem = {
-  entityType: ApprovalEntityType;
+  entityType: ApprovalEntityType | "BUDGET";
   entityId: string;
   state: RequestState;
   amount: string;

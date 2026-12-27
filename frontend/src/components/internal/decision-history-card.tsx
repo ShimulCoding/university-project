@@ -17,12 +17,12 @@ export function DecisionHistoryCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Decision history</CardTitle>
+        <CardTitle className="text-xl">Earlier decisions</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
         {decisions.length === 0 ? (
           <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
-            No approval decisions are attached to this record yet.
+            Nobody has decided about this yet.
           </div>
         ) : (
           decisions.map((decision) => (
@@ -35,7 +35,7 @@ export function DecisionHistoryCard({
                   {formatEnumLabel(decision.decision)}
                 </Badge>
                 <div className="text-sm text-muted-foreground">
-                  {decision.actor.fullName} on {formatDateTime(decision.createdAt)}
+                  {decision.actor.fullName}, {formatDateTime(decision.createdAt)}
                 </div>
               </div>
               {decision.comment ? (

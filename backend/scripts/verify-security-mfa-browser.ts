@@ -64,13 +64,13 @@ async function main() {
     const enrollmentCode = await page.getByLabel("One-use enrollment code").inputValue(); assert(/^[a-f0-9]{64}$/.test(enrollmentCode)); checks++;
     assert.equal((await context.request.post(`${api}/auth/logout`)).status(), 204); checks++;
     await passwordStage(`/dashboard/events/${event.slug}`, finance.email, "Open event workspace");
-    const recovery = await enroll(enrollmentCode, "Event Team Active");
+    const recovery = await enroll(enrollmentCode, "Waiting for you");
     assert.equal((await context.request.post(`${api}/auth/logout`)).status(), 204); checks++;
     step = "browser recovery sign-in";
     await page.goto(`${frontend}/dashboard/events/${event.slug}`); await page.locator('input[type="email"]').fill(finance.email); await page.locator('input[type="password"]').fill(password);
     await page.getByRole("button", { name: "Open event workspace", exact: true }).click();
     await page.getByLabel("Authenticator or recovery code").fill(recovery[0]!); await page.getByRole("button", { name: "Verify sign-in", exact: true }).click();
-    await page.getByText("Event Team Active", { exact: true }).first().waitFor(); checks++;
+    await page.getByText("Waiting for you", { exact: true }).first().waitFor(); checks++;
     console.log(`MFA browser enrollment, authorization and recovery: ${checks} interaction/design checks passed.`);
   } finally {
     await browser.close();

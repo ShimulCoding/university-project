@@ -102,8 +102,8 @@ Public summaries appear only when:
 - `/dashboard/users` provides global account creation, status, and role administration.
 - `/dashboard/my-events` lists only the authenticated user's active event assignments.
 - `/dashboard/events/[slug]/*` contains event-scoped verification, income, budgets, requests, expenses, approvals, complaints, reconciliation, and publication controls.
-- `/dashboard/events/[slug]/budget-requests` retains itemized budget creation/revision; `/funding-requests` provides monetary budget requests with owner editing, resubmission, evidence, and decision history.
+- `/dashboard/events/[slug]/budgets` holds itemized budgets and their versions; `/funding-requests` asks the society for money, with owner editing, resubmission, evidence, and decision history.
 - `/dashboard/audit` remains a protected global System Admin view.
-- Older global operational URLs remain protected read-only oversight views. Global complaint actions are enabled only for cases without an event.
+- The System Admin reads an event's work inside that event's own pages. Global complaint actions are enabled only for the cases described in `AGENTS.md`.
 
 See [the event team audit](event-role-architecture-audit.md) for the detailed permission matrix and verification evidence.

@@ -141,7 +141,7 @@ async function assertLatestReport(report: ReconciliationReportWithContext, db: D
   const latestReport = await reconciliationRepository.findLatestReportForEvent(report.eventId, db);
 
   if (!latestReport || latestReport.id !== report.id) {
-    throw new AppError(409, "Only the latest reconciliation report for an event can be advanced.");
+    throw new AppError(409, "There are newer final accounts for this event. Use those.");
   }
 }
 
@@ -149,7 +149,7 @@ function assertReportIsFresh(report: ReconciliationReportWithContext) {
   if (report.isStale) {
     throw new AppError(
       409,
-      "This reconciliation report is stale because event financial records changed. Generate a new reconciliation report before advancing it.",
+      "Something changed after these final accounts were made. The Finance Controller has to prepare them again.",
     );
   }
 }
@@ -433,7 +433,7 @@ export const reconciliationService = {
       }
       assertReconciliationManagementPermissions(actor, report.eventId);
       if (report.status !== ReconciliationState.DRAFT) {
-        throw new AppError(409, "Only draft reconciliation reports can be marked as reviewed.");
+        throw new AppError(409, "These final accounts were already checked.");
       }
       assertReportIsFresh(report);
       assertReportEventSnapshotIsCurrent(report);
@@ -467,7 +467,7 @@ export const reconciliationService = {
       }
       assertReconciliationFinalizePermissions(actor, report.eventId);
       if (report.status !== ReconciliationState.REVIEWED) {
-        throw new AppError(409, "Only reviewed reconciliation reports can be finalized.");
+        throw new AppError(409, "The Finance Controller has to check these final accounts first, or they are already confirmed.");
       }
       assertReportIsFresh(report);
       assertReportEventSnapshotIsCurrent(report);

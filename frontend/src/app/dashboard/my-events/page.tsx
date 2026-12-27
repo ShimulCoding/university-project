@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, CalendarDays, Users } from "lucide-react";
+import { ArrowRight, CalendarDays } from "lucide-react";
 
 import { getCurrentUser } from "@/lib/api/student";
+import { getEventWork } from "@/lib/api/workspace";
 import { getAssignedEvents, isSystemAdmin } from "@/lib/access";
+import { eventTasks } from "@/lib/event-work";
 import { formatEnumLabel, getEventStatusTone } from "@/lib/format";
 import { PublicPageShell } from "@/components/shell/public-page-shell";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -19,12 +20,13 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
 import { LogoutButton } from "@/components/student/logout-button";
 
+export const metadata = { title: "My events" };
 export const dynamic = "force-dynamic";
 
 export default async function MyEventsPage() {
   const user = await getCurrentUser();
   if (!user || isSystemAdmin(user)) redirect("/dashboard");
-  const assignedEvents = getAssignedEvents(user);
+  const events = await Promise.all(getAssignedEvents(user).map(async (event) => ({ ...event, work: await getEventWork(event.slug) })));
 
   return (
     <PublicPageShell>
@@ -34,73 +36,49 @@ export default async function MyEventsPage() {
         className="section-shell space-y-8 py-8 sm:py-12"
       >
         <PageHeader
-          eyebrow="Your internal team"
-          title="My Event Workspaces"
-          description={`You are assigned to ${assignedEvents.length} event${assignedEvents.length === 1 ? "" : "s"}. Choose an event to open the workspace for your assigned role.`}
+          title="My events"
+          description={`${user.fullName}, these are the events you work on. Open one to see what waits for you.`}
           action={<LogoutButton redirectTo="/" />}
         />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-panel px-5 py-4 text-sm">
-          <span className="font-semibold">{user.fullName}</span>
-          <span className="min-w-0 break-all text-muted-foreground">
-            {user.email}
-          </span>
-          <span className="text-xs text-muted-foreground sm:ml-auto">
-            Signed in to your team account
-          </span>
-        </div>
-        {assignedEvents.length === 0 ? (
+        {events.length === 0 ? (
           <StatePanel
             icon={CalendarDays}
-            tone="empty"
-            title="No event assignments found"
-            description="Contact the System Admin to be added to an event team."
+            title="You are not on an event team yet"
+            description="Ask the System Admin to add you to the event you work on."
           />
         ) : (
-          <section
-            aria-label="Your assigned events"
-            className="grid gap-5 md:grid-cols-2 xl:grid-cols-3"
-          >
-            {assignedEvents.map((event) => (
-              <Card
-                key={event.id}
-                className="flex flex-col transition-colors hover:border-primary/35"
-              >
-                <CardHeader className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <CalendarDays
-                      className="h-5 w-5 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <Badge variant={getEventStatusTone(event.status)}>
-                      {formatEnumLabel(event.status)}
-                    </Badge>
-                  </div>
-                  <CardTitle className="text-xl">{event.title}</CardTitle>
-                </CardHeader>
-                <CardContent className="flex-1">
-                  <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                    <Users className="h-4 w-4" aria-hidden="true" />
-                    Your responsibilities
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {event.roles.map((role) => (
-                      <Badge key={role} variant="info">
-                        {formatEnumLabel(role)}
-                      </Badge>
-                    ))}
-                  </div>
-                </CardContent>
-                <CardFooter className="border-t pt-5">
-                  <Button asChild className="w-full">
-                    <Link href={`/dashboard/events/${event.slug}`}>
-                      Open Event Workspace
-                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </CardFooter>
-              </Card>
+          <ul className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {events.map((event) => (
+              <li key={event.id}>
+                <Card>
+                  <CardHeader>
+                    <Badge variant={getEventStatusTone(event.status)} className="w-fit">{formatEnumLabel(event.status)}</Badge>
+                    <CardTitle className="mt-2 text-xl">{event.title}</CardTitle>
+                    <p className="text-sm text-muted-foreground">You are {event.roles.map(formatEnumLabel).join(" and ")}.</p>
+                  </CardHeader>
+                  <CardContent className="mt-4 space-y-5">
+                    {!event.work ? null : event.work.tasks.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">Nothing is waiting for you.</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {event.work.tasks.map(({ code, count }) => (
+                          <li key={code}>
+                            <Link href={`/dashboard/events/${event.slug}${eventTasks[code].href}`} className="focus-ring flex min-h-11 items-center justify-between gap-3 rounded text-sm font-medium hover:text-success">
+                              {eventTasks[code].text(count)}
+                              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <Button asChild className="w-full">
+                      <Link href={`/dashboard/events/${event.slug}`}>Open the event</Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              </li>
             ))}
-          </section>
+          </ul>
         )}
       </main>
     </PublicPageShell>

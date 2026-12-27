@@ -13,7 +13,7 @@ import { EventDownloads } from "@/components/internal/event-downloads";
 import { FilterCard } from "@/components/internal/filter-card";
 import { RemoveRegistrationForm } from "@/components/internal/remove-registration-form";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ListPagination } from "@/components/ui/list-pagination";
@@ -91,9 +91,12 @@ export default async function EventRegistrationsPage({
         </FilterCard>
 
         <Card className="overflow-hidden">
-          <CardContent className="p-0">
+          <CardHeader>
+            <CardTitle className="text-xl">{search || paymentState ? "Matching students" : "Registered students"} ({pagination.totalItems})</CardTitle>
+          </CardHeader>
+          <CardContent>
             {registrations.length === 0 ? (
-              <div className="p-6">
+              <div>
                 <StatePanel
                   icon={search || paymentState ? SearchX : UsersRound}
                   title={search || paymentState ? "Nobody matches" : "Nobody has registered yet"}
@@ -130,7 +133,7 @@ export default async function EventRegistrationsPage({
                           {registration.latestPaymentProof?.amount ? <div className="mt-2 text-xs text-muted-foreground">{formatMoney(registration.latestPaymentProof.amount)}</div> : null}
                           {canOpenPayments && registration.latestPaymentProof ? (
                             <Link
-                              className="focus-ring mt-2 inline-block rounded text-xs font-medium text-success hover:underline"
+                              className="focus-ring mt-2 block w-fit rounded text-xs font-medium text-success hover:underline"
                               href={`/dashboard/events/${slug}/payments?state=ALL&search=${encodeURIComponent(registration.registrationCode)}`}
                             >
                               See payment

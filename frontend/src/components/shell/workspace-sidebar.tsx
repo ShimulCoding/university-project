@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, ArrowUpRight } from "lucide-react";
@@ -12,7 +13,20 @@ type WorkspaceLink = {
   label: string;
   description: string;
   icon: LucideIcon;
+  group?: string | undefined;
+  /** How many things wait on this page. */
+  waiting?: number | undefined;
 };
+
+function WaitingCount({ count }: { count: number }) {
+  return (
+    <span className="ml-auto rounded-full bg-[#91d1ba] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#13262c]">
+      {count}
+      <span className="sr-only"> waiting</span>
+    </span>
+  );
+}
+
 export function WorkspaceSidebar({
   user,
   label,
@@ -21,7 +35,6 @@ export function WorkspaceSidebar({
   links,
   backHref,
   backLabel,
-  publicHref,
 }: {
   user: UserProfile;
   label: string;
@@ -30,22 +43,27 @@ export function WorkspaceSidebar({
   links: WorkspaceLink[];
   backHref?: string;
   backLabel?: string;
-  publicHref: string;
 }) {
   const pathname = usePathname();
+  const waiting = links.reduce((sum, link) => sum + (link.waiting ?? 0), 0);
   const navigation = (
-    <nav aria-label={`${label} navigation`} className="space-y-1">
-      {links.map(({ href, label: name, description, icon: Icon }) => (
-        <Link
-          key={href}
-          href={href}
-          title={description}
-          aria-current={pathname === href ? "page" : undefined}
-          className="focus-ring workspace-link"
-        >
-          <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-          <span>{name}</span>
-        </Link>
+    <nav aria-label={`${label} navigation`} className="space-y-0.5">
+      {links.map(({ href, label: name, description, icon: Icon, group, waiting: count }, index) => (
+        <Fragment key={href}>
+          {group && group !== links[index - 1]?.group ? (
+            <div className="px-3 pb-1 pt-3 text-[11px] font-semibold text-white/60">{group}</div>
+          ) : null}
+          <Link
+            href={href}
+            title={description}
+            aria-current={pathname === href ? "page" : undefined}
+            className="focus-ring workspace-link"
+          >
+            <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            <span>{name}</span>
+            {count ? <WaitingCount count={count} /> : null}
+          </Link>
+        </Fragment>
       ))}
     </nav>
   );
@@ -53,7 +71,7 @@ export function WorkspaceSidebar({
     <aside className="workspace-nav">
       <div className="hidden lg:block">
         <AppLogo inverse />
-        <div className="my-6 border-y border-white/10 py-5">
+        <div className="my-4 border-y border-white/10 py-4">
           <div className="text-[10px] font-semibold uppercase tracking-[.16em] text-white/60">
             {label}
           </div>
@@ -72,25 +90,26 @@ export function WorkspaceSidebar({
             </span>
             <div className="mt-1 text-sm font-semibold text-white">{title}</div>
           </div>
+          {waiting ? <WaitingCount count={waiting} /> : null}
           <ChevronDown
-            className="h-5 w-5 transition-transform group-open:rotate-180"
+            className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180"
             aria-hidden="true"
           />
         </summary>
         <div className="mt-4 border-t border-white/10 pt-3">{navigation}</div>
       </details>
-      <div className="mt-6 hidden space-y-1 border-t border-white/10 pt-4 lg:block">
+      <div className="mt-4 hidden space-y-0.5 border-t border-white/10 pt-3 lg:block">
         {backHref ? (
           <Link className="focus-ring workspace-link" href={backHref}>
             {backLabel}
             <ArrowUpRight className="ml-auto h-4 w-4" aria-hidden="true" />
           </Link>
         ) : null}
-        <Link className="focus-ring workspace-link" href={publicHref}>
-          View public site
+        <Link className="focus-ring workspace-link" href="/">
+          Public site
           <ArrowUpRight className="ml-auto h-4 w-4" aria-hidden="true" />
         </Link>
-        <div className="mt-5 flex min-w-0 items-center gap-3 px-3">
+        <div className="mt-3 flex min-w-0 items-center gap-3 px-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-semibold">
             {user.fullName
               .split(/\s+/)

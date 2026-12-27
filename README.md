@@ -167,6 +167,7 @@ npm run verify:demo:runtime --workspace backend
 - `/events/[eventLookup]/register`
 - `/registrations/[registrationId]`
 - `/registrations/[registrationId]/payment-proof`
+- `/my`
 - `/complaints/new`
 - `/complaints`
 - `/complaints/[complaintId]`
@@ -182,7 +183,6 @@ npm run verify:demo:runtime --workspace backend
 - `/dashboard/events/[slug]/payments`
 - `/dashboard/events/[slug]/income-records`
 - `/dashboard/events/[slug]/budgets`
-- `/dashboard/events/[slug]/budget-requests`
 - `/dashboard/events/[slug]/funding-requests`
 - `/dashboard/events/[slug]/expense-requests`
 - `/dashboard/events/[slug]/expense-records`

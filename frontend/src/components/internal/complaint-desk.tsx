@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCheck, SearchX, ShieldAlert } from "lucide-react";
 
+import { isSystemAdmin } from "@/lib/access";
 import { listComplaintReviewQueue } from "@/lib/api/internal";
 import { queryPage } from "@/lib/api/list";
 import { ApiError } from "@/lib/api/shared";
@@ -22,7 +23,8 @@ import { Select } from "@/components/ui/select";
 import { StatePanel } from "@/components/ui/state-panel";
 
 const stateOptions = [
-  { value: "OPEN", label: "Waiting for an answer" },
+  { value: "MINE", label: "Yours to solve" },
+  { value: "OPEN", label: "All open" },
   { value: "RESOLVED", label: "Answered" },
   { value: "CLOSED", label: "Closed" },
   { value: "ALL", label: "All" },
@@ -64,7 +66,8 @@ export async function ComplaintDesk({
 }) {
   const text = (value: string | string[] | undefined) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
   const search = text(query.search);
-  const state = stateOptions.find((option) => option.value === query.state)?.value ?? "OPEN";
+  // Inside an event the System Admin mostly reads along.
+  const state = stateOptions.find((option) => option.value === query.state)?.value ?? (event && isSystemAdmin(user) ? "OPEN" : "MINE");
   const eventId = event?.id ?? text(query.eventId);
 
   try {
@@ -107,7 +110,7 @@ export async function ComplaintDesk({
                 <StatePanel
                   icon={search ? SearchX : CheckCheck}
                   title={search ? "Nothing found" : "Nothing here"}
-                  description={search ? "Check the number, or choose All under Show." : state === "OPEN" ? "No complaint is waiting for an answer." : "Choose another list under Show."}
+                  description={search ? "Check the number, or choose All under Show." : state === "MINE" ? "No complaint is waiting for you." : "Choose another list under Show."}
                 />
               ) : (
                 <ul className="space-y-3">

@@ -2,7 +2,6 @@
 import Link from "next/link";
 import type { AppRole, ManagedEvent, UserProfile } from "@/types";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
-import { roleMeta } from "@/lib/navigation";
 import { formatEnumLabel, getEventStatusTone } from "@/lib/format";
 import { LogoutButton } from "@/components/student/logout-button";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +24,7 @@ export function EventDashboardHeader({
           className="focus-ring flex w-fit items-center gap-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-success"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          {admin ? "All events" : "My Events"}
+          {admin ? "All events" : "My events"}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold">Event workspace</span>
@@ -33,11 +32,11 @@ export function EventDashboardHeader({
             {formatEnumLabel(event.status)}
           </Badge>
           {admin ? (
-            <Badge variant="info">Read-only system oversight</Badge>
+            <Badge variant="info">System Admin, reading only</Badge>
           ) : (
             eventRoles.map((role) => (
               <Badge key={role} variant="success">
-                {roleMeta[role].shortLabel}
+                {formatEnumLabel(role)}
               </Badge>
             ))
           )}
@@ -50,13 +49,15 @@ export function EventDashboardHeader({
         >
           {user.fullName}
         </span>
-        <Link
-          className="focus-ring flex min-h-11 items-center gap-1 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground"
-          href={`/events/${event.slug}`}
-        >
-          Public page{" "}
-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+        {event.status === "DRAFT" || event.status === "ARCHIVED" ? null : (
+          <Link
+            className="focus-ring flex min-h-11 items-center gap-1 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground"
+            href={`/events/${event.slug}`}
+          >
+            Public page{" "}
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        )}
         <LogoutButton redirectTo="/" />
       </div>
     </header>

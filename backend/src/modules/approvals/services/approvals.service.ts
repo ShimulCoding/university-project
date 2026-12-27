@@ -17,7 +17,7 @@ import { sanitizeOptionalText } from "../../../utils/text-utils";
 import { buildPaginationResult, getPaginationOptions } from "../../../utils/pagination";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
-import { mapApprovalQueueItem } from "../approvals.mappers";
+import { mapApprovalQueueItem, mapBudgetQueueItem } from "../approvals.mappers";
 import { approvalsRepository } from "../repositories/approvals.repository";
 import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
 import {
@@ -80,11 +80,13 @@ export const approvalsService = {
       approvalsRepository.listQueueReferences(scopedFilters, paginationOptions),
       approvalsRepository.countQueue(scopedFilters),
     ]);
-    const [budgetRequests, expenseRequests] = await Promise.all([
+    const [budgets, budgetRequests, expenseRequests] = await Promise.all([
+      approvalsRepository.findBudgetsByIds(references.filter((row) => row.entityType === "BUDGET").map((row) => row.id)),
       approvalsRepository.findBudgetRequestsByIds(references.filter((row) => row.entityType === ApprovalEntityType.BUDGET_REQUEST).map((row) => row.id)),
       approvalsRepository.findExpenseRequestsByIds(references.filter((row) => row.entityType === ApprovalEntityType.EXPENSE_REQUEST).map((row) => row.id)),
     ]);
-    const requests = new Map([
+    const requests = new Map<string, ReturnType<typeof mapApprovalQueueItem> | ReturnType<typeof mapBudgetQueueItem>>([
+      ...budgets.map((budget) => [`BUDGET:${budget.id}`, mapBudgetQueueItem(budget)] as const),
       ...budgetRequests.map((request) => [`BUDGET_REQUEST:${request.id}`, mapApprovalQueueItem(ApprovalEntityType.BUDGET_REQUEST, request)] as const),
       ...expenseRequests.map((request) => [`EXPENSE_REQUEST:${request.id}`, mapApprovalQueueItem(ApprovalEntityType.EXPENSE_REQUEST, request)] as const),
     ]);
@@ -187,7 +189,7 @@ export const approvalsService = {
       if (input.decision === ApprovalDecisionType.APPROVED) {
         await reconciliationRepository.markReportsStaleForEvent({
           eventId: updatedRequest.eventId,
-          reason: "Approved expense requests changed; reconciliation must be regenerated.",
+          reason: "An expense request was approved.",
           staledAt: new Date(),
         }, tx);
       }

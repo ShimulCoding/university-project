@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Menu } from "lucide-react";
+import { Menu, UserRound } from "lucide-react";
 import { publicNavigation } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { AppLogo } from "@/components/shell/app-logo";
 import { Button } from "@/components/ui/button";
 
-export function PublicHeader() {
+const staffLinks = [
+  { href: "/dashboard/my-events", label: "Event team" },
+  { href: "/dashboard", label: "System Admin" },
+];
+
+export function PublicHeader({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
   const links = publicNavigation.map((item) => {
     const active =
@@ -41,20 +46,10 @@ export function PublicHeader() {
           {links}
         </nav>
         <div className="flex items-center gap-2">
-          <Link
-            href="/complaints"
-            className="focus-ring hidden min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground xl:flex"
-          >
-            Student area
-          </Link>
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="hidden sm:inline-flex"
-          >
-            <Link href="/dashboard">
-              System Admin <ArrowUpRight aria-hidden="true" />
+          <Button asChild size="sm" variant={signedIn ? "outline" : "default"}>
+            <Link href="/my" aria-current={pathname === "/my" ? "page" : undefined}>
+              <UserRound className="h-4 w-4" aria-hidden="true" />
+              {signedIn ? "My page" : "Sign in"}
             </Link>
           </Button>
           <details key={pathname} className="group relative lg:hidden">
@@ -70,24 +65,12 @@ export function PublicHeader() {
             >
               {links}
               <div className="my-2 h-px bg-border" />
-              <Link
-                className="focus-ring flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted"
-                href="/complaints"
-              >
-                Student area
-              </Link>
-              <Link
-                className="focus-ring flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted"
-                href="/dashboard/my-events"
-              >
-                My event workspaces
-              </Link>
-              <Link
-                className="focus-ring flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted"
-                href="/dashboard"
-              >
-                System Admin
-              </Link>
+              <div className="px-3 pt-1 text-xs text-muted-foreground">For organizers</div>
+              {staffLinks.map((item) => (
+                <Link key={item.href} href={item.href} className="focus-ring flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted">
+                  {item.label}
+                </Link>
+              ))}
             </nav>
           </details>
         </div>

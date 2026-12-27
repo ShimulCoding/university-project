@@ -58,6 +58,7 @@ export default async function EventRegistrationPage({
                 <StudentAccessPanel
                   title="Sign in to register"
                   description="Use your student account, or create one if this is your first time."
+                  startWith="register"
                 />
               ) : existingRegistration ? (
                 <StatePanel

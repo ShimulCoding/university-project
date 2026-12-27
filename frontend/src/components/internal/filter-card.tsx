@@ -12,7 +12,7 @@ export function FilterCard({
 }) {
   return (
     <Card tone="default" className="p-4 sm:p-5">
-      <form aria-label="Filter records" className="flex flex-col gap-4 2xl:flex-row 2xl:items-end">
+      <form aria-label="Filter records" className="flex flex-col gap-4 lg:flex-row lg:items-end">
         <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">{children}</div>
         <div className="flex shrink-0 flex-wrap gap-2">
           <Button type="submit" size="sm">

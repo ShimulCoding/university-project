@@ -31,4 +31,6 @@ export type ReviseBudgetInput = {
 
 export type UpdateBudgetStateInput = {
   state: BudgetState;
+  /** The Approver's message; needed to send a budget back. */
+  comment?: string | undefined;
 };

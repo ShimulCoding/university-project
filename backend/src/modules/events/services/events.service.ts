@@ -24,6 +24,7 @@ import { usersRepository } from "../../users/repositories/users.repository";
 import { mapManageEvent, mapPublicEvent, publicEventStatuses } from "../events.mappers";
 import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
 import { eventsRepository } from "../repositories/events.repository";
+import { eventWorkRepository } from "../repositories/event-work.repository";
 import type {
   CreateEventInput,
   EventListFilters,
@@ -57,6 +58,14 @@ const eventReadRoles = [
   RoleCode.FINANCIAL_CONTROLLER,
   RoleCode.ORGANIZATIONAL_APPROVER,
   RoleCode.COMPLAINT_REVIEW_AUTHORITY,
+] as RoleCode[];
+
+/** Totals only, as in the closing reports these roles read. */
+const eventMoneyRoles = [
+  RoleCode.EVENT_ADMIN,
+  RoleCode.EVENT_MANAGEMENT_USER,
+  RoleCode.FINANCIAL_CONTROLLER,
+  RoleCode.ORGANIZATIONAL_APPROVER,
 ] as RoleCode[];
 
 const eventManageRoles = [
@@ -341,6 +350,19 @@ export const eventsService = {
     return mapManageEvent(event);
   },
 
+  /** What waits for this person in this event, and its money so far. Oversight has no tasks here. */
+  async getEventWork(viewer: AuthenticatedUser, eventLookupKey: string) {
+    const event = await eventsRepository.findByLookupKey(eventLookupKey);
+    if (!event) throw new AppError(404, "Event not found.");
+    assertSystemAdminOrEventRole(viewer, event.id, eventReadRoles, "You are not assigned to this event.");
+    const roles = viewer.eventRoles.filter((assignment) => assignment.eventId === event.id).map((assignment) => assignment.roleCode);
+    const [tasks, money] = await Promise.all([
+      eventWorkRepository.listTasks(event.id, viewer.id, roles),
+      isSystemAdmin(viewer) || roles.some((role) => eventMoneyRoles.includes(role)) ? eventWorkRepository.readMoney(event.id) : null,
+    ]);
+    return { tasks, money };
+  },
+
   async createEvent(actor: AuthenticatedUser, input: CreateEventInput, auditMetadata?: AuditMetadata) {
     assertSystemAdmin(actor);
     assertRequiredTeamAssignments(input.teamMembers);
@@ -500,7 +522,7 @@ export const eventsService = {
 
       const staleResult = await reconciliationRepository.markReportsStaleForEvent({
         eventId: updatedEvent.id,
-        reason: `Event ${updatedEvent.id} changed after reconciliation generation; regenerate before review, finalization, or publication.`,
+        reason: "The event itself was changed.",
         staledAt: new Date(),
       }, tx);
       await auditService.record({

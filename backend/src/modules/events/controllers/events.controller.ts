@@ -27,6 +27,10 @@ export const eventsController = {
     response.status(200).json({ event });
   },
 
+  async getEventWork(request: Request, response: Response) {
+    response.status(200).json(await eventsService.getEventWork(request.auth!.user, String(request.params.eventLookupKey)));
+  },
+
   async createEvent(request: Request, response: Response) {
     const event = await eventsService.createEvent(
       request.auth!.user,

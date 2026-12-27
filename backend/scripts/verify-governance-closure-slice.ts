@@ -642,7 +642,7 @@ async function main() {
             async () => reconciliationService.finalizeReport(approver, latestReportId),
           ),
         409,
-        "reviewed",
+        "check these final accounts first",
       );
 
       assertCondition(
@@ -670,7 +670,7 @@ async function main() {
             async () => publicService.publishFinancialSummary(approver, makeCuid("reconciliationreport")),
           ),
         409,
-        "finalized",
+        "confirm the final accounts",
       );
 
       await expectAppError(
@@ -693,7 +693,7 @@ async function main() {
             async () => publicService.publishFinancialSummary(approver, makeCuid("reconciliationreport")),
           ),
         409,
-        "completed or closed",
+        "after the event is over",
       );
 
       const published = await withPatches(

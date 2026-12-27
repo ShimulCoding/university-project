@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 
+import { countMyComplaints } from "@/lib/api/internal";
 import { getCurrentUser } from "@/lib/api/student";
 import { isEventScopedOnlyUser, isSystemAdmin } from "@/lib/access";
 import { InternalAccessPanel } from "@/components/internal/internal-access-panel";
-import { RolePreviewProvider } from "@/components/providers/role-preview-provider";
 import { DashboardShell } from "@/components/shell/dashboard-shell";
 import { PublicPageShell } from "@/components/shell/public-page-shell";
 import { AccessLayout } from "@/components/shell/access-layout";
@@ -22,8 +22,9 @@ export default async function SystemDashboardLayout({ children }: { children: Re
   }
 
   return (
-    <RolePreviewProvider initialRole="SYSTEM_ADMIN" roles={["SYSTEM_ADMIN"]}>
-      <DashboardShell user={user}>{children}</DashboardShell>
-    </RolePreviewProvider>
+    // The menu works without the number.
+    <DashboardShell user={user} waiting={{ "/dashboard/complaints": await countMyComplaints().catch(() => 0) }}>
+      {children}
+    </DashboardShell>
   );
 }

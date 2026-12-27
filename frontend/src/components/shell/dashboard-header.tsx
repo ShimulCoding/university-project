@@ -3,7 +3,6 @@ import Link from "next/link";
 import type { UserProfile } from "@/types";
 import { ShieldCheck, ArrowUpRight } from "lucide-react";
 import { LogoutButton } from "@/components/student/logout-button";
-import { Badge } from "@/components/ui/badge";
 
 export function DashboardHeader({ user }: { user: UserProfile }) {
   return (
@@ -15,15 +14,14 @@ export function DashboardHeader({ user }: { user: UserProfile }) {
         <div>
           <div className="text-sm font-semibold">System Admin workspace</div>
           <div className="mt-1 text-xs text-muted-foreground">
-            Global governance · {user.fullName}
+            {user.fullName}
           </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Badge variant="info">Global overview</Badge>
         <Link
           className="focus-ring flex min-h-11 items-center gap-1 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground"
-          href="/financial-summaries"
+          href="/"
         >
           Public site{" "}
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -52,6 +52,20 @@ router.get(
   validateRequest(eventLookupParamSchema),
   asyncHandler(eventsController.getManageEvent),
 );
+router.get(
+  "/manage/:eventLookupKey/work",
+  authenticate,
+  authorizeEventScoped([
+    RoleCode.SYSTEM_ADMIN,
+    RoleCode.EVENT_ADMIN,
+    RoleCode.EVENT_MANAGEMENT_USER,
+    RoleCode.FINANCIAL_CONTROLLER,
+    RoleCode.ORGANIZATIONAL_APPROVER,
+    RoleCode.COMPLAINT_REVIEW_AUTHORITY,
+  ]),
+  validateRequest(eventLookupParamSchema),
+  asyncHandler(eventsController.getEventWork),
+);
 router.post(
   "/",
   authenticate,

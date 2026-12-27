@@ -3,14 +3,13 @@ import { ExternalLink, FileText } from "lucide-react";
 import type { SupportingDocumentSummary } from "@/types";
 import { buildApiUrl } from "@/lib/api/shared";
 import { formatDateTime, formatFileSize } from "@/lib/format";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function SupportingDocumentList({
   documents,
-  title = "Supporting documents",
-  emptyMessage = "No protected documents are linked to this record yet.",
+  title = "Documents",
+  emptyMessage = "No document was attached.",
 }: {
   documents: SupportingDocumentSummary[];
   title?: string;
@@ -19,7 +18,7 @@ export function SupportingDocumentList({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">{title}</CardTitle>
+        <CardTitle className="text-lg">{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
         {documents.length === 0 ? (
@@ -38,9 +37,8 @@ export function SupportingDocumentList({
                     <FileText className="h-4 w-4 shrink-0 text-primary" />
                     <span className="break-all">{document.originalName}</span>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge variant="neutral">{document.category.replaceAll("_", " ")}</Badge>
-                    <Badge variant="info">{document.mimeType}</Badge>
+                  <div className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {formatFileSize(document.sizeBytes)}, {formatDateTime(document.createdAt)}
                   </div>
                 </div>
                 <Button asChild variant="outline" size="sm">
@@ -49,9 +47,6 @@ export function SupportingDocumentList({
                     <ExternalLink className="h-4 w-4" />
                   </a>
                 </Button>
-              </div>
-              <div className="mt-2 text-sm leading-6 text-muted-foreground">
-                {formatFileSize(document.sizeBytes)} / {formatDateTime(document.createdAt)}
               </div>
             </div>
           ))

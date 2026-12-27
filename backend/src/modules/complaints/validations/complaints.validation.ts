@@ -28,7 +28,7 @@ export const listComplaintQueueSchema = z.object({
   query: z.object({
     ...paginationQuerySchema,
     eventId: z.string().cuid().optional(),
-    state: z.union([z.nativeEnum(ComplaintState), z.enum(["OPEN", "ALL"])]).optional(),
+    state: z.union([z.nativeEnum(ComplaintState), z.enum(["OPEN", "MINE", "ALL"])]).optional(),
     search: z.string().trim().min(1).max(200).optional(),
   }),
 });

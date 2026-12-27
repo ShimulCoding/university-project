@@ -10,12 +10,13 @@ import {
   assertSystemAdminOrEventRole,
   scopeEventFilters,
 } from "../../../utils/event-scope";
+import { sanitizeOptionalText } from "../../../utils/text-utils";
 import { buildPaginationResult, getPaginationOptions } from "../../../utils/pagination";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
 import { eventsRepository } from "../../events/repositories/events.repository";
 import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
-import { mapBudget } from "../budgets.mappers";
+import { mapBudget, type BudgetWithContext } from "../budgets.mappers";
 import { budgetsRepository } from "../repositories/budgets.repository";
 import type {
   BudgetFilters,
@@ -39,17 +40,14 @@ const budgetManagementRoles = [
 
 const budgetApprovalRoles = [RoleCode.ORGANIZATIONAL_APPROVER] as RoleCode[];
 
-type BudgetApprovalLookup = Map<
-  string,
-  {
-    approvedAt: Date;
-    approvedBy: {
-      id: string;
-      fullName: string;
-      email: string;
-    } | null;
-  }
->;
+type BudgetDecision = {
+  state: "APPROVED" | "REVISED";
+  comment: string | null;
+  decidedAt: Date;
+  decidedBy: { id: string; fullName: string; email: string } | null;
+};
+/** The Approver's last decision per budget. */
+type BudgetDecisionLookup = Map<string, BudgetDecision>;
 
 const allowedBudgetStateTransitions: Record<BudgetState, BudgetState[]> = {
   [BudgetState.DRAFT]: [BudgetState.SUBMITTED],
@@ -130,68 +128,37 @@ function assertBudgetStateTransition(currentState: BudgetState, nextState: Budge
   }
 }
 
-function isApprovalStateChange(context: unknown) {
-  return (
-    typeof context === "object" &&
-    context !== null &&
-    "nextState" in context &&
-    (context as { nextState?: unknown }).nextState === BudgetState.APPROVED
-  );
+/** Decisions live in the audit log, written in the same transaction as the new state. */
+function readDecision(context: unknown): Pick<BudgetDecision, "state" | "comment"> | null {
+  if (typeof context !== "object" || context === null) return null;
+  const { nextState, comment } = context as { nextState?: unknown; comment?: unknown };
+  if (nextState !== BudgetState.APPROVED && nextState !== BudgetState.REVISED) return null;
+  return { state: nextState, comment: typeof comment === "string" ? comment : null };
 }
 
-async function getBudgetApprovalLookup(budgetIds: string[]) {
-  if (budgetIds.length === 0) {
-    return new Map() as BudgetApprovalLookup;
-  }
-
+async function getBudgetDecisions(budgetIds: string[]): Promise<BudgetDecisionLookup> {
+  const lookup: BudgetDecisionLookup = new Map();
+  if (budgetIds.length === 0) return lookup;
   const logs = await prisma.auditLog.findMany({
-    where: {
-      action: "budgets.update_state",
-      entityType: "Budget",
-      entityId: {
-        in: budgetIds,
-      },
-    },
-    include: {
-      actor: {
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-        },
-      },
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
+    where: { action: "budgets.update_state", entityType: "Budget", entityId: { in: budgetIds } },
+    select: { entityId: true, context: true, createdAt: true, actor: { select: { id: true, fullName: true, email: true } } },
+    orderBy: { createdAt: "desc" },
   });
-
-  return logs.reduce<BudgetApprovalLookup>((lookup, log) => {
-    if (!lookup.has(log.entityId) && isApprovalStateChange(log.context)) {
-      lookup.set(log.entityId, {
-        approvedAt: log.createdAt,
-        approvedBy: log.actor ?? null,
-      });
-    }
-
-    return lookup;
-  }, new Map());
+  for (const log of logs) {
+    const decision = readDecision(log.context);
+    if (decision && !lookup.has(log.entityId)) lookup.set(log.entityId, { ...decision, decidedAt: log.createdAt, decidedBy: log.actor });
+  }
+  return lookup;
 }
 
-function mapBudgetWithApproval(
-  budget: Awaited<ReturnType<typeof budgetsRepository.findById>>,
-  approvalLookup: BudgetApprovalLookup,
-) {
-  if (!budget) {
-    return null;
-  }
-
-  const approval = approvalLookup.get(budget.id);
-
+function mapBudgetWithDecision(budget: BudgetWithContext, decisions: BudgetDecisionLookup) {
+  const decision = decisions.get(budget.id) ?? null;
+  const approval = decision?.state === BudgetState.APPROVED ? decision : null;
   return {
     ...mapBudget(budget),
-    approvedBy: approval?.approvedBy ?? null,
-    approvedAt: approval?.approvedAt ?? null,
+    decision,
+    approvedBy: approval?.decidedBy ?? null,
+    approvedAt: approval?.decidedAt ?? null,
   };
 }
 
@@ -205,10 +172,10 @@ export const budgetsService = {
       budgetsRepository.listBudgets(scopedFilters, paginationOptions),
       budgetsRepository.countBudgets(scopedFilters),
     ]);
-    const approvalLookup = await getBudgetApprovalLookup(budgets.map((budget) => budget.id));
+    const decisions = await getBudgetDecisions(budgets.map((budget) => budget.id));
 
     return {
-      budgets: budgets.map((budget) => mapBudgetWithApproval(budget, approvalLookup)!),
+      budgets: budgets.map((budget) => mapBudgetWithDecision(budget, decisions)),
       pagination: buildPaginationResult(paginationOptions, totalItems),
     };
   },
@@ -224,9 +191,7 @@ export const budgetsService = {
 
     assertBudgetReadPermissions(viewer, budget.eventId);
 
-    const approvalLookup = await getBudgetApprovalLookup([budget.id]);
-
-    return mapBudgetWithApproval(budget, approvalLookup);
+    return mapBudgetWithDecision(budget, await getBudgetDecisions([budget.id]));
   },
 
   async createBudget(
@@ -284,31 +249,17 @@ export const budgetsService = {
       if (!latestBudget || latestBudget.id !== budget.id) {
         throw new AppError(409, "Only the latest budget version can be revised.");
       }
-      const staledAt = new Date();
-      const staleReason = `Active budget version ${budget.id} was revised; reconciliation must be regenerated.`;
-      const { newBudget, staleReportCount } = await (async () => {
-        await budgetsRepository.markBudgetRevised(budget.id, tx);
-        const revisedBudget = await budgetsRepository.createBudget({
-          eventId: budget.eventId,
-          version: budget.version + 1,
-          title: sanitizeNullableTitle(input.title) ?? budget.title ?? undefined,
-          state: getDraftOrSubmittedState(input.submit),
-          totalAmount: calculateBudgetTotal(input.items),
-          createdById: actor.id,
-          items: input.items,
-        }, tx);
-        const staleResult = budget.isActive
-          ? await reconciliationRepository.markReportsStaleForEvent({
-            eventId: budget.eventId,
-            reason: staleReason,
-            staledAt,
-          }, tx)
-          : { count: 0 };
-        return {
-          newBudget: revisedBudget,
-          staleReportCount: staleResult.count,
-        };
-      })();
+      // An approved budget stays in force until the Approver accepts the new version.
+      if (budget.state !== BudgetState.APPROVED) await budgetsRepository.markBudgetRevised(budget.id, tx);
+      const newBudget = await budgetsRepository.createBudget({
+        eventId: budget.eventId,
+        version: budget.version + 1,
+        title: sanitizeNullableTitle(input.title) ?? budget.title ?? undefined,
+        state: getDraftOrSubmittedState(input.submit),
+        totalAmount: calculateBudgetTotal(input.items),
+        createdById: actor.id,
+        items: input.items,
+      }, tx);
       await auditService.record({
         actorId: actor.id,
         action: "budgets.revise",
@@ -320,7 +271,6 @@ export const budgetsService = {
           previousBudgetId: budget.id,
           previousVersion: budget.version,
           nextVersion: newBudget.version,
-          staleReconciliationReports: staleReportCount,
         },
         ...auditMetadata,
       }, tx);
@@ -353,7 +303,7 @@ export const budgetsService = {
         throw new AppError(409, "Self-approval is not allowed for budget versions.");
       }
       const staledAt = new Date();
-      const staleReason = `Active budget changed to version ${budget.version}; reconciliation must be regenerated.`;
+      const staleReason = `Version ${budget.version} of the budget was approved.`;
       const { updatedBudget, staleReportCount } = input.state === BudgetState.APPROVED
         ? await (async () => {
           const approvedBudget = await budgetsRepository.updateBudgetState(budgetId, input.state, tx);
@@ -388,6 +338,7 @@ export const budgetsService = {
           eventId: updatedBudget.event.id,
           previousState: budget.state,
           nextState: updatedBudget.state,
+          comment: sanitizeOptionalText(input.comment) ?? null,
           autoActivated: input.state === BudgetState.APPROVED,
           staleReconciliationReports: staleReportCount,
         },
@@ -415,7 +366,7 @@ export const budgetsService = {
         return mapBudget(budget);
       }
       const staledAt = new Date();
-      const staleReason = `Active budget changed to version ${budget.version}; reconciliation must be regenerated.`;
+      const staleReason = `Version ${budget.version} of the budget was approved.`;
       const { activatedBudget, staleReportCount } = await (async () => {
         await budgetsRepository.deactivateEventBudgets(budget.eventId, tx);
         const nextActiveBudget = await budgetsRepository.activateBudget(budgetId, tx);

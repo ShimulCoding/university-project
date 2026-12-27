@@ -13,6 +13,7 @@
     "verify:event-workspaces": "tsx scripts/verify-event-workspaces.ts",
     "verify:project-audit": "tsx scripts/verify-project-audit.ts",
     "verify:concurrent-signup": "tsx scripts/verify-concurrent-signup.ts",
+    "verify:registration-authority": "tsx scripts/verify-registration-authority.ts",
     "verify:security-logging": "tsx scripts/verify-security-logging.ts",
     "verify:security-cors": "tsx scripts/verify-security-cors.ts",
     "verify:security-seed": "tsx scripts/verify-security-seed.ts",

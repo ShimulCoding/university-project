@@ -35,16 +35,22 @@ async function assertActorStillCurrent(tx: Prisma.TransactionClient, actor: Pick
 // event's row. The row lock comes first and READ COMMITTED gives every later
 // statement a fresh snapshot, so each registration sees all committed ones:
 // capacity and duplicate checks stay exact, and a rush of students no longer
-// cancels each other with serialization failures. The session and actor checks
-// of governanceTransaction run in the same transaction. A missing event locks
-// nothing and the action reports it.
+// cancels each other with serialization failures. NO KEY UPDATE is enough for
+// that and does not block rows that only reference the event (audit entries).
+// A missing event locks nothing and the action reports it.
+//
+// The student's account and live sessions are then share-locked, so a suspension
+// or sign-out either commits first (and the checks below refuse) or waits until
+// this registration is done. Order is always event, account, sessions.
 export async function eventRegistrationTransaction<T>(
   eventId: string,
   action: (tx: Prisma.TransactionClient) => Promise<T>,
   actor: Pick<AuthenticatedUser, "id" | "roles" | "eventRoles">,
 ): Promise<T> {
   return transactionWithRetries(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${eventId} FOR NO KEY UPDATE`;
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${actor.id} FOR SHARE`;
+    await tx.$queryRaw`SELECT 1 FROM "RefreshToken" WHERE "userId" = ${actor.id} AND "revokedAt" IS NULL ORDER BY "id" FOR SHARE`;
     await assertCurrentRequestSession(tx, actor.id);
     await assertActorStillCurrent(tx, actor);
     return action(tx);

@@ -62,6 +62,7 @@ export const cashAdvanceInclude = {
   event: { select: { status: true } },
   expenseRequest: { select: { category: true } },
   lines: {
+    where: { removedAt: null },
     include: { documents: { select: paymentDocumentSelect } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   },

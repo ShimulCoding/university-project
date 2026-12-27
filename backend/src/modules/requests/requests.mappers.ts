@@ -96,6 +96,7 @@ export const expenseRequestDetailInclude = Prisma.validator<Prisma.ExpenseReques
     select: { id: true, state: true, vendor: { select: { legalName: true } } },
   },
   quotations: {
+    where: { removedAt: null },
     select: {
       id: true,
       supplierName: true,

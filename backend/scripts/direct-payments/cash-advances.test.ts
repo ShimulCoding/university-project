@@ -304,7 +304,7 @@ test("the same receipt file is refused and leaves no upload", async () => {
   assert.equal(await prisma.cashAdvanceLine.count({ where: { cashAdvanceId: advance.id } }), 1);
 });
 
-test("an undrawn receipt can be removed and its file goes with it", async () => {
+test("an undrawn receipt can be removed, stays as history and can be entered again", async () => {
   const team = await createControlledEvent();
   const other = await createControlledEvent();
   const colleague = await createActor("colleague", team.eventId, RoleCode.EVENT_MANAGEMENT_USER);
@@ -320,10 +320,14 @@ test("an undrawn receipt can be removed and its file goes with it", async () => 
   assert.equal((await removeLine(team.admin, lineId)).status, 404);
   assert.equal((await removeLine(team.manager, UNKNOWN_ID)).status, 404);
   assert.equal((await removeLine(team.manager, lineId)).status, 200);
-  assert.equal(storedFileCount(), files, "the stored file is removed");
-  assert.equal(await prisma.cashAdvanceLine.count({ where: { id: lineId } }), 0);
+  assert.equal(storedFileCount(), files + 1, "no evidence file is deleted");
+  const kept = await prisma.cashAdvanceLine.findUniqueOrThrow({ where: { id: lineId }, include: { documents: true } });
+  assert(kept.removedAt && kept.documents.length === 1, "the removed receipt stays as history");
+  assert.equal((await removeLine(team.manager, lineId)).status, 404, "it can only be removed once");
   assert.equal(await prisma.auditLog.count({ where: { action: "cash_advances.remove_line", entityId: lineId } }), 1);
-  assert.equal((await addLine(team.manager, advance.id, { receipt: pdf(file) })).status, 201, "a removed file can be attached again");
+  const again = await addLine(team.manager, advance.id, { receipt: pdf(file) });
+  assert.equal(again.status, 201, "a removed file can be attached again");
+  assert.deepEqual(again.body.cashAdvance.lines.map((line: { id: string }) => line.id === lineId), [false], "the removed receipt is no longer listed");
 });
 
 test("a drawn receipt cannot be removed and lines lock after submit", async () => {

@@ -796,10 +796,13 @@ model ExpenseQuotation {
   amount                 Decimal              @db.Decimal(12, 2)
   selected               Boolean              @default(false)
   createdAt              DateTime             @default(now())
+  /// Taken off the request by its owner. Kept, with its file, as history.
+  removedAt              DateTime?
   expenseRequest         ExpenseRequest       @relation(fields: [expenseRequestId], references: [id], onDelete: Cascade)
   documents              SupportingDocument[]
 
-  @@unique([expenseRequestId, normalizedSupplierName])
+  // One live quotation per supplier: partial unique index in the migration.
+  @@index([expenseRequestId])
 }
 
 model VendorInvoice {
@@ -873,6 +876,8 @@ model CashAdvanceLine {
   state                   CashLineState        @default(SUBMITTED)
   decisionNote            String?
   createdAt               DateTime             @default(now())
+  /// Taken off the advance by its custodian before checking. Kept as history.
+  removedAt               DateTime?
   cashAdvance             CashAdvance          @relation(fields: [cashAdvanceId], references: [id], onDelete: Restrict)
   documents               SupportingDocument[]
   expenseRecord           ExpenseRecord?

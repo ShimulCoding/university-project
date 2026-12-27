@@ -52,7 +52,7 @@ export async function assertNoDirectPaymentCloseBlockers(event: ControlledEvent,
 export async function countPossibleDuplicateReceipts(event: ControlledEvent, db: DbClient): Promise<number> {
   if (!event.directPaymentRequired) return 0;
 
-  const live = { state: { not: CashLineState.REJECTED } };
+  const live = { state: { not: CashLineState.REJECTED }, removedAt: null };
   const own = await db.cashAdvanceLine.findMany({
     where: { ...live, cashAdvance: { eventId: event.id } },
     select: { id: true, normalizedMerchantPhone: true, amount: true, receiptDate: true },

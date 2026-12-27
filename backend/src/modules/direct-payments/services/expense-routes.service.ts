@@ -84,7 +84,7 @@ export async function assertExpenseRequestReadyToSubmit(request: SubmittableRequ
   }
 
   const quotations = await tx.expenseQuotation.findMany({
-    where: { expenseRequestId: request.id },
+    where: { expenseRequestId: request.id, removedAt: null },
     include: { documents: { select: { contentSha256: true } } },
   });
   if (quotations.length === 0) throw new AppError(409, "A vendor request needs at least one quotation.");
@@ -173,11 +173,11 @@ export const expenseRoutesService = {
         const request = await loadOwnedEditableRequest(tx, actor, expenseRequestId);
         const normalizedSupplierName = normalizeName(input.supplierName);
 
-        if (await tx.expenseQuotation.findUnique({ where: { expenseRequestId_normalizedSupplierName: { expenseRequestId, normalizedSupplierName } }, select: { id: true } })) {
+        if (await tx.expenseQuotation.findFirst({ where: { expenseRequestId, normalizedSupplierName, removedAt: null }, select: { id: true } })) {
           throw new AppError(409, "This supplier already has a quotation on this request.");
         }
         // The database index does not cover quotation documents, so compare the file hashes here.
-        if (await tx.supportingDocument.findFirst({ where: { contentSha256: stored.contentSha256, expenseQuotation: { expenseRequestId } }, select: { id: true } })) {
+        if (await tx.supportingDocument.findFirst({ where: { contentSha256: stored.contentSha256, expenseQuotation: { expenseRequestId, removedAt: null } }, select: { id: true } })) {
           throw new AppError(409, "Each quotation needs its own file; this file is already attached to another quotation.");
         }
 
@@ -238,18 +238,19 @@ export const expenseRoutesService = {
   },
 
   async deleteQuotation(actor: AuthenticatedUser, quotationId: string, metadata: AuditMetadata) {
-    const removed = await governanceTransaction(async (tx) => {
-      const quotation = await tx.expenseQuotation.findUnique({
-        where: { id: quotationId },
-        include: { documents: { select: { relativePath: true } }, expenseRequest: { select: { id: true, eventId: true } } },
+    await governanceTransaction(async (tx) => {
+      const quotation = await tx.expenseQuotation.findFirst({
+        where: { id: quotationId, removedAt: null },
+        include: { documents: { select: { id: true, contentSha256: true } }, expenseRequest: { select: { id: true, eventId: true } } },
       });
       if (!quotation || !hasEventScopedRole(actor, quotation.expenseRequest.eventId, [...eventScopedInternalRoles])) {
         throw new AppError(404, "Quotation not found.");
       }
       const request = await loadOwnedEditableRequest(tx, actor, quotation.expenseRequestId);
 
-      // The quotation's document row is deleted with it by the cascade.
-      await tx.expenseQuotation.delete({ where: { id: quotation.id } });
+      // Marked, never deleted: the offer and its file stay as history, and the
+      // live site's database account has no right to delete evidence.
+      await tx.expenseQuotation.update({ where: { id: quotation.id }, data: { removedAt: new Date(), selected: false } });
       await auditService.record({
         actorId: actor.id,
         eventId: request.eventId,
@@ -257,12 +258,10 @@ export const expenseRoutesService = {
         entityType: "ExpenseQuotation",
         entityId: quotation.id,
         summary: `Removed quotation from ${quotation.supplierName}`,
-        context: { expenseRequestId: quotation.expenseRequestId, amount: quotation.amount.toFixed(2), selected: quotation.selected },
+        context: { expenseRequestId: quotation.expenseRequestId, amount: quotation.amount.toFixed(2), selected: quotation.selected, documents: quotation.documents },
         ...metadata,
       }, tx);
-      return quotation.documents;
     }, actor);
-    await cleanupStoredUploads(removed);
   },
 
   // Ends an approved request that will not be spent in full, so it no longer holds the event open:

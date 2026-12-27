@@ -317,7 +317,7 @@ export const cashAdvancesService = {
   },
 
   async removeLine(actor: AuthenticatedUser, lineId: string, metadata: AuditMetadata) {
-    const removed = await governanceTransaction(async (tx) => {
+    await governanceTransaction(async (tx) => {
       const { advance, line } = await loadLineAdvance(tx, actor, lineId);
       assertCustodian(actor, advance);
       assertBooksOpen(advance.event);
@@ -326,10 +326,13 @@ export const cashAdvancesService = {
 
       const documents = await tx.supportingDocument.findMany({
         where: { cashAdvanceLineId: line.id },
-        select: { id: true, relativePath: true, contentSha256: true },
+        select: { id: true, contentSha256: true },
       });
-      await tx.supportingDocument.deleteMany({ where: { cashAdvanceLineId: line.id } });
-      await tx.cashAdvanceLine.delete({ where: { id: line.id } });
+      // Marked, never deleted. Clearing the fingerprint and the mark release the
+      // file and the receipt number, so a corrected line can use them again; the
+      // audit entry keeps the original fingerprint.
+      await tx.supportingDocument.updateMany({ where: { cashAdvanceLineId: line.id }, data: { contentSha256: null } });
+      await tx.cashAdvanceLine.update({ where: { id: line.id }, data: { removedAt: new Date() } });
       await auditService.record({
         actorId: actor.id,
         eventId: advance.eventId,
@@ -344,9 +347,7 @@ export const cashAdvancesService = {
         },
         ...metadata,
       }, tx);
-      return documents;
     }, actor);
-    await cleanupStoredUploads(removed);
   },
 
   async submit(actor: AuthenticatedUser, cashAdvanceId: string, metadata: AuditMetadata) {

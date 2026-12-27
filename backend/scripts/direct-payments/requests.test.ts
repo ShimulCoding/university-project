@@ -202,9 +202,12 @@ test("the requester alone can edit quotations", async () => {
   assert.equal((await api(other.manager, "PATCH", `/direct-payments/expense-requests/${id}/route`, { route: "CASH_ADVANCE" })).status, 404);
   const before = storedFileCount();
   assert.equal((await api(team.manager, "DELETE", `/direct-payments/quotations/${quotationId}`)).status, 200);
-  assert.equal(await prisma.expenseQuotation.count({ where: { id: quotationId } }), 0);
-  assert.equal(await prisma.supportingDocument.count({ where: { expenseQuotationId: quotationId } }), 0);
-  assert.equal(storedFileCount(), before - 1, "the stored file is removed with its quotation");
+  const kept = await prisma.expenseQuotation.findUniqueOrThrow({ where: { id: quotationId }, include: { documents: true } });
+  assert(kept.removedAt && !kept.selected && kept.documents.length === 1, "a removed quotation and its file stay as history");
+  assert.equal(storedFileCount(), before, "no evidence file is deleted");
+  assert.equal((await api(team.manager, "DELETE", `/direct-payments/quotations/${quotationId}`)).status, 404, "it can only be removed once");
+  assert.equal((await quote(team, id, "Alpha", "1000.00", true)).status, 201, "the same supplier can be quoted again");
+  assert.equal(await prisma.expenseQuotation.count({ where: { expenseRequestId: id, removedAt: null } }), 1);
 });
 
 test("an approved request cannot change vendor or amount", async () => {

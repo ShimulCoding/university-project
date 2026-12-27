@@ -4,9 +4,10 @@ import { AccountStatus, RoleCode } from "@prisma/client";
 import { env } from "../../../config/env";
 import { mailer } from "../../../config/mailer";
 import type { DbClient } from "../../../types/database";
-import type { AuthenticatedSession } from "../../../types/auth";
+import type { AuthenticatedSession, AuthenticatedUser } from "../../../types/auth";
 import { AppError } from "../../../utils/app-error";
 import { hashValue } from "../../../utils/hash";
+import { createPasswordLink, INVITATION_LINK_MS, RESET_LINK_MS } from "./password-links";
 import { normalizeEmail } from "../../../utils/normalize-email";
 import { hashPassword } from "../../../utils/password";
 import { verifyRefreshToken } from "../../../utils/tokens";
@@ -17,10 +18,12 @@ import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
 import { rolesRepository } from "../../roles/repositories/roles.repository";
 import { studentRosterService } from "../../student-roster/student-roster.service";
-import { mapUserProfile } from "../../users/users.mappers";
+import { notificationsService } from "../../notifications/notifications.service";
+import { hasAuthenticator, mapUserProfile } from "../../users/users.mappers";
 import { usersRepository } from "../../users/repositories/users.repository";
 import type {
   AuthSessionResult,
+  ChangePasswordInput,
   LoginResult,
   EventTeamLoginInput,
   ForgotPasswordInput,
@@ -33,7 +36,9 @@ import { authRepository } from "../repositories/auth.repository";
 import { assertPasswordBudget, verifyAccountPassword } from "./password-security";
 
 const passwordResetRequestMessage =
-  "If the details are correct, a password reset link has been sent to your email.";
+  "If there is an account with this email address, we have sent it a link to choose a new password. It works for one hour. Also look in the spam folder.";
+/** Per account and hour, so nobody can flood another person's mailbox. */
+const MAX_RESET_REQUESTS = 3;
 
 type LoginUser = NonNullable<Awaited<ReturnType<typeof usersRepository.findById>>>;
 
@@ -47,6 +52,27 @@ async function currentLoginUser(verified: LoginUser, db: DbClient, message: stri
     throw new AppError(403, "This account is not active.");
   }
   return user;
+}
+
+/** Checks inside the transaction that the person who typed the password still holds this same sign-in. */
+async function requireSameSession(session: AuthenticatedSession, verified: LoginUser, db: DbClient) {
+  await assertPasswordBudget(session.userId, db);
+  const user = await usersRepository.findById(session.userId, db);
+  const boundSession = await db.refreshToken.findUnique({ where: { id: session.sessionId } });
+  if (!user || user.status !== AccountStatus.ACTIVE || user.passwordHash !== verified.passwordHash ||
+      user.sessionVersion !== session.sessionVersion || !boundSession || boundSession.userId !== user.id ||
+      boundSession.revokedAt || boundSession.expiresAt <= new Date() ||
+      (requiresPrivilegedMfa(user) && (!hasAuthenticator(user) || !hasCurrentMfaAssurance(boundSession.mfaVerifiedAt)))) {
+    throw new AppError(403, "Sign in again before you change this.");
+  }
+  return { user, boundSession };
+}
+
+/** Ends every sign-in and every unfinished one. The caller also raises the session version. */
+async function endOpenSignIns(userId: string, db: DbClient) {
+  await authRepository.revokeActiveRefreshTokensForUser(userId, db);
+  await authRepository.invalidatePasswordResetTokensForUser(userId, db);
+  await db.mfaChallenge.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date(), pendingEncryptedSecret: null } });
 }
 
 // In-memory flag: once bootstrap has been attempted and users exist, skip the
@@ -204,7 +230,7 @@ export const authService = {
       const user = await currentLoginUser(verified, tx, message);
       const isSystemAdmin = user.roles.some((assignment) => assignment.role.code === RoleCode.SYSTEM_ADMIN);
       if (!isSystemAdmin) {
-        throw new AppError(403, "This sign-in is reserved for the System Admin. Use the sign-in link for your assigned event.");
+        throw new AppError(403, "Only the System Admin signs in here. Event teams use the event team sign-in.");
       }
       return mfaService.beginChallenge(user, "system", undefined, auditMetadata, tx);
     });
@@ -218,72 +244,54 @@ export const authService = {
     const verified = await verifyAccountPassword(await usersRepository.findByEmail(normalizeEmail(input.email)), input.password, message, auditMetadata);
     return sessionTransaction(async (tx) => {
       const user = await currentLoginUser(verified, tx, message);
-      const event = await tx.event.findFirst({
-        where: {
-          OR: [{ id: input.eventLookupKey }, { slug: input.eventLookupKey }],
-        },
-        select: {
-          id: true,
-          title: true,
-          slug: true,
-        },
-      });
-      if (!event) {
+      const key = input.eventLookupKey;
+      const event = key ? await tx.event.findFirst({ where: { OR: [{ id: key }, { slug: key }] }, select: { id: true } }) : null;
+      if (key && !event) {
         throw new AppError(404, "Event not found.");
       }
-      const hasActiveEventAssignment = user.eventTeamMemberships.some((membership) => membership.eventId === event.id &&
-        eventScopedInternalRoles.some((roleCode) => roleCode === membership.roleCode));
       if (user.roles.some((assignment) => assignment.role.code === RoleCode.SYSTEM_ADMIN)) {
         throw new AppError(403, "System Admin accounts must use the System Admin sign-in.");
       }
-      if (!hasActiveEventAssignment) {
-        throw new AppError(403, "This account is not assigned to the selected event.");
+      // Without a chosen event, a role on any event is enough: "My events" lists them.
+      const isOnTeam = user.eventTeamMemberships.some((membership) => (!event || membership.eventId === event.id) &&
+        eventScopedInternalRoles.some((roleCode) => roleCode === membership.roleCode));
+      if (!isOnTeam) {
+        throw new AppError(403, event
+          ? "This account is not on the team of this event. Ask the System Admin to add you."
+          : "This account is not on an event team. Ask the System Admin to add you.");
       }
-      return mfaService.beginChallenge(user, "event", event.id, auditMetadata, tx);
+      return mfaService.beginChallenge(user, "event", event?.id, auditMetadata, tx);
     });
   },
 
   async forgotPassword(input: ForgotPasswordInput, auditMetadata?: AuditMetadata) {
-    const user = await usersRepository.findByStudentId(input.studentId.trim());
-    const normalizedInputEmail = normalizeEmail(input.email);
-
-    if (
-      !user ||
-      user.email !== normalizedInputEmail ||
-      user.status !== AccountStatus.ACTIVE
-    ) {
-      return { message: passwordResetRequestMessage };
-    }
-
-    // Generate token
-    const { randomBytes } = await import("crypto");
-    const rawToken = randomBytes(32).toString("hex");
-    const tokenHash = hashValue(rawToken);
-
-    // Set expiry to 1 hour from now
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
-
-    const resetLink = new URL("/reset-password", env.corsOrigins[0]);
-    // Fragments stay in the browser; request URLs and proxy/framework URL logs
-    // must not carry newly issued recovery capabilities.
-    resetLink.hash = new URLSearchParams({ token: rawToken }).toString();
+    const email = normalizeEmail(input.email);
+    const studentId = input.studentId?.trim();
+    const findAccount = async (db?: DbClient) => {
+      const user = await usersRepository.findByEmail(email, db);
+      return user?.status === AccountStatus.ACTIVE && (!studentId || user.studentId === studentId) ? user : null;
+    };
+    if (!(await findAccount())) return { message: passwordResetRequestMessage };
 
     try {
-      const created = await governanceTransaction(async (tx) => {
-        const currentUser = await usersRepository.findByStudentId(input.studentId.trim(), tx);
-        if (!currentUser || currentUser.id !== user.id || currentUser.email !== normalizedInputEmail || currentUser.status !== AccountStatus.ACTIVE) return false;
-        await authRepository.createPasswordResetToken({ userId: user.id, tokenHash, expiresAt }, tx);
+      const message = await governanceTransaction(async (tx) => {
+        const user = await findAccount(tx);
+        if (!user) return null;
+        const action = "auth.forgot_password_request";
+        const recent = await tx.auditLog.count({ where: { actorId: user.id, action, createdAt: { gt: new Date(Date.now() - 60 * 60 * 1000) } } });
+        if (recent >= MAX_RESET_REQUESTS) return null;
+        const { link } = await createPasswordLink(user.id, RESET_LINK_MS, tx);
         await auditService.record({
           actorId: user.id,
-          action: "auth.forgot_password_request",
+          action,
           entityType: "User",
           entityId: user.id,
-          summary: `Password reset requested for Student ID ${input.studentId}`,
+          summary: "Asked for a link to choose a new password",
           ...auditMetadata,
         }, tx);
-        return true;
+        return { to: user.email, link };
       });
-      if (created) void mailer.sendPasswordResetEmail(user.email, resetLink.toString()).catch(() => {
+      if (message) void mailer.sendPasswordResetEmail(message.to, message.link).catch(() => {
         console.error("Password recovery email delivery failed.");
       });
     } catch {
@@ -308,15 +316,20 @@ export const authService = {
         throw new AppError(400, "This reset token has expired.");
       }
       const newPasswordHash = await hashPassword(input.newPassword);
-      await (async () => {
-        const consumedToken = await authRepository.consumeActivePasswordResetToken(tokenRecord.id, tx);
-        if (consumedToken.count !== 1) {
-          throw new AppError(400, "This reset token has already been used or expired.");
-        }
-        await usersRepository.updatePassword(tokenRecord.userId, newPasswordHash, tx);
-        await authRepository.invalidatePasswordResetTokensForUser(tokenRecord.userId, tx);
-        await authRepository.revokeActiveRefreshTokensForUser(tokenRecord.userId, tx);
-      })();
+      const consumedToken = await authRepository.consumeActivePasswordResetToken(tokenRecord.id, tx);
+      if (consumedToken.count !== 1) {
+        throw new AppError(400, "This reset token has already been used or expired.");
+      }
+      const user = await usersRepository.updatePassword(tokenRecord.userId, newPasswordHash, tx);
+      const { sessionVersion } = user;
+      await authRepository.invalidatePasswordResetTokensForUser(tokenRecord.userId, tx);
+      await authRepository.revokeActiveRefreshTokensForUser(tokenRecord.userId, tx);
+      // New team members get a password link and an authenticator code together.
+      // Choosing the password must not spoil the code they already hold.
+      await tx.mfaEnrollmentGrant.updateMany({
+        where: { userId: tokenRecord.userId, usedAt: null, revokedAt: null, sessionVersion: sessionVersion - 1 },
+        data: { sessionVersion },
+      });
       await auditService.record({
         actorId: tokenRecord.userId,
         action: "auth.reset_password",
@@ -325,7 +338,8 @@ export const authService = {
         summary: `Password reset completed using token`,
         ...auditMetadata,
       }, tx);
-      return { message: "Password has been reset successfully. You can now sign in with your new password." };
+      const signInPath = user.roles.some(({ role }) => role.code === RoleCode.SYSTEM_ADMIN) ? "/dashboard" : user.studentId ? "/my" : "/dashboard/my-events";
+      return { message: "Your password is saved. You can sign in with it now.", signInPath };
     });
   },
 
@@ -438,17 +452,9 @@ export const authService = {
 
   async updateEmail(session: AuthenticatedSession, newEmail: string, currentPassword: string, auditMetadata?: AuditMetadata) {
     const verified = await verifyAccountPassword(await usersRepository.findById(session.userId), currentPassword, "The current password is incorrect.", auditMetadata, 403);
-    return governanceTransaction(async (tx) => {
+    const updated = await governanceTransaction(async (tx) => {
       const userId = session.userId;
-      await assertPasswordBudget(userId, tx);
-      const user = await usersRepository.findById(userId, tx);
-      const boundSession = await tx.refreshToken.findUnique({ where: { id: session.sessionId } });
-      if (!user || user.status !== AccountStatus.ACTIVE || user.passwordHash !== verified.passwordHash ||
-          user.sessionVersion !== session.sessionVersion || !boundSession || boundSession.userId !== userId ||
-          boundSession.revokedAt || boundSession.expiresAt <= new Date() ||
-          (requiresPrivilegedMfa(user) && (!user.mfaFactor || !hasCurrentMfaAssurance(boundSession.mfaVerifiedAt)))) {
-        throw new AppError(403, "Sign in again before changing the recovery email.");
-      }
+      await requireSameSession(session, verified, tx);
       const email = normalizeEmail(newEmail);
       const existingUser = await usersRepository.findByEmail(email, tx);
       if (existingUser && existingUser.id !== userId) {
@@ -456,9 +462,7 @@ export const authService = {
       }
       const updatedUser = await usersRepository.updateEmail(userId, email, tx);
       await tx.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } });
-      await authRepository.revokeActiveRefreshTokensForUser(userId, tx);
-      await authRepository.invalidatePasswordResetTokensForUser(userId, tx);
-      await tx.mfaChallenge.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date(), pendingEncryptedSecret: null } });
+      await endOpenSignIns(userId, tx);
       await tx.mfaEnrollmentGrant.updateMany({ where: { userId, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
       await auditService.record({
         actorId: userId,
@@ -470,5 +474,61 @@ export const authService = {
       }, tx);
       return mapUserProfile(updatedUser);
     });
+    // To the old address: its owner has to notice if somebody else did this.
+    notificationsService.accountChanged(verified.email, "email");
+    return updated;
+  },
+
+  /** The person stays signed in here; every other device is signed out. */
+  async changePassword(session: AuthenticatedSession, input: ChangePasswordInput, auditMetadata?: AuditMetadata): Promise<AuthSessionResult> {
+    const { userId } = session;
+    const verified = await verifyAccountPassword(await usersRepository.findById(userId), input.currentPassword, "The current password is incorrect.", auditMetadata, 403);
+    if (input.newPassword === input.currentPassword) {
+      throw new AppError(400, "The new password is the same as the current one. Choose another.");
+    }
+    const passwordHash = await hashPassword(input.newPassword);
+    const result = await governanceTransaction(async (tx) => {
+      const { boundSession } = await requireSameSession(session, verified, tx);
+      const user = await usersRepository.updatePassword(userId, passwordHash, tx);
+      await endOpenSignIns(userId, tx);
+      const tokens = await issueSession(userId, auditMetadata, tx, boundSession.mfaVerifiedAt);
+      await auditService.record({
+        actorId: userId,
+        action: "auth.change_password",
+        entityType: "User",
+        entityId: userId,
+        summary: "Changed the own password",
+        ...auditMetadata,
+      }, tx);
+      return { user: mapUserProfile(user), ...tokens };
+    });
+    notificationsService.accountChanged(verified.email, "password");
+    return result;
+  },
+
+  /** For somebody who cannot get in and whose identity the System Admin has checked. */
+  async issuePasswordLink(actor: AuthenticatedUser, userId: string, currentPassword: string, auditMetadata?: AuditMetadata) {
+    if (userId === actor.id) throw new AppError(400, "Change your own password under My account.");
+    const issuer = await verifyAccountPassword(await usersRepository.findById(actor.id), currentPassword, "Your current password is incorrect.", auditMetadata, 403);
+    const { user, ...passwordLink } = await governanceTransaction(async (tx) => {
+      await assertPasswordBudget(actor.id, tx);
+      const currentIssuer = await usersRepository.findById(actor.id, tx);
+      if (currentIssuer?.passwordHash !== issuer.passwordHash) throw new AppError(403, "Sign in again before you change this.");
+      const user = await usersRepository.findById(userId, tx);
+      if (!user) throw new AppError(404, "User not found.");
+      if (user.status !== AccountStatus.ACTIVE) throw new AppError(409, "This account cannot sign in. Make it active first.");
+      await authRepository.invalidatePasswordResetTokensForUser(userId, tx);
+      const passwordLink = await createPasswordLink(userId, INVITATION_LINK_MS, tx);
+      await auditService.record({
+        actorId: actor.id,
+        action: "auth.password_link",
+        entityType: "User",
+        entityId: userId,
+        summary: `Made a link for a new password for ${user.email} after checking the person's identity`,
+        ...auditMetadata,
+      }, tx);
+      return { user, ...passwordLink };
+    }, actor);
+    return { ...passwordLink, emailed: notificationsService.passwordLink(user.email, passwordLink.link) };
   },
 };

@@ -43,12 +43,13 @@ export function EventDashboardHeader({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <span
-          className="max-w-[160px] truncate text-xs text-muted-foreground"
-          title={user.email}
+        <Link
+          href="/account"
+          title="My account"
+          className="focus-ring flex min-h-11 max-w-[160px] items-center rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground"
         >
-          {user.fullName}
-        </span>
+          <span className="truncate">{user.fullName}</span>
+        </Link>
         {event.status === "DRAFT" || event.status === "ARCHIVED" ? null : (
           <Link
             className="focus-ring flex min-h-11 items-center gap-1 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground"

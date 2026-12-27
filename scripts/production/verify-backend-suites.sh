@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 docker info >/dev/null 2>&1 || systemctl start containerd.service docker.service
-[ $# -gt 0 ] || set -- verify-concurrent-signup verify-concurrent-refresh verify-registration-authority verify-student-roster verify-student-tools verify-event-operations verify-complaints verify-event-work verify-project-audit verify-governance-closure-slice verify-finance-workflow-slice verify-events-payments-slice verify-event-scope verify-event-workspaces
+[ $# -gt 0 ] || set -- verify-concurrent-signup verify-concurrent-refresh verify-registration-authority verify-student-roster verify-student-tools verify-event-operations verify-complaints verify-event-work verify-accounts verify-security-mfa verify-security-email verify-project-audit verify-governance-closure-slice verify-finance-workflow-slice verify-events-payments-slice verify-event-scope verify-event-workspaces
 
 PG=mu-verify-pg
 PG_IMAGE=postgres@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
@@ -41,11 +41,11 @@ run_suite() { # index suite
   admin -d "$db" -v database_name="$db" -v runtime_role="${db}_runtime" -v migration_role="${db}_migration" \
     -v operator_role=mu_verify_admin -v reviewed_policy=2026-10-12-column-grants-v1 < docs/security-runtime-grants.sql >/dev/null
   printf "ALTER ROLE %s_runtime PASSWORD '%s';\n" "$db" "$rt" | admin -d "$db" >/dev/null
-  # The live server creates the role catalog at startup; this suite expects it.
+  # The live server creates the role catalog at startup; these suites expect it.
   # The others start from an empty catalog on purpose (first sign-ups on a new site).
-  if [ "$2" = verify-event-workspaces ]; then
-    printf 'INSERT INTO "Role" (id, code, name, "isSystem", "updatedAt") SELECT %s || code, code::"RoleCode", code, true, now() FROM unnest(enum_range(NULL::"RoleCode")::text[]) AS code;\n' "'catalog-'" | admin -d "$db"
-  fi
+  case "$2" in verify-event-workspaces | verify-security-mfa | verify-security-email)
+    printf 'INSERT INTO "Role" (id, code, name, "isSystem", "updatedAt") SELECT %s || code, code::"RoleCode", code, true, now() FROM unnest(enum_range(NULL::"RoleCode")::text[]) AS code;\n' "'catalog-'" | admin -d "$db" ;;
+  esac
   docker run --rm --network "container:$PG" -w /app/backend \
     -v "${SCRIPTS_DIR:-$PWD/backend/scripts}:/app/backend/scripts:ro" --tmpfs /tmp/uploads \
     -e NODE_ENV=test -e PORT=4000 -e FRONTEND_URL=http://localhost:3000 -e UPLOADS_ROOT=/tmp/uploads \

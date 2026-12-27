@@ -66,11 +66,5 @@ router.patch(
   validateRequest(updateBudgetStateSchema),
   asyncHandler(budgetsController.updateBudgetState),
 );
-router.post(
-  "/:budgetId/activate",
-  authorizeEventScoped([RoleCode.SYSTEM_ADMIN, RoleCode.EVENT_ADMIN, RoleCode.EVENT_MANAGEMENT_USER]),
-  validateRequest(budgetIdParamSchema),
-  asyncHandler(budgetsController.activateBudget),
-);
 
 export { router as budgetsRouter };

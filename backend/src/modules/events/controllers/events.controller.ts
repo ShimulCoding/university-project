@@ -32,13 +32,7 @@ export const eventsController = {
   },
 
   async createEvent(request: Request, response: Response) {
-    const event = await eventsService.createEvent(
-      request.auth!.user,
-      request.body,
-      getRequestMetadata(request),
-    );
-
-    response.status(201).json({ event });
+    response.status(201).json(await eventsService.createEvent(request.auth!.user, request.body, getRequestMetadata(request)));
   },
 
   async updateEvent(request: Request, response: Response) {
@@ -53,14 +47,12 @@ export const eventsController = {
   },
 
   async assignEventTeamMember(request: Request, response: Response) {
-    const event = await eventsService.assignEventTeamMember(
+    response.status(200).json(await eventsService.assignEventTeamMember(
       request.auth!.user,
       String(request.params.eventLookupKey),
       request.body,
       getRequestMetadata(request),
-    );
-
-    response.status(200).json({ event });
+    ));
   },
 
   async revokeEventTeamMember(request: Request, response: Response) {

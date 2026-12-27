@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, CalendarDays } from "lucide-react";
 
+import { StaffSignIn } from "@/components/auth/staff-sign-in";
+import { AccessLayout } from "@/components/shell/access-layout";
 import { getCurrentUser } from "@/lib/api/student";
 import { getEventWork } from "@/lib/api/workspace";
 import { getAssignedEvents, isSystemAdmin } from "@/lib/access";
@@ -25,7 +27,16 @@ export const dynamic = "force-dynamic";
 
 export default async function MyEventsPage() {
   const user = await getCurrentUser();
-  if (!user || isSystemAdmin(user)) redirect("/dashboard");
+  if (!user) {
+    return (
+      <PublicPageShell>
+        <AccessLayout kind="event" title="A space for your event team." description="Sign in once and see every event you work on, with what waits for you.">
+          <StaffSignIn kind="event" />
+        </AccessLayout>
+      </PublicPageShell>
+    );
+  }
+  if (isSystemAdmin(user)) redirect("/dashboard");
   const events = await Promise.all(getAssignedEvents(user).map(async (event) => ({ ...event, work: await getEventWork(event.slug) })));
 
   return (
@@ -38,7 +49,12 @@ export default async function MyEventsPage() {
         <PageHeader
           title="My events"
           description={`${user.fullName}, these are the events you work on. Open one to see what waits for you.`}
-          action={<LogoutButton redirectTo="/" />}
+          action={
+            <div className="flex flex-wrap gap-3">
+              <Button asChild variant="outline" size="sm"><Link href="/account">My account</Link></Button>
+              <LogoutButton redirectTo="/" />
+            </div>
+          }
         />
         {events.length === 0 ? (
           <StatePanel

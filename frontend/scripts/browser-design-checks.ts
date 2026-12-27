@@ -55,7 +55,7 @@ export async function checkPageDesign(
       1,
       `${label}: exactly one main content landmark is required`,
     );
-    assert(layout.headings <= 1, `${label}: duplicate page headings`);
+    assert.equal(layout.headings, 1, `${label}: a page needs exactly one main heading`);
     assert.equal(
       layout.scrollBehavior,
       "auto",

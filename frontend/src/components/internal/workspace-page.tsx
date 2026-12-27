@@ -25,7 +25,7 @@ export function WorkspaceIntro({ title, children, action }: { title: string; chi
 }
 
 export function NotYourRole({ children }: { children: React.ReactNode }) {
-  return <StatePanel icon={ShieldAlert} tone="warning" title="Not part of your role" description={children} />;
+  return <StatePanel isWholePage icon={ShieldAlert} tone="warning" title="Not part of your role" description={children} />;
 }
 
 export function LoadProblem({ what, error }: { what: string; error: unknown }) {
@@ -33,6 +33,7 @@ export function LoadProblem({ what, error }: { what: string; error: unknown }) {
   if (!(error instanceof ApiError)) console.error(error);
   return (
     <StatePanel
+      isWholePage
       icon={AlertTriangle}
       tone="error"
       title={`${what} could not be loaded`}

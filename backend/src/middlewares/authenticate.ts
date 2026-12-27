@@ -3,7 +3,7 @@ import { AccountStatus } from "@prisma/client";
 
 import { authCookieNames } from "../config/auth";
 import { prisma } from "../config/prisma";
-import { mapUserProfile, userWithActiveRolesInclude } from "../modules/users/users.mappers";
+import { hasAuthenticator, mapUserProfile, userWithActiveRolesInclude } from "../modules/users/users.mappers";
 import { verifyAccessToken } from "../utils/tokens";
 import { hasCurrentMfaAssurance, requiresPrivilegedMfa } from "../modules/auth/services/auth-session";
 import { authenticatedSessionContext } from "../utils/authenticated-session-context";
@@ -58,7 +58,7 @@ async function authenticateRequest(request: Request, response: Response, next: N
       return;
     }
 
-    if (requiresPrivilegedMfa(user) && (!user.mfaFactor || !hasCurrentMfaAssurance(session?.mfaVerifiedAt))) {
+    if (requiresPrivilegedMfa(user) && (!hasAuthenticator(user) || !hasCurrentMfaAssurance(session?.mfaVerifiedAt))) {
       response.status(401).json({ message: "Complete multifactor sign-in to access this account." });
       return;
     }

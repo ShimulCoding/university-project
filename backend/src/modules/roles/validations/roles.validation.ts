@@ -10,12 +10,6 @@ const globalAccountRoleSchema = z
     message: "Event operational roles must be assigned through an event team.",
   });
 
-export const listRolesSchema = z.object({
-  query: z.object({
-    ...paginationQuerySchema,
-  }),
-});
-
 export const assignRoleSchema = z.object({
   body: z.object({
     userId: z.string().cuid(),

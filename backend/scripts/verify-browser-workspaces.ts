@@ -229,6 +229,18 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
     ]) {
       await visit(`/dashboard/events/${fixture.eventSlug}${path}`, text!);
     }
+    // The list of students, with somebody who can be taken off it.
+    const removable = await prisma.registration.create({
+      data: { eventId: fixture.eventId, participantName: "Scope removable student", studentId: "REMOVE-1", email: "removable@example.com", registrationCode: `REMOVE-${fixture.eventSlug}` },
+    });
+    await visit(`/dashboard/events/${fixture.eventSlug}/registrations`, "Scope removable student");
+    const removableRow = page.locator("tr", { hasText: "Scope removable student" });
+    await removableRow.locator("summary").click();
+    await page.getByLabel("Reason for the student").fill("Registered twice by mistake");
+    await page.getByRole("button", { name: "Remove registration", exact: true }).click();
+    await removableRow.waitFor({ state: "detached" });
+    assert.equal((await prisma.registration.findUniqueOrThrow({ where: { id: removable.id } })).cancelReason, "Registered twice by mistake"); checks++;
+
     await setSession(context, fixture.approverCookie);
     await visit(
       `/dashboard/events/${fixture.eventSlug}/approvals`,

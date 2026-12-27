@@ -100,8 +100,8 @@ async function main() {
     const attempt = () => fetch(`${base}/auth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((response) => response.status);
     const attempts: number[] = []; for (let i = 0; i < 61; i++) attempts.push(await attempt());
     check(attempts.slice(0, 60).every((status) => status === 400) && attempts[60] === 429, "One address gets 60 sign-up attempts, then waits");
-    const recovery: number[] = []; for (let i = 0; i < 11; i++) recovery.push(await fetch(`${base}/auth/forgot-password`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((response) => response.status));
-    check(recovery[9] === 400 && recovery[10] === 429, "Password recovery keeps its limit of 10");
+    const recovery: number[] = []; for (let i = 0; i < 31; i++) recovery.push(await fetch(`${base}/auth/forgot-password`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((response) => response.status));
+    check(recovery[29] === 400 && recovery[30] === 429, "One address gets 30 forgotten-password attempts, then waits");
     console.log(`Student roster verification passed (${checks} checks).`);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));

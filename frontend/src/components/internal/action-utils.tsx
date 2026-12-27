@@ -11,7 +11,8 @@ type ActionState = {
   tone: "success" | "error" | null;
 };
 
-export function useActionState() {
+/** `refresh: false` for forms that change nothing on the page around them. */
+export function useActionState({ refresh = true }: { refresh?: boolean } = {}) {
   const [feedback, setFeedback] = useState<ActionState>({
     message: null,
     tone: null,
@@ -39,6 +40,7 @@ export function useActionState() {
       clearFeedback();
       await action();
       setFeedback({ message: successMessage, tone: "success" });
+      if (!refresh && !goTo) return;
       finished.current = { message: successMessage, at: Date.now() };
       startTransition(() => {
         if (goTo) router.push(goTo);

@@ -5,7 +5,7 @@ import { verifyRefreshToken } from "../utils/tokens";
 import { authCookieNames } from "./auth";
 
 /**
- * Strict rate limiter for sensitive auth endpoints (recovery, email change, bootstrap-admin).
+ * Strict rate limiter for sensitive auth endpoints (bootstrap-admin).
  * Limits each IP to 10 requests per 15 minutes to prevent brute-force attacks.
  */
 export const authRateLimiter = rateLimit({
@@ -65,6 +65,26 @@ export const sessionRateLimiter = rateLimit({
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: { message: "Too many session requests. Please try again later." },
+});
+
+/** Forgotten passwords. A phone company puts many students behind one address, so
+ * this is wider than one person needs; the mails are also limited per account. */
+export const recoveryRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { message: "Too many attempts from this network. Please try again in a few minutes." },
+});
+
+/** Changing the own password or email: counted per account, because many phones share one address. */
+export const ownAccountRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  keyGenerator: (request) => `account:${request.auth!.userId}`,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { message: "Too many changes. Please try again in a few minutes." },
 });
 
 // Identity/ticket failure budgets are enforced transactionally by the MFA

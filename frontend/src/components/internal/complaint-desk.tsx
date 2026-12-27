@@ -201,6 +201,7 @@ export async function ComplaintDesk({
     const denied = error instanceof ApiError && error.status === 403;
     return (
       <StatePanel
+        isWholePage
         icon={denied ? ShieldAlert : AlertTriangle}
         tone={denied ? "warning" : "error"}
         title={denied ? "Not part of your role" : "The complaints could not be loaded"}

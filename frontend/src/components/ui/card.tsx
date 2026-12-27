@@ -34,11 +34,12 @@ export function CardHeader({
 }
 
 export function CardTitle({
+  as: Heading = "h3",
   className,
   ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
+}: React.HTMLAttributes<HTMLHeadingElement> & { as?: "h1" | "h3" }) {
   return (
-    <h3
+    <Heading
       className={cn("break-words text-lg font-semibold leading-snug tracking-tight text-inherit", className)}
       {...props}
     />

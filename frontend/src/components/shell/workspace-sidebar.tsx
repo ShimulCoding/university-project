@@ -109,7 +109,7 @@ export function WorkspaceSidebar({
           Public site
           <ArrowUpRight className="ml-auto h-4 w-4" aria-hidden="true" />
         </Link>
-        <div className="mt-3 flex min-w-0 items-center gap-3 px-3">
+        <Link href="/account" title="My account" className="focus-ring mt-3 flex min-w-0 items-center gap-3 rounded-lg px-3 py-1 hover:bg-white/10">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-semibold">
             {user.fullName
               .split(/\s+/)
@@ -128,7 +128,7 @@ export function WorkspaceSidebar({
               {user.email}
             </div>
           </div>
-        </div>
+        </Link>
       </div>
     </aside>
   );

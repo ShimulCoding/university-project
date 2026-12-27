@@ -1,6 +1,8 @@
+import Link from "next/link";
 import type { UserProfile } from "@/types";
 import { LockKeyhole, UserRound } from "lucide-react";
 import { LogoutButton } from "@/components/student/logout-button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export function StudentSessionCard({
@@ -40,7 +42,8 @@ export function StudentSessionCard({
       <p className="mt-5 text-xs leading-6 text-muted-foreground">
         {description}
       </p>
-      <div className="mt-5 border-t border-border pt-4">
+      <div className="mt-5 flex flex-wrap gap-3 border-t border-border pt-4">
+        <Button asChild variant="outline" size="sm"><Link href="/account">My account</Link></Button>
         <LogoutButton />
       </div>
     </Card>

@@ -70,6 +70,7 @@ const actions: Record<string, string> = {
   "income.create": "Wrote down income",
   "income.verify": "Confirmed income",
   "income.void": "Cancelled income",
+  "operator.admin_access_restored": "Gave a System Admin access again",
   "operator.first_admin_created": "First System Admin made",
   "payments.proof.reopen": "Took back a payment decision",
   "payments.proof.review": "Decided about a payment",
@@ -88,6 +89,7 @@ const actions: Record<string, string> = {
   "students.roster.clear": "Stopped using the student list",
   "students.roster.import": "Loaded the student list",
   "users.create": "Made an account",
+  "users.own_profile.update": "Changed their own details",
   "users.profile.update": "Changed an account",
   "users.status.update": "Changed who can sign in",
 };

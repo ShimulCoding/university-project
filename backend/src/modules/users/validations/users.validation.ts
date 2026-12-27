@@ -23,7 +23,7 @@ export const createUserSchema = z.object({
   body: z.object({
     fullName: z.string().trim().min(2).max(100),
     email: z.string().trim().email().max(255),
-    password: passwordField,
+    password: passwordField.optional(),
     studentId: z.string().trim().min(3).max(30).optional(),
     status: z.nativeEnum(AccountStatus).optional(),
     roleCodes: z.array(globalAccountRoleSchema).max(2).optional(),
@@ -47,6 +47,12 @@ export const updateUserStatusSchema = z.object({
   body: z.object({
     status: z.nativeEnum(AccountStatus),
   }),
+});
+
+const studentDetail = (max: number) => z.string().trim().min(1).max(max).optional();
+export const updateOwnProfileSchema = z.object({
+  body: z.object({ batch: studentDetail(20), department: studentDetail(50), section: studentDetail(10) })
+    .refine((body) => Object.keys(body).length > 0, "Change at least one of them."),
 });
 
 export const updateUserProfileSchema = z.object({

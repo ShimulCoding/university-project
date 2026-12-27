@@ -41,19 +41,6 @@ export const rolesService = {
     return rolesRepository.syncCatalog();
   },
 
-  async listRoles(filters: RoleListFilters) {
-    const paginationOptions = getPaginationOptions(filters);
-    const [roles, totalItems] = await Promise.all([
-      rolesRepository.listRoles(paginationOptions),
-      rolesRepository.countRoles(),
-    ]);
-
-    return {
-      roles,
-      pagination: buildPaginationResult(paginationOptions, totalItems),
-    };
-  },
-
   async listUserAssignments(userId: string, filters: RoleListFilters) {
     const user = await usersRepository.findById(userId);
 

@@ -2,7 +2,7 @@ import { Prisma, type AccountStatus, type EventStatus, type RoleCode } from "@pr
 import { eventScopedInternalRoles, globalAccountRoles } from "../../utils/event-scope";
 
 export const userWithActiveRolesInclude = Prisma.validator<Prisma.UserInclude>()({
-  mfaFactor: { select: { enrolledAt: true } },
+  mfaFactor: { select: { enrolledAt: true, resetAt: true } },
   roles: {
     where: {
       revokedAt: null,
@@ -40,6 +40,11 @@ export type UserWithActiveRoles = Prisma.UserGetPayload<{
   include: typeof userWithActiveRolesInclude;
 }>;
 
+/** False when there is none, or when a System Admin reset it because it was lost. */
+export function hasAuthenticator(user: Pick<UserWithActiveRoles, "mfaFactor">) {
+  return !!user.mfaFactor && !user.mfaFactor.resetAt;
+}
+
 export type UserProfile = {
   id: string;
   fullName: string;
@@ -72,7 +77,7 @@ export function mapUserProfile(user: UserWithActiveRoles): UserProfile {
     id: user.id,
     fullName: user.fullName,
     email: user.email,
-    mfaEnrolled: !!user.mfaFactor,
+    mfaEnrolled: hasAuthenticator(user),
     studentId: user.studentId ?? null,
     batch: user.batch ?? null,
     department: user.department ?? null,

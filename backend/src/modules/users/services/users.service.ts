@@ -13,7 +13,9 @@ import { rolesRepository } from "../../roles/repositories/roles.repository";
 import { mapUserProfile } from "../users.mappers";
 import { usersRepository } from "../repositories/users.repository";
 import { authRepository } from "../../auth/repositories/auth.repository";
-import type { CreateUserInput, UpdateUserProfileInput, UserListFilters } from "../types/users.types";
+import { createPasswordLink, INVITATION_LINK_MS, unknownPasswordHash } from "../../auth/services/password-links";
+import { notificationsService } from "../../notifications/notifications.service";
+import type { CreateUserInput, OwnProfileInput, UpdateUserProfileInput, UserListFilters } from "../types/users.types";
 
 export const usersService = {
   async listUsers(filters: UserListFilters) {
@@ -55,7 +57,7 @@ export const usersService = {
     auditMetadata?: AuditMetadata,
   ) {
     const email = normalizeEmail(input.email);
-    const passwordHash = await hashPassword(input.password);
+    const passwordHash = input.password ? await hashPassword(input.password) : await unknownPasswordHash();
     const roleCodes = [...new Set(input.roleCodes ?? [RoleCode.GENERAL_STUDENT])];
 
     roleCodes.forEach(assertGlobalAccountRole);
@@ -63,7 +65,7 @@ export const usersService = {
       throw new AppError(400, "A Student ID is required for student sign-in.");
     }
 
-    const createdUser = await governanceTransaction(async (tx) => {
+    const { user, passwordLink } = await governanceTransaction(async (tx) => {
       await rolesRepository.syncCatalog(tx);
 
       const user = await usersRepository.createUser(
@@ -109,10 +111,26 @@ export const usersService = {
         context: { assignedRoles: roleCodes },
         ...auditMetadata,
       }, tx);
-      return freshUser;
+      return { user: freshUser, passwordLink: input.password ? null : await createPasswordLink(freshUser.id, INVITATION_LINK_MS, tx) };
     }, { id: actorId, roles: [RoleCode.SYSTEM_ADMIN], eventRoles: [] });
 
-    return mapUserProfile(createdUser);
+    return {
+      user: mapUserProfile(user),
+      passwordLink: passwordLink && { ...passwordLink, emailed: notificationsService.passwordLink(user.email, passwordLink.link) },
+    };
+  },
+
+  /** What students may correct themselves. Name and Student ID stay with the System Admin. */
+  async updateOwnProfile(userId: string, input: OwnProfileInput, auditMetadata?: AuditMetadata) {
+    return governanceTransaction(async (tx) => {
+      const existing = await usersRepository.findById(userId, tx);
+      if (!existing?.studentId) throw new AppError(403, "Only student accounts have a batch, department and section.");
+      const updated = await usersRepository.updateProfile(userId, input, tx);
+      const { batch, department, section } = existing;
+      await auditService.record({ actorId: userId, action: "users.own_profile.update", entityType: "User", entityId: userId,
+        summary: "Changed the own batch, department or section", context: { previous: { batch, department, section }, next: input }, ...auditMetadata }, tx);
+      return mapUserProfile(updated);
+    });
   },
 
   async updateProfile(actorId: string, userId: string, input: UpdateUserProfileInput, auditMetadata?: AuditMetadata) {

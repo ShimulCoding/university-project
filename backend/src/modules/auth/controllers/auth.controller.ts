@@ -108,7 +108,13 @@ export const authController = {
     response.clearCookie(authCookieNames.accessToken, clearCookieOptions);
     response.clearCookie(authCookieNames.refreshToken, clearCookieOptions);
     response.clearCookie(authCookieNames.mfaChallenge, { ...mfaChallengeCookieOptions, maxAge: 0 });
-    response.status(200).json({ user, message: "Recovery email updated. Sign in again to continue." });
+    response.status(200).json({ user, message: "Your email address is changed. Sign in again to continue." });
+  },
+
+  async changePassword(request: Request, response: Response) {
+    const session = await authService.changePassword(request.auth!, request.body, getRequestMetadata(request));
+    writeSessionCookies(response, session);
+    response.status(200).json({ user: session.user, message: "Your password is changed. Your other devices are signed out." });
   },
 
   async internalLogin(request: Request, response: Response) {
@@ -124,7 +130,11 @@ export const authController = {
   },
 
   async issueMfaEnrollmentGrant(request: Request, response: Response) {
-    response.status(201).json(await mfaService.issueEnrollmentGrant(request.auth!.user, request.body.userId, request.body.currentPassword, getRequestMetadata(request)));
+    response.status(201).json(await mfaService.issueEnrollmentGrant(request.auth!.user, request.body, getRequestMetadata(request)));
+  },
+
+  async issuePasswordLink(request: Request, response: Response) {
+    response.status(201).json(await authService.issuePasswordLink(request.auth!.user, request.body.userId, request.body.currentPassword, getRequestMetadata(request)));
   },
   async startMfaEnrollment(request: Request, response: Response) {
     response.json(await mfaService.startEnrollment(request.cookies[authCookieNames.mfaChallenge] as string | undefined, request.body.enrollmentCode, getRequestMetadata(request)));

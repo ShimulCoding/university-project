@@ -42,13 +42,13 @@ export const eventTeamLoginSchema = z.object({
   body: z.object({
     email: z.string().trim().email().max(255),
     password: passwordField,
-    eventLookupKey: z.string().trim().min(1).max(160),
+    eventLookupKey: z.string().trim().min(1).max(160).optional(),
   }),
 });
 
 export const forgotPasswordSchema = z.object({
   body: z.object({
-    studentId: z.string().trim().min(1, "Student ID is required.").max(30),
+    studentId: z.string().trim().min(1, "Student ID is required.").max(30).optional(),
     email: z.string().trim().email("Please enter a valid email.").max(255),
   }),
 });
@@ -67,6 +67,10 @@ export const updateEmailSchema = z.object({
   }),
 });
 
+export const changePasswordSchema = z.object({ body: z.object({ currentPassword: passwordField, newPassword: passwordField }) });
+
 export const mfaVerificationSchema = z.object({ body: z.object({ code: z.string().trim().min(6).max(80) }) });
 export const mfaEnrollmentSchema = z.object({ body: z.object({ enrollmentCode: z.string().trim().regex(/^[a-f0-9]{64}$/) }) });
-export const mfaGrantSchema = z.object({ body: z.object({ userId: z.string().cuid(), currentPassword: passwordField, identityConfirmed: z.literal(true) }) });
+const supervisedHelp = { userId: z.string().cuid(), currentPassword: passwordField, identityConfirmed: z.literal(true) };
+export const mfaGrantSchema = z.object({ body: z.object({ ...supervisedHelp, replaceExisting: z.boolean().optional() }) });
+export const passwordLinkSchema = z.object({ body: z.object(supervisedHelp) });

@@ -87,7 +87,7 @@ export const usersRepository = {
     });
   },
 
-  updateProfile(userId: string, data: { fullName?: string; studentId?: string }, db: DbClient = prisma) {
+  updateProfile(userId: string, data: { fullName?: string; studentId?: string; batch?: string; department?: string; section?: string }, db: DbClient = prisma) {
     return db.user.update({ where: { id: userId }, data, include: userWithActiveRolesInclude });
   },
 

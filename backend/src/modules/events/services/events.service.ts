@@ -13,6 +13,8 @@ import {
   scopeEventFilters,
 } from "../../../utils/event-scope";
 import { hashPassword } from "../../../utils/password";
+import { createPasswordLink, INVITATION_LINK_MS, unknownPasswordHash } from "../../auth/services/password-links";
+import { notificationsService } from "../../notifications/notifications.service";
 import { governanceTransaction } from "../../../utils/governance-transaction";
 import { assertEventTeamReady, requiredEventTeamRoles } from "../../../utils/event-team";
 import { normalizeEmail } from "../../../utils/normalize-email";
@@ -79,16 +81,6 @@ function assertSystemAdmin(actor: AuthenticatedUser) {
   }
 }
 
-function deriveFullNameFromEmail(email: string) {
-  const localPart = email.split("@")[0] ?? "Event Team Member";
-  return localPart
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ")
-    .trim() || "Event Team Member";
-}
-
 function assertRequiredTeamAssignments(assignments: EventTeamAssignmentInput[] | undefined) {
   const assignedRoles = new Set((assignments ?? []).map((assignment) => assignment.roleCode));
   const missingRoles = requiredEventTeamRoles.filter((role) => !assignedRoles.has(role));
@@ -122,7 +114,6 @@ function assertRequiredRoleSeparation(assignments: EventTeamAssignmentInput[]) {
 }
 
 async function resolveAssignableUser(
-  actor: AuthenticatedUser,
   input: EventTeamAssignmentInput,
   db: DbClient = prisma,
 ) {
@@ -145,22 +136,25 @@ async function resolveAssignableUser(
       );
     }
 
-    return existingUser;
+    return { user: existingUser, passwordLink: null };
   }
 
-  if (!input.password) {
-    throw new AppError(400, "A password is required when assigning a new event team account.");
+  // Without this, a typing mistake in a colleague's address would quietly make a second account.
+  const fullName = input.fullName?.trim();
+  if (!fullName) {
+    throw new AppError(400, `Nobody has an account with ${email} yet. Check the address, or write the person's name to make a new account.`);
   }
 
-  return usersRepository.createUser(
+  const user = await usersRepository.createUser(
     {
-      fullName: (input.fullName?.trim() || deriveFullNameFromEmail(email)).slice(0, 100),
+      fullName,
       email,
-      passwordHash: await hashPassword(input.password),
+      passwordHash: input.password ? await hashPassword(input.password) : await unknownPasswordHash(),
       status: AccountStatus.ACTIVE,
     },
     db,
   );
+  return { user, passwordLink: input.password ? null : await createPasswordLink(user.id, INVITATION_LINK_MS, db) };
 }
 
 async function assignTeamMemberForEvent(
@@ -169,9 +163,8 @@ async function assignTeamMemberForEvent(
   input: EventTeamAssignmentInput,
   db: DbClient = prisma,
 ) {
-  const user = await resolveAssignableUser(actor, input, db);
-
-  return eventsRepository.assignTeamMember(
+  const { user, passwordLink } = await resolveAssignableUser(input, db);
+  const member = await eventsRepository.assignTeamMember(
     {
       eventId,
       userId: user.id,
@@ -180,7 +173,30 @@ async function assignTeamMemberForEvent(
     },
     db,
   );
+  return { member, passwordLink };
 }
+
+type TeamAssignment = Awaited<ReturnType<typeof assignTeamMemberForEvent>>;
+
+/** Tells everybody who joined, and returns the links for people whose account is new. */
+function welcomeTeam(eventTitle: string, assignments: TeamAssignment[]) {
+  return assignments.flatMap(({ member, passwordLink }) => {
+    const { fullName, email } = member.user;
+    if (!passwordLink) {
+      notificationsService.teamAssigned(email, eventTitle, roleNames[member.roleCode] ?? member.roleCode);
+      return [];
+    }
+    return [{ fullName, email, ...passwordLink, emailed: notificationsService.passwordLink(email, passwordLink.link, eventTitle) }];
+  });
+}
+
+const roleNames: Partial<Record<RoleCode, string>> = {
+  EVENT_ADMIN: "Event Admin",
+  EVENT_MANAGEMENT_USER: "Event Manager",
+  FINANCIAL_CONTROLLER: "Finance Controller",
+  ORGANIZATIONAL_APPROVER: "Approver",
+  COMPLAINT_REVIEW_AUTHORITY: "Complaint Reviewer",
+};
 
 function assertPublicStatusFilter(status: EventStatus | undefined) {
   if (!status) {
@@ -378,7 +394,7 @@ export const eventsService = {
     assertValidTimeline(input);
     assertPaymentDetails(nextStatus, input.registrationFee, input.paymentInstructions);
 
-    const event = await governanceTransaction(async (tx) => {
+    const { event, assignments } = await governanceTransaction(async (tx) => {
       const slug = await deriveUniqueEventSlug(baseSlug, undefined, tx);
       const createdEvent = await eventsRepository.createEvent({
         title: input.title.trim(),
@@ -397,8 +413,9 @@ export const eventsService = {
         createdById: actor.id,
       }, tx);
 
+      const assignments: TeamAssignment[] = [];
       for (const assignment of input.teamMembers ?? []) {
-        await assignTeamMemberForEvent(actor, createdEvent.id, assignment, tx);
+        assignments.push(await assignTeamMemberForEvent(actor, createdEvent.id, assignment, tx));
       }
 
       const freshEvent = await eventsRepository.findById(createdEvent.id, tx);
@@ -423,10 +440,10 @@ export const eventsService = {
         },
         ...auditMetadata,
       }, tx);
-      return freshEvent;
+      return { event: freshEvent, assignments };
     }, actor);
 
-    return mapManageEvent(event);
+    return { event: mapManageEvent(event), newAccounts: welcomeTeam(event.title, assignments) };
   },
 
   async updateEvent(
@@ -554,7 +571,7 @@ export const eventsService = {
   ) {
     assertSystemAdmin(actor);
 
-    const updatedEvent = await governanceTransaction(async (tx) => {
+    const { updatedEvent, assignment } = await governanceTransaction(async (tx) => {
       const event = await eventsRepository.findByLookupKey(eventLookupKey, tx);
 
       if (!event) {
@@ -578,7 +595,8 @@ export const eventsService = {
         );
       }
 
-      const member = await assignTeamMemberForEvent(actor, event.id, input, tx);
+      const assignment = await assignTeamMemberForEvent(actor, event.id, input, tx);
+      const { member } = assignment;
 
       const updatedEvent = await eventsRepository.findById(event.id, tx);
 
@@ -598,10 +616,10 @@ export const eventsService = {
         },
         ...auditMetadata,
       }, tx);
-      return updatedEvent;
+      return { updatedEvent, assignment };
     }, actor);
 
-    return mapManageEvent(updatedEvent);
+    return { event: mapManageEvent(updatedEvent), newAccounts: welcomeTeam(updatedEvent.title, [assignment]) };
   },
 
   async revokeEventTeamMember(

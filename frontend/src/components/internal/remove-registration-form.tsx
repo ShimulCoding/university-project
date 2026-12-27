@@ -18,7 +18,7 @@ export function RemoveRegistrationForm({ registrationId, name }: { registrationI
         Remove<span className="sr-only"> {name}</span>
       </summary>
       <form
-        className="mt-3 max-w-sm space-y-3 whitespace-normal"
+        className="mt-3 w-64 space-y-3 whitespace-normal sm:w-80"
         onSubmit={(event) => {
           event.preventDefault();
           void runAction(async () => {

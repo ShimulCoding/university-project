@@ -8,21 +8,20 @@ import { formatEnumLabel } from "@/lib/format";
 import type { AccountStatus, AppRole, UserProfile } from "@/types";
 import { FeedbackMessage, useActionState } from "@/components/internal/action-utils";
 import { ConfirmButton } from "@/components/internal/confirm-button";
-import { MfaEnrollmentAuthorization } from "@/components/internal/mfa-enrollment-authorization";
+import { NewAccountLinks, type NewAccount, type PasswordLink } from "@/components/internal/new-account-links";
+import { SignInHelp } from "@/components/internal/sign-in-help";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { PasswordInput } from "@/components/ui/password-input";
 import { Select } from "@/components/ui/select";
 
 export type GlobalRoleAssignment = { id: string; roleCode: AppRole; roleName: string };
 
-export function AccountActions({ user, assignments }: { user: UserProfile; assignments: GlobalRoleAssignment[] }) {
-  const needsTwoStep = user.roles.includes("SYSTEM_ADMIN") || user.eventRoles.length > 0;
+export function AccountActions({ user, assignments, isSelf }: { user: UserProfile; assignments: GlobalRoleAssignment[]; isSelf: boolean }) {
   return (
     <>
-      {needsTwoStep && !user.mfaEnrolled ? <MfaEnrollmentAuthorization userId={user.id} /> : null}
+      {user.status === "ACTIVE" ? <SignInHelp user={user} isSelf={isSelf} /> : null}
       <ProfileCard user={user} />
       <GlobalRolesCard user={user} assignments={assignments} />
       <StatusCard user={user} />
@@ -144,6 +143,7 @@ function StatusCard({ user }: { user: UserProfile }) {
 
 export function AccountCreateForm() {
   const [roleCode, setRoleCode] = useState("NONE");
+  const [created, setCreated] = useState<(NewAccount & { needSetupCode: boolean }) | null>(null);
   const { feedback, isPending, runAction } = useActionState();
   return (
     <form
@@ -153,13 +153,14 @@ export function AccountCreateForm() {
         const form = event.currentTarget;
         const data = new FormData(form);
         void runAction(async () => {
-          await postJson("/users", {
+          setCreated(null);
+          const { user, passwordLink } = await postJson<{ user: UserProfile; passwordLink: PasswordLink }>("/users", {
             fullName: data.get("fullName"),
             email: data.get("email"),
-            password: data.get("password"),
             studentId: data.get("studentId")?.toString().trim() || undefined,
             roleCodes: roleCode === "NONE" ? [] : [roleCode],
           });
+          setCreated({ fullName: user.fullName, email: user.email, ...passwordLink, needSetupCode: roleCode !== "GENERAL_STUDENT" });
           form.reset();
           setRoleCode("NONE");
         }, "Account created.");
@@ -188,11 +189,10 @@ export function AccountCreateForm() {
             <Input name="studentId" minLength={3} maxLength={30} required />
           </Field>
         ) : null}
-        <Field label="First password" description="At least 8 characters. Give it to the person privately.">
-          <PasswordInput name="password" minLength={8} maxLength={72} autoComplete="new-password" required />
-        </Field>
       </div>
+      <p className="text-sm leading-6 text-muted-foreground">You get a link afterwards. With it the person chooses a password.</p>
       <FeedbackMessage feedback={feedback} />
+      {created ? <NewAccountLinks accounts={[created]} needSetupCode={created.needSetupCode} /> : null}
       <Button type="submit" disabled={isPending}>{isPending ? "Creating account…" : "Create account"}</Button>
     </form>
   );

@@ -12,6 +12,7 @@ import {
   listUsersSchema,
   updateUserStatusSchema,
   updateUserProfileSchema,
+  updateOwnProfileSchema,
   userIdParamSchema,
 } from "../validations/users.validation";
 
@@ -20,6 +21,7 @@ const router = Router();
 router.use(authenticate);
 
 router.get("/me", asyncHandler(usersController.getCurrentUser));
+router.patch("/me", validateRequest(updateOwnProfileSchema), asyncHandler(usersController.updateOwnProfile));
 router.get(
   "/",
   authorize(RoleCode.SYSTEM_ADMIN),

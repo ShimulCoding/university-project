@@ -41,7 +41,7 @@ export default async function RootLayout({
 }>) {
   const { needsRenewal } = await readSessionCookies();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className={`${publicSans.variable} ${fraunces.variable} ${plexMono.variable}`} suppressHydrationWarning>
         <a href="#main-content" className="skip-link">Skip to content</a>
         <SessionRecovery needed={needsRenewal}>{children}</SessionRecovery>

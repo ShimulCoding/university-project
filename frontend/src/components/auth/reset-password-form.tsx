@@ -57,7 +57,7 @@ function ResetCard({ title, description, icon: Icon, look = "neutral", role, chi
   );
 }
 
-const SignInButton = () => <Button asChild className="w-full"><Link href="/my">Go to sign in</Link></Button>;
+const SignInButton = ({ href = "/my" }: { href?: string }) => <Button asChild className="w-full"><Link href={href}>Go to sign in</Link></Button>;
 
 export function ResetPassword() {
   const searchParams = useSearchParams();
@@ -78,14 +78,14 @@ export function ResetPassword() {
 function ResetPasswordForm({ token }: { token: string }) {
   const [newPassword, setNewPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ message: string; signInPath: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const tooShort = newPassword.length < 8;
 
-  if (successMessage) {
+  if (saved) {
     return (
-      <ResetCard icon={CheckCircle} look="success" role="status" title="Password reset successfully" description={successMessage}>
-        <SignInButton />
+      <ResetCard icon={CheckCircle} look="success" role="status" title="Password reset successfully" description={saved.message}>
+        <SignInButton href={saved.signInPath} />
       </ResetCard>
     );
   }
@@ -99,7 +99,7 @@ function ResetPasswordForm({ token }: { token: string }) {
     try {
       setIsSubmitting(true);
       setErrorMessage(null);
-      setSuccessMessage((await postJson<{ message: string }>("/auth/reset-password", { token, newPassword })).message);
+      setSaved(await postJson<{ message: string; signInPath: string }>("/auth/reset-password", { token, newPassword }));
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, "The password could not be saved. The link may have expired or already been used."));
     } finally {

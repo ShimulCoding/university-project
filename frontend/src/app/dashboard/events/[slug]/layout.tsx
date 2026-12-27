@@ -3,7 +3,7 @@ import { getEventWork, getManagedEvent } from "@/lib/api/workspace";
 import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
 import { countByPage } from "@/lib/event-work";
 import { EventDashboardShell } from "@/components/shell/event-dashboard-shell";
-import { EventTeamAccessPanel } from "@/components/internal/event-team-access-panel";
+import { StaffSignIn } from "@/components/auth/staff-sign-in";
 import { PublicPageShell } from "@/components/shell/public-page-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { AccessLayout } from "@/components/shell/access-layout";
@@ -31,7 +31,7 @@ export default async function EventWorkspaceLayout({
   if (!user || (!isSystemAdmin(user) && !assignedToLookup)) {
     return (
       <PublicPageShell>
-        <AccessLayout kind="event" title="A space for your event team." description="Coordinate the event, manage its finances, and keep every decision moving. Sign in to this event’s internal workspace.">
+        <AccessLayout kind="event" title="A space for your event team." description="Run the event, look after its money and answer students. Sign in to see what waits for you.">
           <div>
             {user ? (
               <div className="mb-6 rounded-2xl border border-border p-5 text-sm">
@@ -39,7 +39,7 @@ export default async function EventWorkspaceLayout({
                 <Link className="focus-ring mt-3 inline-block rounded font-semibold text-success" href="/dashboard/my-events">My events</Link>
               </div>
             ) : null}
-            <EventTeamAccessPanel eventLookupKey={slug} />
+            <StaffSignIn kind="event" eventLookupKey={slug} />
           </div>
         </AccessLayout>
       </PublicPageShell>

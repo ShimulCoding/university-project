@@ -4,12 +4,6 @@ import type { Request, Response } from "express";
 import { rolesService } from "../services/roles.service";
 
 export const rolesController = {
-  async listRoles(request: Request, response: Response) {
-    const result = await rolesService.listRoles(request.query);
-
-    response.status(200).json(result);
-  },
-
   async listUserAssignments(request: Request, response: Response) {
     const result = await rolesService.listUserAssignments(
       String(request.params.userId),

@@ -10,7 +10,8 @@ import { governanceTransaction } from "../../../utils/governance-transaction";
 import { assertPasswordBudget, verifyAccountPassword } from "./password-security";
 import { auditService } from "../../audit/services/audit.service";
 import type { AuditMetadata } from "../../audit/types/audit.types";
-import { mapUserProfile, userWithActiveRolesInclude, type UserWithActiveRoles } from "../../users/users.mappers";
+import { notificationsService } from "../../notifications/notifications.service";
+import { hasAuthenticator, mapUserProfile, userWithActiveRolesInclude, type UserWithActiveRoles } from "../../users/users.mappers";
 import { usersRepository } from "../../users/repositories/users.repository";
 import type { MfaChallengeResult } from "../types/auth.types";
 import { issueSession, requiresPrivilegedMfa } from "./auth-session";
@@ -30,7 +31,8 @@ async function activeChallenge(ticket: string | undefined, db: DbClient) {
   if (failures >= 10) throw new AppError(429, "Too many failed verification attempts. Try again after 15 minutes.");
   const profile = mapUserProfile(challenge.user);
   if (challenge.loginScope === "system" && !profile.roles.includes("SYSTEM_ADMIN")) throw new AppError(401, failureMessage);
-  if (challenge.loginScope === "event" && (profile.roles.includes("SYSTEM_ADMIN") || !profile.eventRoles.some((role) => role.eventId === challenge.eventId))) throw new AppError(401, failureMessage);
+  // Without an event the person signed in to "My events", for which any event role counts.
+  if (challenge.loginScope === "event" && (profile.roles.includes("SYSTEM_ADMIN") || !profile.eventRoles.some((role) => !challenge.eventId || role.eventId === challenge.eventId))) throw new AppError(401, failureMessage);
   return challenge;
 }
 
@@ -43,23 +45,35 @@ function recoveryHash(userId: string, code: string) { return hashValue(`${userId
 
 // Operator-only helper. The HTTP entry point separately checks a currently
 // authenticated System Admin, current password and an identity-check declaration.
-export async function createEnrollmentGrant(userId: string, issuerId: string | undefined, metadata?: AuditMetadata, verifiedIssuer?: { passwordHash: string; sessionVersion: number }) {
+// With `replaceExisting` a lost authenticator, its recovery codes and every open
+// sign-in stop working in the same transaction that creates the new code.
+export async function createEnrollmentGrant(userId: string, issuerId: string | undefined, metadata?: AuditMetadata, verifiedIssuer?: { passwordHash: string; sessionVersion: number }, replaceExisting = false) {
   return governanceTransaction(async (tx) => {
     const user = await usersRepository.findById(userId, tx);
     if (!user || user.status !== "ACTIVE" || !requiresPrivilegedMfa(user)) throw new AppError(400, "Choose an active privileged account.");
-    if (user.mfaFactor) throw new AppError(409, "This account already has MFA. Use an offline recovery code; enrollment cannot replace its factor.");
+    const replacing = hasAuthenticator(user);
+    if (replacing && !replaceExisting) throw new AppError(409, "This account already has an authenticator. Replace it only if the person has lost it.");
     if (issuerId) {
       await assertPasswordBudget(issuerId, tx);
       const issuer = await usersRepository.findById(issuerId, tx);
       if (!issuer || issuer.status !== "ACTIVE" || !mapUserProfile(issuer).roles.includes("SYSTEM_ADMIN") ||
           !verifiedIssuer || issuer.passwordHash !== verifiedIssuer.passwordHash || issuer.sessionVersion !== verifiedIssuer.sessionVersion) throw new AppError(403, "System Admin access required.");
     }
+    let { sessionVersion } = user;
+    if (replacing) {
+      await tx.mfaFactor.update({ where: { userId }, data: { resetAt: new Date() } });
+      await tx.mfaRecoveryCode.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } });
+      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.mfaChallenge.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date(), pendingEncryptedSecret: null } });
+      ({ sessionVersion } = await tx.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } }));
+      await auditService.record({ actorId: issuerId, action: "auth.mfa.reset", entityType: "User", entityId: userId, summary: "Reset a lost authenticator and its recovery codes after checking the person's identity.", context: { operatorIssued: !issuerId }, ...metadata }, tx);
+    }
     await tx.mfaEnrollmentGrant.updateMany({ where: { userId, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
     const code = randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    const grant = await tx.mfaEnrollmentGrant.create({ data: { userId, issuedById: issuerId ?? null, tokenHash: hashValue(code), sessionVersion: user.sessionVersion, expiresAt } });
+    const grant = await tx.mfaEnrollmentGrant.create({ data: { userId, issuedById: issuerId ?? null, tokenHash: hashValue(code), sessionVersion, expiresAt } });
     await auditService.record({ actorId: issuerId, action: "auth.mfa.enrollment_grant", entityType: "User", entityId: userId, summary: "Issued one-use MFA enrollment authorization after supervised identity check.", context: { grantId: grant.id, operatorIssued: !issuerId }, ...metadata }, tx);
-    return { code, expiresAt };
+    return { code, expiresAt, replaced: replacing, email: user.email };
   });
 }
 
@@ -79,24 +93,26 @@ export const mfaService = {
     // transaction retry instead of accepting the stale password snapshot.
     await db.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR SHARE`;
     const ticket = randomBytes(32).toString("hex");
-    const mode = user.mfaFactor ? "VERIFY" : "ENROLL";
+    const mode = hasAuthenticator(user) ? "VERIFY" : "ENROLL";
     await db.mfaChallenge.create({ data: { userId: user.id, tokenHash: hashValue(ticket), sessionVersion: user.sessionVersion, loginScope, eventId: eventId ?? null, mode, expiresAt: new Date(Date.now() + MFA_CHALLENGE_TTL_MS) } });
     await auditService.record({ actorId: user.id, action: "auth.mfa.challenge", entityType: "User", entityId: user.id, summary: "Password verified; second factor required before session issuance.", context: { mode, loginScope, ...(eventId ? { eventId } : {}) }, ...metadata }, db);
     return { mfaRequired: true, mode, ticket, user: mapUserProfile(user) };
   },
 
-  async issueEnrollmentGrant(actor: AuthenticatedUser, userId: string, currentPassword: string, metadata?: AuditMetadata) {
-    const current = await verifyAccountPassword(await usersRepository.findById(actor.id), currentPassword, "Current administrator password required.", metadata, 403);
+  async issueEnrollmentGrant(actor: AuthenticatedUser, input: { userId: string; currentPassword: string; replaceExisting?: boolean | undefined }, metadata?: AuditMetadata) {
+    const current = await verifyAccountPassword(await usersRepository.findById(actor.id), input.currentPassword, "Current administrator password required.", metadata, 403);
     if (current.status !== "ACTIVE" || !actor.roles.includes("SYSTEM_ADMIN")) throw new AppError(403, "Current administrator password required.");
     // Role/status rechecked again inside the grant transaction.
-    return createEnrollmentGrant(userId, actor.id, metadata, { passwordHash: current.passwordHash, sessionVersion: current.sessionVersion });
+    const { email, ...grant } = await createEnrollmentGrant(input.userId, actor.id, metadata, { passwordHash: current.passwordHash, sessionVersion: current.sessionVersion }, input.replaceExisting);
+    if (grant.replaced) notificationsService.accountChanged(email, "authenticator");
+    return grant;
   },
 
   async startEnrollment(ticket: string | undefined, enrollmentCode: string, metadata?: AuditMetadata) {
     const result = await governanceTransaction(async (tx) => {
       const challenge = await activeChallenge(ticket, tx);
       await spendAttempt(challenge.id, tx);
-      if (challenge.mode !== "ENROLL" || challenge.user.mfaFactor) return null;
+      if (challenge.mode !== "ENROLL" || hasAuthenticator(challenge.user)) return null;
       const grant = await tx.mfaEnrollmentGrant.findUnique({ where: { tokenHash: hashValue(enrollmentCode) } });
       if (!grant || grant.userId !== challenge.userId || grant.sessionVersion !== challenge.sessionVersion || grant.usedAt || grant.revokedAt || grant.expiresAt <= new Date()) {
         await auditService.record({ actorId: challenge.userId, action: "auth.mfa.enrollment_denied", entityType: "User", entityId: challenge.userId, summary: "Invalid enrollment authorization.", ...metadata }, tx);
@@ -115,7 +131,8 @@ export const mfaService = {
     const outcome = await governanceTransaction(async (tx) => {
       const challenge = await activeChallenge(ticket, tx);
       await spendAttempt(challenge.id, tx);
-      const factor = await tx.mfaFactor.findUnique({ where: { userId: challenge.userId } });
+      const storedFactor = await tx.mfaFactor.findUnique({ where: { userId: challenge.userId } });
+      const factor = storedFactor?.resetAt ? null : storedFactor;
       const enrolling = challenge.mode === "ENROLL";
       let verified = false; let timeStep: number | undefined; let recoveryCodes: string[] | undefined;
       if (enrolling && factor) throw new AppError(401, failureMessage);
@@ -136,7 +153,9 @@ export const mfaService = {
         if (!grant || grant.userId !== challenge.userId || grant.sessionVersion !== challenge.sessionVersion || grant.usedAt || grant.revokedAt || grant.expiresAt <= new Date()) throw new AppError(401, failureMessage);
         const consumed = await tx.mfaEnrollmentGrant.updateMany({ where: { id: grant.id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
         if (consumed.count !== 1) throw new AppError(401, failureMessage);
-        await tx.mfaFactor.create({ data: { userId: challenge.userId, encryptedSecret: challenge.pendingEncryptedSecret!, lastTimeStep: timeStep ?? null } });
+        const newFactor = { encryptedSecret: challenge.pendingEncryptedSecret!, lastTimeStep: timeStep ?? null };
+        if (storedFactor) await tx.mfaFactor.update({ where: { userId: challenge.userId }, data: { ...newFactor, enrolledAt: new Date(), resetAt: null } });
+        else await tx.mfaFactor.create({ data: { userId: challenge.userId, ...newFactor } });
         recoveryCodes = Array.from({ length: 8 }, () => randomBytes(16).toString("hex").match(/.{4}/g)!.join("-"));
         await tx.mfaRecoveryCode.createMany({ data: recoveryCodes.map((value) => ({ userId: challenge.userId, codeHash: recoveryHash(challenge.userId, value) })) });
         await tx.refreshToken.updateMany({ where: { userId: challenge.userId, revokedAt: null }, data: { revokedAt: new Date() } });

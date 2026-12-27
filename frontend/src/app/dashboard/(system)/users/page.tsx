@@ -29,7 +29,8 @@ export const dynamic = "force-dynamic";
 const basePath = "/dashboard/users";
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  if (!isSystemAdmin(await getCurrentUser())) return null;
+  const viewer = await getCurrentUser();
+  if (!isSystemAdmin(viewer)) return null;
   const params = await searchParams;
   const search = typeof params.search === "string" ? params.search.trim().slice(0, 100) : "";
   const kind = accountKinds.find((option) => option.value && option.value === params.kind)?.value;
@@ -133,7 +134,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                     <Link className="focus-ring inline-flex min-h-11 items-center rounded text-sm font-medium underline underline-offset-4" href={`/dashboard/audit?actorId=${selected.id}`}>What this person did</Link>
                   </CardContent>
                 </Card>
-                <AccountActions key={selected.id + selected.updatedAt} user={selected} assignments={assignments} />
+                <AccountActions key={selected.id + selected.updatedAt} user={selected} assignments={assignments} isSelf={selected.id === viewer?.id} />
               </>
             ) : null}
           </div>

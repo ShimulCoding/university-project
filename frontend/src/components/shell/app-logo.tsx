@@ -48,6 +48,7 @@ export function AppLogo({
         <div
           className={cn(
             "mt-0.5 text-[11px]",
+            compact && "hidden sm:block",
             inverse ? "text-white/60" : "text-muted-foreground",
           )}
         >

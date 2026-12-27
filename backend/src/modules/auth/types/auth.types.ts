@@ -21,11 +21,11 @@ export type InternalLoginInput = {
 };
 
 export type EventTeamLoginInput = InternalLoginInput & {
-  eventLookupKey: string;
+  eventLookupKey?: string | undefined;
 };
 
 export type ForgotPasswordInput = {
-  studentId: string;
+  studentId?: string | undefined;
   email: string;
 };
 
@@ -47,3 +47,5 @@ export type MfaChallengeResult = {
   user: UserProfile;
 };
 export type LoginResult = AuthSessionResult | MfaChallengeResult;
+
+export type ChangePasswordInput = { currentPassword: string; newPassword: string };

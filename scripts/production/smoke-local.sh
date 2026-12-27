@@ -129,7 +129,7 @@ first_admin() { # password on stdin only, never in arguments or environment
 }
 psql_admin() { $COMPOSE exec -T db psql -X -tA -U mu_admin -d mu -c "$1" | tr -d '\r'; }
 OUT1=$(first_admin "$ADMIN_PW"); RC1=$?
-ENROLL_CODE=$(echo "$OUT1" | sed -n 's/^Enrollment code: //p' | tr -d '\r')
+ENROLL_CODE=$(echo "$OUT1" | sed -n 's/^Setup code: //p' | tr -d '\r')
 check "first admin command succeeds" [ "$RC1" = 0 ]
 code_shown() { echo "$ENROLL_CODE" | grep -Eqx "[a-f0-9]{64}"; }
 check "one-time enrollment code is shown once" code_shown
@@ -155,6 +155,31 @@ check "admin sign-in asks for MFA enrollment" enroll_required
 ENROLL=$($CURL -b "$ADMIN_JAR" -c "$ADMIN_JAR" -H "Origin: https://$SITE" -H 'Content-Type: application/json' \
   -o /dev/null -w '%{http_code}' -d "{\"enrollmentCode\":\"$ENROLL_CODE\"}" https://$SITE/api/auth/mfa/start-enrollment)
 check "the one-time code starts MFA enrollment" [ "$ENROLL" = 200 ]
+
+echo "== the only System Admin lost the password and the phone"
+api_post() { # path json extra curl arguments
+  path=$1; body=$2; shift 2
+  $CURL -H "Origin: https://$SITE" -H 'Content-Type: application/json' -d "$body" "$@" "https://$SITE/api$path"
+}
+REFUSED=$(printf 'nobody@example.test\n' | sh infra/production/restore-admin-access.sh 2>&1); REFUSED_RC=$?
+nobody_restored() { [ "$REFUSED_RC" != 0 ] && echo "$REFUSED" | grep -q "Access not restored" && ! echo "$REFUSED" | grep -q "token="; }
+check "the rescue command refuses an unknown address" nobody_restored
+RESTORED=$(printf '%s\n' "$ADMIN_EMAIL" | sh infra/production/restore-admin-access.sh 2>&1)
+RESET_TOKEN=$(echo "$RESTORED" | sed -n "s|.*https://$SITE/reset-password#token=\([a-f0-9]*\).*|\1|p" | tr -d '\r')
+RESTORE_CODE=$(echo "$RESTORED" | sed -n 's/.*type this setup code: \([a-f0-9]*\).*/\1/p' | tr -d '\r')
+both_shown() { echo "$RESET_TOKEN" | grep -Eqx "[a-f0-9]{64}" && echo "$RESTORE_CODE" | grep -Eqx "[a-f0-9]{64}"; }
+check "the rescue command shows a password link and a setup code" both_shown
+NEW_ADMIN_PW="Admin-$(secret | cut -c1-24)"
+RESET_JSON="{\"token\":\"$RESET_TOKEN\",\"newPassword\":\"$NEW_ADMIN_PW\"}"
+check "the link sets a new password" [ "$(api_post /auth/reset-password "$RESET_JSON" -o /dev/null -w '%{http_code}')" = 200 ]
+old_password_refused() { [ "$(api_post /auth/internal-login "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PW\"}" -o /dev/null -w '%{http_code}')" = 401 ]; }
+check "the old password no longer works" old_password_refused
+back_in() {
+  api_post /auth/internal-login "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$NEW_ADMIN_PW\"}" -c "$ADMIN_JAR" | grep -q '"mode":"ENROLL"' &&
+  [ "$(api_post /auth/mfa/start-enrollment "{\"enrollmentCode\":\"$ENROLL_CODE\"}" -b "$ADMIN_JAR" -o /dev/null -w '%{http_code}')" = 401 ] &&
+  [ "$(api_post /auth/mfa/start-enrollment "{\"enrollmentCode\":\"$RESTORE_CODE\"}" -b "$ADMIN_JAR" -o /dev/null -w '%{http_code}')" = 200 ]
+}
+check "the new password and the new setup code work, the old code does not" back_in
 
 echo "== simultaneous sign-ups"
 concurrent_signups() {
@@ -220,12 +245,12 @@ clean_upload_stored() {
 check "clean upload is accepted and stored (201, retrying busy 503 within 60 s)" clean_upload_stored
 
 echo "== forged client address"
-# Password recovery allows 10 attempts per address per 15 minutes. If Caddy passed a forged
+# Password recovery allows 30 attempts per address per 15 minutes. If Caddy passed a forged
 # X-Forwarded-For through, every attempt below would look like a new address and
 # never be limited. Runs after the uploads because it spends this address's budget.
 forged_limited() {
   n=1
-  while [ "$n" -le 11 ]; do
+  while [ "$n" -le 31 ]; do
     code=$($CURL -H "Origin: https://$SITE" -H "X-Forwarded-For: 203.0.113.$n" -H "Content-Type: application/json" \
       -o /dev/null -w "%{http_code}" -d "{}" https://$SITE/api/auth/forgot-password)
     [ "$code" = 429 ] && return 0

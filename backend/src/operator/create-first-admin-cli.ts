@@ -14,8 +14,8 @@ async function readFirstLine(): Promise<string> {
 async function main() {
   const result = await createFirstAdmin(process.env, await readFirstLine());
   console.log("First System Admin created.");
-  console.log("Sign in with the System Admin sign-in, then set up MFA with this one-time code.");
-  console.log(`Enrollment code: ${result.enrollmentCode}`);
+  console.log("Sign in with the System Admin sign-in, then type this one-time setup code.");
+  console.log(`Setup code: ${result.enrollmentCode}`);
   console.log(`Code expires: ${result.expiresAt.toISOString()} (usable once).`);
   console.log("This code is not shown again. Keep it private until you have used it.");
 }

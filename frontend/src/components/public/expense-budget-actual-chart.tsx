@@ -113,7 +113,7 @@ export function ExpenseBudgetActualChart({
             tabIndex={0}
             role="region"
             aria-label="Scrollable budget comparison chart"
-            className="focus-ring mt-4 w-full overflow-x-auto"
+            className="focus-ring relative mt-4 w-full overflow-x-auto"
           >
             <svg
               viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}

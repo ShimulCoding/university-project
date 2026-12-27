@@ -32,17 +32,6 @@ export const rolesRepository = {
     }
   },
 
-  listRoles(pagination?: PaginationOptions, db: DbClient = prisma) {
-    return db.role.findMany({
-      orderBy: [{ name: "asc" }, { id: "asc" }],
-      ...(pagination ? { skip: pagination.skip, take: pagination.take } : {}),
-    });
-  },
-
-  countRoles(db: DbClient = prisma) {
-    return db.role.count();
-  },
-
   findByCode(code: RoleCode, db: DbClient = prisma) {
     return db.role.findUnique({
       where: { code },

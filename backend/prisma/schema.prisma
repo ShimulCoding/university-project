@@ -250,6 +250,8 @@ model MfaFactor {
   encryptedSecret String
   lastTimeStep    Int?
   enrolledAt      DateTime @default(now())
+  /// Set when a System Admin replaces a lost authenticator; empty while it works.
+  resetAt         DateTime?
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 

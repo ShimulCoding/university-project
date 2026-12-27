@@ -36,12 +36,62 @@ function enqueue(message: NotificationEmail) {
 
 const registrationLink = (registrationId: string) => new URL(`/registrations/${registrationId}`, env.corsOrigins[0]).toString();
 
+const page = (path: string) => new URL(path, env.corsOrigins[0]).toString();
+const changedThings = {
+  password: ["Your password was changed", "Somebody changed the password of your account. All other devices were signed out."],
+  email: ["Your email address was changed", "Somebody changed the email address of your account. This address no longer works for signing in or for a new password."],
+  authenticator: ["Your authenticator was replaced", "A System Admin reset the authenticator of your account, because it was reported lost. The old one no longer works."],
+} as const;
+
 type RegistrationSummary = { id: string; registrationCode: string; event: { title: string } };
 type ComplaintSummary = { id: string; reference: string };
 /** A null fee means the organizers have not stated one. */
 type FeeSummary = { registrationFee?: string | null };
 
 export const notificationsService = {
+  /** So that the owner notices when it was somebody else. */
+  accountChanged(to: string, what: keyof typeof changedThings) {
+    if (env.EMAIL_NOTIFICATIONS === "off") return;
+    const [heading, text] = changedThings[what];
+    enqueue({
+      to,
+      subject: heading,
+      heading,
+      paragraphs: [text, "If it was you, you need not do anything. If not, tell the System Admin at once."],
+      link: page("/my"),
+      linkLabel: "Open the site",
+    });
+  },
+
+  /** True when it was handed to the mail queue; the System Admin passes the link on in any case. */
+  passwordLink(to: string, link: string, eventTitle?: string) {
+    if (env.EMAIL_NOTIFICATIONS === "off") return false;
+    enqueue({
+      to,
+      subject: eventTitle ? `You work on ${eventTitle}` : "Choose your password",
+      heading: eventTitle ? `You are on the team of ${eventTitle}` : "Choose your password",
+      paragraphs: [
+        "A System Admin made this link for you. Choose a password with it, then sign in with your email address. It works once, for 48 hours.",
+        "Event teams also need a setup code for an authenticator app. The System Admin gives you that code personally.",
+      ],
+      link,
+      linkLabel: "Choose my password",
+    });
+    return true;
+  },
+
+  teamAssigned(to: string, eventTitle: string, role: string) {
+    if (env.EMAIL_NOTIFICATIONS === "off") return;
+    enqueue({
+      to,
+      subject: `You work on ${eventTitle}`,
+      heading: `You are on the team of ${eventTitle}`,
+      paragraphs: [`Your role is ${role}. Sign in with this email address to see what waits for you.`],
+      link: page("/dashboard/my-events"),
+      linkLabel: "Open my events",
+    });
+  },
+
   registrationConfirmed(to: string, registration: RegistrationSummary & { event: FeeSummary }) {
     if (env.EMAIL_NOTIFICATIONS !== "all") return;
     const fee = registration.event.registrationFee ?? null;

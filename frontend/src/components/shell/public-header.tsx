@@ -46,7 +46,7 @@ export function PublicHeader({ signedIn }: { signedIn: boolean }) {
           {links}
         </nav>
         <div className="flex items-center gap-2">
-          <Button asChild size="sm" variant={signedIn ? "outline" : "default"}>
+          <Button asChild size="sm" variant={signedIn ? "outline" : "default"} className="shrink-0 whitespace-nowrap">
             <Link href="/my" aria-current={pathname === "/my" ? "page" : undefined}>
               <UserRound className="h-4 w-4" aria-hidden="true" />
               {signedIn ? "My page" : "Sign in"}

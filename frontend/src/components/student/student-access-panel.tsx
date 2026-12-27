@@ -19,6 +19,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
+import { ForgotPassword } from "@/components/auth/forgot-password";
 import { MfaAccessPanel, type PasswordLoginResponse } from "@/components/auth/mfa-access-panel";
 
 type StudentAccessPanelProps = {
@@ -130,15 +131,6 @@ export function StudentAccessPanel({
       }
     }
 
-    if (mode === "forgot") {
-      if (!trimmedStudentId) {
-        nextFieldErrors.studentId = "Student ID is required.";
-      }
-      if (!normalizedEmail) {
-        nextFieldErrors.email = "Email is required to verify your identity.";
-      }
-    }
-
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
       setErrorMessage("Please correct the highlighted fields.");
@@ -168,7 +160,7 @@ export function StudentAccessPanel({
         startTransition(() => {
           router.refresh();
         });
-      } else if (mode === "login") {
+      } else {
         const result = await postJson<PasswordLoginResponse>("/auth/login", {
           studentId: trimmedStudentId,
           password,
@@ -182,16 +174,6 @@ export function StudentAccessPanel({
         startTransition(() => {
           router.refresh();
         });
-      } else {
-        const result = await postJson<{ message: string }>(
-          "/auth/forgot-password",
-          {
-            studentId: trimmedStudentId,
-            email: normalizedEmail,
-          },
-        );
-        setSuccessMessage(result.message);
-        setIsSubmitting(false);
       }
     } catch (error) {
       setErrorMessage(
@@ -222,34 +204,13 @@ export function StudentAccessPanel({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Show segmented control only for register / login; hide when in forgot mode */}
-        {mode !== "forgot" ? (
-          <SegmentedControl
-            label="Account access options"
-            value={mode}
-            onValueChange={(value) => switchMode(value as AccessMode)}
-            options={options}
-          />
-        ) : (
-          <div className="flex items-center gap-3 rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3">
-            <KeyRound className="h-4 w-4 text-primary shrink-0" />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-foreground">
-                Reset your password
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                We send a link to the email address of your account.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => switchMode("login")}
-              className="focus-ring min-h-11 shrink-0 rounded-lg px-2 text-xs font-medium text-success hover:underline"
-            >
-              Back to sign in
-            </button>
-          </div>
-        )}
+        {mode === "forgot" ? <ForgotPassword helper="Ask the System Admin of the society for a link." onBack={() => switchMode("login")} /> : <>
+        <SegmentedControl
+          label="Account access options"
+          value={mode}
+          onValueChange={(value) => switchMode(value as AccessMode)}
+          options={options}
+        />
         <form className="grid gap-4 md:grid-cols-2" onSubmit={handleSubmit}>
           {/* ─── Register mode fields ─── */}
           {mode === "register" ? (
@@ -420,46 +381,6 @@ export function StudentAccessPanel({
             </>
           ) : null}
 
-          {/* ─── Forgot password mode fields ─── */}
-          {mode === "forgot" ? (
-            <>
-              <Field
-                className="md:col-span-2"
-                label="Student ID"
-                                error={fieldErrors.studentId}
-              >
-                <Input
-                  value={studentId}
-                  onChange={(event) => {
-                    clearFieldError("studentId");
-                    setStudentId(event.target.value);
-                  }}
-                  placeholder="e.g. 2021-3-60-001"
-                  aria-invalid={Boolean(fieldErrors.studentId)}
-                  required
-                />
-              </Field>
-              <Field
-                className="md:col-span-2"
-                label="Email of your account"
-                description="The one you gave when you created your account."
-                error={fieldErrors.email}
-              >
-                <Input
-                  type="email"
-                  value={email}
-                  onChange={(event) => {
-                    clearFieldError("email");
-                    setEmail(event.target.value);
-                  }}
-                  placeholder="student@example.com"
-                  aria-invalid={Boolean(fieldErrors.email)}
-                  required
-                />
-              </Field>
-            </>
-          ) : null}
-
           {errorMessage ? (
             <div
               role="alert"
@@ -481,14 +402,10 @@ export function StudentAccessPanel({
               {isBusy
                 ? mode === "register"
                   ? "Creating your account…"
-                  : mode === "login"
-                    ? "Signing in…"
-                    : "Sending…"
+                  : "Signing in…"
                 : mode === "register"
                   ? "Create account"
-                  : mode === "login"
-                    ? "Sign in"
-                    : "Send reset link"}
+                  : "Sign in"}
             </Button>
             {mode === "register" ? (
               <p className="text-sm leading-6 text-muted-foreground">
@@ -500,6 +417,7 @@ export function StudentAccessPanel({
             ) : null}
           </div>
         </form>
+        </>}
       </CardContent>
     </Card>
   );

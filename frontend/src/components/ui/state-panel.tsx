@@ -19,6 +19,8 @@ type StatePanelProps = {
   description: React.ReactNode;
   tone?: StateTone;
   action?: React.ReactNode;
+  /** The panel is all there is on the page, so its title is the page's heading. */
+  isWholePage?: boolean;
   className?: string;
 };
 
@@ -28,6 +30,7 @@ export function StatePanel({
   description,
   tone = "empty",
   action,
+  isWholePage = false,
   className,
 }: StatePanelProps) {
   return (
@@ -38,7 +41,7 @@ export function StatePanel({
             <Icon className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <CardTitle className="pt-1 text-base">{title}</CardTitle>
+            <CardTitle as={isWholePage ? "h1" : "h3"} className="pt-1 text-base">{title}</CardTitle>
             <CardDescription className="mt-1 max-w-xl">{description}</CardDescription>
           </div>
         </div>

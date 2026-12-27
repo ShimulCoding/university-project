@@ -2,10 +2,11 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/** "relative" keeps text for screen readers inside: without it, hidden words make the whole page wider on phones. */
 export function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-border/80 bg-panel">
-      <div tabIndex={0} role="region" aria-label="Scrollable data table" className="focus-ring overflow-x-auto focus-visible:ring-inset focus-visible:ring-offset-0">
+      <div tabIndex={0} role="region" aria-label="Scrollable data table" className="focus-ring relative overflow-x-auto focus-visible:ring-inset focus-visible:ring-offset-0">
         <table className={cn("w-full caption-bottom text-sm leading-6", className)} {...props} />
       </div>
     </div>

@@ -76,6 +76,12 @@ docker volume rm mu-launch_pgdata
 ```
 Then repeat from `up -d db`.
 
+If the only System Admin loses the password or the phone (and the recovery codes), run this on the server. It shows a one-time password link and a one-time setup code:
+```
+sh infra/production/restore-admin-access.sh
+```
+Everybody else is helped in the site: **Accounts → the person → Help this person sign in**. Speak to the person first, so that you do not hand access to somebody else.
+
 ## Before opening to students: the student list
 Without a list, anyone can sign up with any Student ID, and the first person to use an ID keeps it. Ask the department for a list of Student IDs and email addresses, then import it under **Accounts → Student list for sign-up** (CSV, or paste two columns from Excel).
 

@@ -13,9 +13,9 @@ export function DashboardHeader({ user }: { user: UserProfile }) {
         </div>
         <div>
           <div className="text-sm font-semibold">System Admin workspace</div>
-          <div className="mt-1 text-xs text-muted-foreground">
+          <Link href="/account" title="My account" className="focus-ring mt-1 block rounded text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
             {user.fullName}
-          </div>
+          </Link>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">

@@ -23,9 +23,7 @@ export const usersController = {
   },
 
   async createUser(request: Request, response: Response) {
-    const user = await usersService.createUser(request.auth!.userId, request.body, getRequestMetadata(request));
-
-    response.status(201).json({ user });
+    response.status(201).json(await usersService.createUser(request.auth!.userId, request.body, getRequestMetadata(request)));
   },
 
   async updateStatus(request: Request, response: Response) {
@@ -36,6 +34,10 @@ export const usersController = {
       getRequestMetadata(request),
     );
 
+    response.status(200).json({ user });
+  },
+  async updateOwnProfile(request: Request, response: Response) {
+    const user = await usersService.updateOwnProfile(request.auth!.userId, request.body, getRequestMetadata(request));
     response.status(200).json({ user });
   },
   async updateProfile(request: Request, response: Response) {

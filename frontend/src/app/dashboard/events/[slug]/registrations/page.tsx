@@ -105,27 +105,22 @@ export default async function EventRegistrationsPage({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Student</TableHead>
+                    {isFree ? null : <TableHead>Payment</TableHead>}
                     <TableHead>Contact</TableHead>
                     <TableHead>Registered</TableHead>
-                    {isFree ? null : <TableHead>Payment</TableHead>}
                     {canRemove ? <TableHead>Action</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {registrations.map((registration) => (
                     <TableRow key={registration.id}>
-                      <TableCell className="align-top">
+                      <TableCell className="min-w-40 align-top">
                         <div className="font-semibold">{registration.participantName}</div>
                         <div className="mt-1 text-xs text-muted-foreground">ID {registration.studentId}</div>
                         <div className="mt-1 font-mono text-xs text-muted-foreground">{registration.registrationCode}</div>
                       </TableCell>
-                      <TableCell className="align-top text-sm">
-                        <div className="break-all">{registration.email}</div>
-                        <div className="mt-1 text-muted-foreground">{registration.phone ?? "No phone"}</div>
-                      </TableCell>
-                      <TableCell className="align-top text-sm text-muted-foreground">{formatDateTime(registration.createdAt)}</TableCell>
                       {isFree ? null : (
-                        <TableCell className="align-top">
+                        <TableCell className="min-w-32 align-top">
                           <Badge variant={getPaymentStateTone(registration.paymentState)}>{formatEnumLabel(registration.paymentState)}</Badge>
                           {registration.latestPaymentProof?.amount ? <div className="mt-2 text-xs text-muted-foreground">{formatMoney(registration.latestPaymentProof.amount)}</div> : null}
                           {canOpenPayments && registration.latestPaymentProof ? (
@@ -138,6 +133,11 @@ export default async function EventRegistrationsPage({
                           ) : null}
                         </TableCell>
                       )}
+                      <TableCell className="min-w-44 align-top text-sm">
+                        <div className="break-all">{registration.email}</div>
+                        <div className="mt-1 text-muted-foreground">{registration.phone ?? "No phone"}</div>
+                      </TableCell>
+                      <TableCell className="align-top text-sm text-muted-foreground">{formatDateTime(registration.createdAt)}</TableCell>
                       {canRemove ? (
                         <TableCell className="align-top">
                           {registration.canRemove ? <RemoveRegistrationForm registrationId={registration.id} name={registration.participantName} /> : <span className="text-xs text-muted-foreground">None</span>}

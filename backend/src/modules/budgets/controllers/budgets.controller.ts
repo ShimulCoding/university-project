@@ -49,14 +49,4 @@ export const budgetsController = {
 
     response.status(200).json({ budget });
   },
-
-  async activateBudget(request: Request, response: Response) {
-    const budget = await budgetsService.activateBudget(
-      request.auth!.user,
-      String(request.params.budgetId),
-      getRequestMetadata(request),
-    );
-
-    response.status(200).json({ budget });
-  },
 };

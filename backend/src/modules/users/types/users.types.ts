@@ -10,10 +10,13 @@ export type UserListFilters = PaginationInput & { search?: string; kind?: Accoun
 export type CreateUserInput = {
   fullName: string;
   email: string;
-  password: string;
+  /** Empty: the person chooses it with a one-time link. */
+  password?: string | undefined;
   studentId?: string;
   status?: AccountStatus;
   roleCodes?: RoleCode[];
 };
 
 export type UpdateUserProfileInput = { fullName?: string; studentId?: string };
+
+export type OwnProfileInput = { batch?: string; department?: string; section?: string };

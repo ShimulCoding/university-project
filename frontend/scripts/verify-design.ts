@@ -127,6 +127,20 @@ async function main() {
     await page.getByRole("link", { name: "Reset", exact: true }).click();
     await page.waitForURL(base + "/events");
     checks += 2;
+    // A link at the bottom of a page opens the next one at its top, also when a sign-in takes its place.
+    for (const [link, path] of [["My page", "/my"], ["Event team", "/dashboard/my-events"], ["System Admin", "/dashboard"]] as const) {
+      await page.goto(base + "/");
+      await page.waitForLoadState("networkidle");
+      await page
+        .getByRole("contentinfo")
+        .getByRole("link", { name: link, exact: true })
+        .click();
+      await page.waitForURL(base + path);
+      await page.locator("main input[type=password]").waitFor();
+      await page.waitForFunction(() => window.scrollY === 0, null, { timeout: 5000 });
+      checks++;
+    }
+    await page.goto(base + "/events");
     const publicStatuses = await page
       .locator('select[name="status"] option')
       .evaluateAll((options) =>

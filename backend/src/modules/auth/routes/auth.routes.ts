@@ -5,7 +5,7 @@ import { requireLocalBootstrap } from "../../../middlewares/local-bootstrap";
 
 import { authenticate } from "../../../middlewares/authenticate";
 import { validateRequest } from "../../../middlewares/validate-request";
-import { authRateLimiter, signUpRateLimiter, loginRateLimiter, sessionRateLimiter, mfaRateLimiter } from "../../../config/rate-limit";
+import { authRateLimiter, signUpRateLimiter, loginRateLimiter, sessionRateLimiter, mfaRateLimiter, ownAccountRateLimiter, recoveryRateLimiter } from "../../../config/rate-limit";
 import { asyncHandler } from "../../../utils/async-handler";
 import { authController } from "../controllers/auth.controller";
 import {
@@ -20,12 +20,15 @@ import {
   mfaVerificationSchema,
   mfaEnrollmentSchema,
   mfaGrantSchema,
+  changePasswordSchema,
+  passwordLinkSchema,
 } from "../validations/auth.validation";
 
 const router = Router();
 
 router.use((_request, response, next) => { response.setHeader("Cache-Control", "private, no-store"); next(); });
 router.post("/mfa/enrollment-grants", authenticate, authorize(RoleCode.SYSTEM_ADMIN), mfaRateLimiter, validateRequest(mfaGrantSchema), asyncHandler(authController.issueMfaEnrollmentGrant));
+router.post("/password-links", authenticate, authorize(RoleCode.SYSTEM_ADMIN), mfaRateLimiter, validateRequest(passwordLinkSchema), asyncHandler(authController.issuePasswordLink));
 router.post("/mfa/start-enrollment", mfaRateLimiter, validateRequest(mfaEnrollmentSchema), asyncHandler(authController.startMfaEnrollment));
 router.post("/mfa/verify", mfaRateLimiter, validateRequest(mfaVerificationSchema), asyncHandler(authController.verifyMfa));
 
@@ -62,13 +65,13 @@ router.post(
 );
 router.post(
   "/forgot-password",
-  authRateLimiter,
+  recoveryRateLimiter,
   validateRequest(forgotPasswordSchema),
   asyncHandler(authController.forgotPassword),
 );
 router.post(
   "/reset-password",
-  authRateLimiter,
+  recoveryRateLimiter,
   validateRequest(resetPasswordSchema),
   asyncHandler(authController.resetPassword),
 );
@@ -82,9 +85,16 @@ router.get("/me", authenticate, asyncHandler(authController.getCurrentUser));
 router.patch(
   "/update-email",
   authenticate,
-  authRateLimiter,
+  ownAccountRateLimiter,
   validateRequest(updateEmailSchema),
   asyncHandler(authController.updateEmail),
+);
+router.post(
+  "/change-password",
+  authenticate,
+  ownAccountRateLimiter,
+  validateRequest(changePasswordSchema),
+  asyncHandler(authController.changePassword),
 );
 
 export { router as authRouter };

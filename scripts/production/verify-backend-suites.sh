@@ -18,9 +18,9 @@ PG_IMAGE=postgres@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9ae
 STAMP=$(date +%s)
 WORK=$(mktemp -d /tmp/mu-suites.XXXXXX)
 LOGS=${LOG_DIR:-$WORK}; mkdir -p "$LOGS"
-cleanup() { docker rm -f "$PG" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+cleanup() { docker rm -f -v "$PG" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
-docker rm -f "$PG" >/dev/null 2>&1 || true
+docker rm -f -v "$PG" >/dev/null 2>&1 || true
 
 docker run -d --name "$PG" -e POSTGRES_USER=mu_verify_admin -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" "$PG_IMAGE" \
   -c max_connections=200 >/dev/null

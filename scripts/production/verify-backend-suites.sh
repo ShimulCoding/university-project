@@ -18,15 +18,16 @@ PG_IMAGE=postgres@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9ae
 STAMP=$(date +%s)
 WORK=$(mktemp -d /tmp/mu-suites.XXXXXX)
 LOGS=${LOG_DIR:-$WORK}; mkdir -p "$LOGS"
-cleanup() { docker rm -f -v "$PG" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+# This run's own image names: Docker drops an image as soon as another build takes over its name.
+MIGRATOR="mu-migrator:suites-$STAMP-$$" BUILDER="mu-backend-builder:suites-$STAMP-$$"
+cleanup() { docker rm -f -v "$PG" >/dev/null 2>&1 || true; docker rmi "$MIGRATOR" "$BUILDER" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 docker rm -f -v "$PG" >/dev/null 2>&1 || true
 
 docker run -d --name "$PG" -e POSTGRES_USER=mu_verify_admin -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" "$PG_IMAGE" \
   -c max_connections=200 >/dev/null
-# Run by id: another checkout may move the names while these suites are still working.
-MIGRATOR=$(docker build -q -f infra/production/backend.Dockerfile --target migrator -t mu-migrator:verify .)
-BUILDER=$(docker build -q -f infra/production/backend.Dockerfile --target builder -t mu-backend-builder:verify .)
+docker build -q -f infra/production/backend.Dockerfile --target migrator -t "$MIGRATOR" . >/dev/null
+docker build -q -f infra/production/backend.Dockerfile --target builder -t "$BUILDER" . >/dev/null
 # The image restarts PostgreSQL once after initialising; wait for the final server.
 for _ in $(seq 1 60); do docker logs "$PG" 2>&1 | grep -q "init process complete" && docker exec "$PG" pg_isready -q -U mu_verify_admin -d postgres && break; sleep 1; done
 admin() { docker exec -i "$PG" psql -X -q -v ON_ERROR_STOP=1 -U mu_verify_admin "$@"; }

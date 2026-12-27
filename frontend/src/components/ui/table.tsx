@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 export function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
   return (
     <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-panel">
-      <div tabIndex={0} role="region" aria-label="Scrollable data table" className="focus-ring overflow-x-auto focus-visible:ring-inset focus-visible:ring-offset-0">
+      {/* relative: keeps hidden screen-reader text inside the scroll area instead of widening the page. */}
+      <div tabIndex={0} role="region" aria-label="Scrollable data table" className="focus-ring relative overflow-x-auto focus-visible:ring-inset focus-visible:ring-offset-0">
         <table className={cn("w-full caption-bottom text-sm leading-6", className)} {...props} />
       </div>
     </div>

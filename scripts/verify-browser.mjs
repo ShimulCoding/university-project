@@ -86,7 +86,7 @@ async function main() {
   const suites = {
     policy: ["frontend", "scripts/verify-security-browser.ts"], design: ["frontend", "scripts/verify-design.ts"],
     mfa: ["backend", "scripts/verify-security-mfa-browser.ts"], reset: ["backend", "scripts/verify-security-reset-browser.ts"],
-    workspaces: ["backend", "scripts/verify-event-workspaces.ts"],
+    workspaces: ["backend", "scripts/verify-event-workspaces.ts"], payments: ["backend", "scripts/verify-direct-payments-browser.ts"],
   };
   const failures = [];
   const suite = async (name) => {
@@ -97,7 +97,7 @@ async function main() {
   };
   // Signed-in suites share the API's per-address sign-in limits, so they run one
   // after another; the two signed-out suites run beside them.
-  await Promise.all([suite("policy"), suite("design"), (async () => { for (const name of ["mfa", "reset", "workspaces"]) await suite(name); })()]);
+  await Promise.all([suite("policy"), suite("design"), (async () => { for (const name of ["mfa", "reset", "workspaces", "payments"]) await suite(name); })()]);
   console.log(failures.length ? `BROWSER FAIL (${failures.join(", ")})` : "BROWSER PASS");
   return failures.length ? 1 : 0;
 }

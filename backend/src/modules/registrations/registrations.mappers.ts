@@ -1,4 +1,4 @@
-import { EventStatus, Prisma, RegistrationPaymentState } from "@prisma/client";
+import { EventStatus, PaymentProofState, Prisma, RegistrationPaymentState } from "@prisma/client";
 
 const safeSupportingDocumentSelect = Prisma.validator<Prisma.SupportingDocumentSelect>()({
   id: true,
@@ -28,6 +28,10 @@ export const registrationDetailInclude = Prisma.validator<Prisma.RegistrationInc
       startsAt: true,
       endsAt: true,
       capacity: true,
+      venue: true,
+      registrationFee: true,
+      paymentInstructions: true,
+      contactInfo: true,
     },
   },
   paymentProofs: {
@@ -88,7 +92,16 @@ function mapEventSummary(registration: RegistrationWithContext) {
     startsAt: registration.event.startsAt ?? null,
     endsAt: registration.event.endsAt ?? null,
     capacity: registration.event.capacity ?? null,
+    venue: registration.event.venue,
+    registrationFee: registration.event.registrationFee?.toFixed(2) ?? null,
+    paymentInstructions: registration.event.paymentInstructions,
+    contactInfo: registration.event.contactInfo,
   };
+}
+
+/** Free events never ask for money; an event without a stated fee might. */
+export function isFreeEvent(event: { registrationFee: Prisma.Decimal | null }) {
+  return event.registrationFee?.isZero() ?? false;
 }
 
 function buildBaseRegistrationShape(registration: RegistrationWithContext) {
@@ -96,6 +109,7 @@ function buildBaseRegistrationShape(registration: RegistrationWithContext) {
     id: registration.id,
     registrationCode: registration.registrationCode,
     paymentState: registration.paymentState,
+    paymentRequired: !isFreeEvent(registration.event),
     participantName: registration.participantName,
     studentId: registration.studentId,
     email: registration.email,
@@ -115,6 +129,17 @@ export function cancellationBlocker(registration: RegistrationWithContext, now =
   }
   if ((status !== EventStatus.PUBLISHED && status !== EventStatus.REGISTRATION_CLOSED) || (startsAt && now >= startsAt)) {
     return "This event has already started or ended, so the registration cannot be cancelled online.";
+  }
+  return null;
+}
+
+/** Why the event team cannot remove a registration, or null when it can. */
+export function removalBlocker(registration: RegistrationWithContext): string | null {
+  if (registration.paymentProofs.some((proof) => proof.state !== PaymentProofState.REJECTED)) {
+    return "This student has sent a payment, so the registration stays. The Finance Controller has to reject the payment first.";
+  }
+  if (registration.event.status !== EventStatus.PUBLISHED && registration.event.status !== EventStatus.REGISTRATION_CLOSED) {
+    return "The event has already started or ended, so its registrations can no longer be removed.";
   }
   return null;
 }
@@ -213,12 +238,14 @@ export function mapRegistrationListItem(
         }
       : null,
     paymentProofCount: registration.paymentProofs.length,
+    canRemove: removalBlocker(registration) === null,
     latestPaymentProof: latestPaymentProof
       ? {
           id: latestPaymentProof.id,
           state: latestPaymentProof.state,
           submittedAt: latestPaymentProof.submittedAt,
           reviewedAt: latestPaymentProof.reviewedAt ?? null,
+          amount: financeView ? latestPaymentProof.amount?.toFixed(2) ?? null : null,
           transactionReference: financeView
             ? latestPaymentProof.transactionReference ?? null
             : maskReference(latestPaymentProof.transactionReference ?? null),

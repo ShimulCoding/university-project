@@ -1,16 +1,18 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CreditCard, ExternalLink, FileBadge2 } from "lucide-react";
+import { AlertTriangle, ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { getCurrentUser, getRegistration, listMyRegistrations } from "@/lib/api/student";
 import { ApiError, buildApiUrl } from "@/lib/api/shared";
 import {
-  formatDate,
   formatDateTime,
   formatEnumLabel,
   formatFileSize,
+  formatMoney,
+  formatSchedule,
   getPaymentStateTone,
 } from "@/lib/format";
+import { NextStepCard } from "@/components/student/next-step-card";
 import { CancelRegistrationCard } from "@/components/student/cancel-registration-card";
 import { StudentAccessPanel } from "@/components/student/student-access-panel";
 import { StudentSessionCard } from "@/components/student/student-session-card";
@@ -41,7 +43,7 @@ export default async function RegistrationStatusPage({
             <PageHeader
               eyebrow="My registration"
               title="Sign in to view your registration status"
-              description="Registration records are student-owned and private, so this page requires an authenticated session."
+              description="Only you can open your registration, so sign in with your student account first."
             />
             <div className="mt-8">
               <StudentAccessPanel
@@ -59,9 +61,7 @@ export default async function RegistrationStatusPage({
       listMyRegistrations(),
     ]);
 
-    const canSubmitNewProof =
-      registration.paymentState === "PAYMENT_PENDING" ||
-      registration.paymentState === "REJECTED";
+    const confirmed = registration.paymentState === "VERIFIED" || !registration.paymentRequired;
 
     return (
       <PublicPageShell>
@@ -69,27 +69,30 @@ export default async function RegistrationStatusPage({
           <PageHeader
             eyebrow="My registration"
             title={`${registration.event.title} registration`}
-            description="This page is private to your student session and shows the current registration and payment-proof state."
+            description="Show your registration code at the entrance. Only you and the event team can see this page."
             action={
               <div className="flex flex-wrap gap-2">
                 <Badge variant="neutral">{registration.registrationCode}</Badge>
-                <Badge variant={getPaymentStateTone(registration.paymentState)}>
-                  {formatEnumLabel(registration.paymentState)}
-                </Badge>
+                {registration.paymentRequired ? (
+                  <Badge variant={getPaymentStateTone(registration.paymentState)}>
+                    {formatEnumLabel(registration.paymentState)}
+                  </Badge>
+                ) : (
+                  <Badge variant="success">Confirmed, free event</Badge>
+                )}
               </div>
             }
           />
 
-          <div className="mt-6"><ParticipationSteps current={2} complete={registration.paymentState === "VERIFIED"} /></div>
+          <div className="mt-6"><ParticipationSteps current={2} complete={confirmed} paymentRequired={registration.paymentRequired} /></div>
 
           <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_360px]">
             <div className="space-y-6">
+              <NextStepCard registration={registration} />
+
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-2xl">Registration overview</CardTitle>
-                  <CardDescription>
-                    Participant details remain private to your account and authorized internal workflows.
-                  </CardDescription>
+                  <CardTitle className="text-2xl">Your registration</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-4 md:grid-cols-2">
                   <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4">
@@ -109,47 +112,34 @@ export default async function RegistrationStatusPage({
                     </div>
                   </div>
                   <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4">
-                    <div className="data-kicker">Created</div>
-                    <div className="mt-2 text-sm text-muted-foreground">
-                      {formatDateTime(registration.createdAt)}
+                    <div className="data-kicker">When and where</div>
+                    <div className="mt-2 text-sm font-semibold text-foreground">
+                      {formatSchedule(registration.event.startsAt, registration.event.endsAt)}
+                    </div>
+                    <div className="mt-1 text-sm text-muted-foreground">
+                      {registration.event.venue ?? "Venue to be announced"}
                     </div>
                   </div>
                   <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4">
-                    <div className="data-kicker">Event date</div>
+                    <div className="data-kicker">Registered</div>
                     <div className="mt-2 text-sm text-muted-foreground">
-                      {formatDate(registration.event.startsAt)}
+                      {formatDateTime(registration.createdAt)}
                     </div>
+                    <Link className="focus-ring mt-1 inline-block rounded text-sm font-medium text-success hover:underline" href={`/events/${registration.event.slug}`}>
+                      Event page
+                    </Link>
                   </div>
                 </CardContent>
               </Card>
 
+              {registration.paymentProofs.length > 0 ? (
               <Card>
-                <CardHeader className="md:flex-row md:items-start md:justify-between">
-                  <div>
-                    <CardTitle className="text-2xl">Payment proof history</CardTitle>
-                    <CardDescription>
-                      Each proof stays private to your registration and the finance review process.
-                    </CardDescription>
-                  </div>
-                  {canSubmitNewProof ? (
-                    <Button asChild size="sm">
-                      <Link href={`/registrations/${registration.id}/payment-proof`}>
-                        Submit payment proof
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    </Button>
-                  ) : null}
+                <CardHeader>
+                  <CardTitle className="text-2xl">Payments you sent</CardTitle>
+                  <CardDescription>Only you and the event&apos;s finance team can see these.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {registration.paymentProofs.length === 0 ? (
-                    <StatePanel
-                      icon={CreditCard}
-                      tone="empty"
-                      title="No payment proof has been submitted yet"
-                      description="You can add your first payment proof when you are ready. It will move into finance verification after submission."
-                    />
-                  ) : (
-                    registration.paymentProofs.map((proof) => (
+                  {registration.paymentProofs.map((proof) => (
                       <div
                         key={proof.id}
                         className="rounded-[1.2rem] border border-border/70 bg-panel-muted p-5"
@@ -165,19 +155,25 @@ export default async function RegistrationStatusPage({
                             Submitted {formatDateTime(proof.submittedAt)}
                           </div>
                         </div>
-                        <div className="mt-4 grid gap-3 md:grid-cols-2">
+                        <div className="mt-4 grid gap-3 md:grid-cols-3">
                           <div>
-                            <div className="data-kicker">Reference</div>
-                            <div className="mt-2 text-sm text-foreground">
-                              {proof.transactionReference ?? "Not provided"}
+                            <div className="data-kicker">Amount</div>
+                            <div className="mt-2 text-sm font-semibold text-foreground">
+                              {proof.amount ? formatMoney(proof.amount) : "Not given"}
                             </div>
                           </div>
                           <div>
-                            <div className="data-kicker">Attachments</div>
+                            <div className="data-kicker">Transaction number</div>
+                            <div className="mt-2 break-all text-sm text-foreground">
+                              {proof.transactionReference ?? "Not given"}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="data-kicker">Files</div>
                             <div className="mt-2 text-sm text-foreground">
                               {proof.hasDocument
-                                ? `${proof.documentCount ?? 0} supporting file(s)`
-                                : "No file attached"}
+                                ? `${proof.documentCount ?? 0} attached`
+                                : "None"}
                             </div>
                           </div>
                         </div>
@@ -188,7 +184,7 @@ export default async function RegistrationStatusPage({
                         ) : null}
                         {proof.reviewerRemark ? (
                           <div className="mt-4 rounded-[1rem] border border-border/70 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
-                            <span className="font-medium text-foreground">Reviewer note:</span>{" "}
+                            <span className="font-medium text-foreground">Message from the Finance Controller:</span>{" "}
                             {proof.reviewerRemark}
                           </div>
                         ) : null}
@@ -222,23 +218,14 @@ export default async function RegistrationStatusPage({
                           </div>
                         ) : null}
                       </div>
-                    ))
-                  )}
+                  ))}
                 </CardContent>
               </Card>
+              ) : null}
             </div>
 
             <div className="space-y-6">
               <StudentSessionCard user={user} />
-
-              {registration.paymentState === "PENDING_VERIFICATION" ? (
-                <StatePanel
-                  icon={FileBadge2}
-                  tone="warning"
-                  title="Your latest proof is under review"
-                  description="Finance review is pending. A new proof cannot be submitted until the current pending proof is reviewed."
-                />
-              ) : null}
 
               {registration.canCancel ? (
                 <CancelRegistrationCard registrationId={registration.id} eventSlug={registration.event.slug} />
@@ -280,14 +267,14 @@ export default async function RegistrationStatusPage({
         <main id="main-content" tabIndex={-1} className="section-shell py-12 sm:py-16">
           <PageHeader
             eyebrow="My registration"
-            title="Registration status could not be loaded"
-            description="This page depends on a private student session and a valid registration record."
+            title="We could not open this registration"
+            description="It may belong to another account, or it was cancelled."
           />
           <div className="mt-10">
             <StatePanel
               icon={AlertTriangle}
               tone="error"
-              title="The requested registration could not be opened"
+              title="Registration not available"
               description={
                 error instanceof ApiError
                   ? error.message

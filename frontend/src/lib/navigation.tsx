@@ -17,6 +17,7 @@ import {
   ReceiptText,
   ShieldCheck,
   ShieldEllipsis,
+  UsersRound,
   WalletCards,
   Waypoints,
 } from "lucide-react";
@@ -117,9 +118,16 @@ export const eventDashboardNavigation: DashboardNavigationItem[] = [
     roles: ["EVENT_ADMIN", "FINANCIAL_CONTROLLER", "ORGANIZATIONAL_APPROVER", "EVENT_MANAGEMENT_USER", "COMPLAINT_REVIEW_AUTHORITY"],
   },
   {
+    href: "/registrations",
+    label: "Registrations",
+    description: "Who registered and who has paid",
+    icon: UsersRound,
+    roles: ["EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER"],
+  },
+  {
     href: "/payments",
-    label: "Verification",
-    description: "Payment proof queue for this event",
+    label: "Student payments",
+    description: "Check the payment proofs students send",
     icon: BadgeCheck,
     roles: ["EVENT_ADMIN", "FINANCIAL_CONTROLLER"],
   },

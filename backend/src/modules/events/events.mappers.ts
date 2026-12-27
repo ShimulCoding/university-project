@@ -90,6 +90,9 @@ function buildSharedEventShape(event: EventWithManagementContext) {
     description: event.description ?? null,
     status: event.status,
     capacity: event.capacity ?? null,
+    venue: event.venue,
+    registrationFee: event.registrationFee?.toFixed(2) ?? null,
+    contactInfo: event.contactInfo,
     registeredCount: event._count.registrations,
     seatsRemaining,
     registrationWindow: {
@@ -113,6 +116,8 @@ export function mapPublicEvent(event: EventWithManagementContext) {
 export function mapManageEvent(event: EventWithManagementContext) {
   return {
     ...buildSharedEventShape(event),
+    // Public pages leave this out: students see it once they have registered.
+    paymentInstructions: event.paymentInstructions,
     createdBy: event.createdBy
       ? {
           id: event.createdBy.id,

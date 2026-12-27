@@ -9,13 +9,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 type PaymentProofFieldErrors = Partial<
   Record<"externalChannel" | "transactionReference" | "amount" | "referenceText" | "proofFile", string>
 >;
 
-export function PaymentProofForm({ registrationId }: { registrationId: string }) {
+const paymentMethods = ["bKash", "Nagad", "Rocket", "Bank transfer", "Cash", "Other"];
+const maxFileBytes = 5 * 1024 * 1024;
+
+export function PaymentProofForm({ registrationId, fee }: { registrationId: string; fee: string | null }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement | null>(null);
   const [fieldErrors, setFieldErrors] = useState<PaymentProofFieldErrors>({});
@@ -44,25 +48,29 @@ export function PaymentProofForm({ registrationId }: { registrationId: string })
     const amount = formData.get("amount")?.toString().trim() ?? "";
     const proofFile = formData.get("proofFile");
     const hasProofFile = proofFile instanceof File && proofFile.size > 0;
+    const tooLarge = formData.getAll("proofFile").some((file) => file instanceof File && file.size > maxFileBytes);
     const nextFieldErrors: PaymentProofFieldErrors = {};
 
     if (externalChannel.length < 2) {
-      nextFieldErrors.externalChannel = "Use at least 2 characters for the payment channel.";
+      nextFieldErrors.externalChannel = "Choose how you paid.";
     }
 
     if (amount && !/^\d+(\.\d{1,2})?$/.test(amount)) {
-      nextFieldErrors.amount = "Amount must be a valid monetary value.";
+      nextFieldErrors.amount = "Write the amount in numbers, for example 500.";
+    } else if (!amount && fee !== null) {
+      nextFieldErrors.amount = "Write the amount you paid.";
     }
 
     if (!transactionReference && !referenceText && !hasProofFile) {
-      nextFieldErrors.transactionReference = "Add a reference, note, or proof file.";
-      nextFieldErrors.referenceText = "Add a reference, note, or proof file.";
-      nextFieldErrors.proofFile = "Add a reference, note, or proof file.";
+      nextFieldErrors.transactionReference = "Give the transaction number or attach a receipt.";
+      nextFieldErrors.proofFile = "Give the transaction number or attach a receipt.";
+    } else if (tooLarge) {
+      nextFieldErrors.proofFile = "Each file can be up to 5 MB. Choose a smaller file.";
     }
 
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
-      setErrorMessage("Please complete the payment proof details before submitting.");
+      setErrorMessage("Please correct the marked fields.");
       return;
     }
 
@@ -94,7 +102,7 @@ export function PaymentProofForm({ registrationId }: { registrationId: string })
       await postFormData(`/payments/registrations/${registrationId}/proofs`, formData);
 
       formRef.current?.reset();
-      setSuccessMessage("Payment proof submitted. Opening your registration status...");
+      setSuccessMessage("Payment proof sent. Opening your registration…");
       setIsSubmitting(false);
       startTransition(() => {
         router.push(`/registrations/${registrationId}`);
@@ -111,42 +119,39 @@ export function PaymentProofForm({ registrationId }: { registrationId: string })
       <CardHeader>
         <CardTitle className="text-2xl">Submit payment proof</CardTitle>
         <CardDescription>
-          Already made your payment? Add the transfer details and any receipt files so the event’s Finance Controller can verify it.
+          After you have paid, tell us how. The event&apos;s Finance Controller compares it with the money received.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form ref={formRef} className="grid gap-5" onSubmit={handleSubmit}>
           <Field
-            label="External payment channel"
-            description="For example bKash, Nagad, Rocket, bank transfer, or other approved channel."
+            label="How did you pay?"
             error={fieldErrors.externalChannel}
           >
-            <Input
+            <Select
               name="externalChannel"
-              placeholder="e.g. bKash"
-              minLength={2}
-              maxLength={80}
+              defaultValue=""
+              options={[{ value: "", label: "Choose one" }, ...paymentMethods.map((method) => ({ value: method, label: method }))]}
               onChange={() => clearFieldError("externalChannel")}
               aria-invalid={Boolean(fieldErrors.externalChannel)}
               required
             />
           </Field>
           <Field
-            label="Transaction reference"
-            description="Optional but recommended if your external channel provides one."
+            label="Transaction number"
+            description="The code in the confirmation message, for example 9AB3C7D2EF. Leave it empty for cash."
             error={fieldErrors.transactionReference}
           >
             <Input
               name="transactionReference"
-              placeholder="Enter external reference"
               maxLength={120}
               onChange={() => clearFieldError("transactionReference")}
               aria-invalid={Boolean(fieldErrors.transactionReference)}
             />
           </Field>
           <Field
-            label="Amount"
-            description="Enter the amount exactly as transferred."
+            label="Amount paid (BDT)"
+            description={fee === null ? "Exactly what you sent." : "Exactly what you sent, without the sending charge."}
             error={fieldErrors.amount}
           >
             <Input
@@ -155,28 +160,28 @@ export function PaymentProofForm({ registrationId }: { registrationId: string })
               inputMode="decimal"
               min="0"
               step="0.01"
-              placeholder="e.g. 500.00"
+              defaultValue={fee ?? ""}
               onChange={() => clearFieldError("amount")}
               aria-invalid={Boolean(fieldErrors.amount)}
+              required={fee !== null}
             />
           </Field>
           <Field
-            label="Reference note"
-            description="Use this for any additional payment context the finance reviewer should see."
+            label="Note"
+            description="Optional. For example, whose number you paid from."
             error={fieldErrors.referenceText}
           >
             <Textarea
               name="referenceText"
-              rows={4}
-              placeholder="Add optional context about your transfer or proof."
+              rows={3}
               maxLength={2000}
               onChange={() => clearFieldError("referenceText")}
               aria-invalid={Boolean(fieldErrors.referenceText)}
             />
           </Field>
           <Field
-            label="Proof file"
-            description="JPEG, PNG, or PDF · Up to 5 MB per proof file."
+            label="Receipt or screenshot"
+            description="Photo (JPEG or PNG) or PDF, up to 5 MB each."
             error={fieldErrors.proofFile}
           >
             <Input
@@ -200,10 +205,10 @@ export function PaymentProofForm({ registrationId }: { registrationId: string })
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={isBusy}>
-              {isBusy ? "Submitting proof..." : "Submit for verification"}
+              {isBusy ? "Sending…" : "Submit for verification"}
             </Button>
             <span className="text-sm text-muted-foreground">
-              After submission, the registration moves into finance verification review.
+              The result will appear on your registration page.
             </span>
           </div>
         </form>

@@ -86,6 +86,39 @@ export function sumExactMoney(values: readonly string[]) {
   return `${total < 0n ? "-" : ""}${absolute / 100n}.${String(absolute % 100n).padStart(2, "0")}`;
 }
 
+const stateLabels: Record<string, string> = {
+  PAYMENT_PENDING: "Not paid yet",
+  PENDING_VERIFICATION: "Payment being checked",
+  PUBLISHED: "Open to students",
+  REGISTRATION_CLOSED: "Registration closed",
+};
+
+const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
+
+/** A stored time as the value of a date-and-time field, always in Bangladesh time. */
+export function toDateTimeInput(value: string | null) {
+  return value ? new Date(new Date(value).getTime() + DHAKA_OFFSET_MS).toISOString().slice(0, 16) : "";
+}
+
+export function fromDateTimeInput(value: string) {
+  return value ? new Date(`${value}:00+06:00`).toISOString() : null;
+}
+
+/** "Free", an amount, or null when the organizers have not said. */
+export function formatFee(fee: string | null) {
+  if (fee === null) return null;
+  return Number(fee) === 0 ? "Free" : formatMoney(fee);
+}
+
+/** "12 Jan 2027, 09:00 – 17:00", or both dates when the event runs longer. */
+export function formatSchedule(startsAt: string | null, endsAt: string | null) {
+  if (!startsAt) return "Date to be announced";
+  const start = formatDateTime(startsAt);
+  if (!endsAt) return start;
+  const sameDay = formatDate(startsAt) === formatDate(endsAt);
+  return `${start} – ${sameDay ? formatDateTime(endsAt).split(", ").at(-1) : formatDateTime(endsAt)}`;
+}
+
 export function formatEnumLabel(value: string) {
   const roleLabels: Record<string, string> = {
     SYSTEM_ADMIN: "System Admin", EVENT_ADMIN: "Event Admin", FINANCIAL_CONTROLLER: "Finance Controller",
@@ -93,6 +126,7 @@ export function formatEnumLabel(value: string) {
     GENERAL_STUDENT: "Student", COMPLAINT_REVIEW_AUTHORITY: "Complaint Reviewer",
   };
   if (roleLabels[value]) return roleLabels[value];
+  if (stateLabels[value]) return stateLabels[value];
   return value
     .toLowerCase()
     .split("_")
@@ -226,6 +260,34 @@ export function getPublicSummaryStateTone(state: PublicSummaryStatus): BadgeTone
 
 export function isRegistrationOpen(event: PublicEvent) {
   return event.status === "PUBLISHED" && event.registrationWindow.state === "OPEN" && event.seatsRemaining !== 0;
+}
+
+/** Whether a paid amount covers the fee. Null when there is nothing to compare. */
+export function compareWithFee(amount: string | null, fee: string | null): { text: string; tone: "success" | "warning" | "danger" } | null {
+  if (amount === null || fee === null || Number(fee) === 0) return null;
+  const difference = sumExactMoney([amount, `-${fee}`]);
+  if (Number(difference) === 0) return { text: "Exactly the fee", tone: "success" };
+  return difference.startsWith("-")
+    ? { text: `${formatMoney(difference.slice(1))} less than the fee`, tone: "danger" }
+    : { text: `${formatMoney(difference)} more than the fee`, tone: "warning" };
+}
+
+/** Where an event's registration stands, in words a student understands. */
+export function describeRegistration(event: PublicEvent): { label: string; tone: BadgeTone; detail: string | null } {
+  const { opensAt, closesAt, state } = event.registrationWindow;
+  if (event.status === "IN_PROGRESS") return { label: "Happening now", tone: "info", detail: null };
+  if (event.status === "COMPLETED" || event.status === "CLOSED") return { label: "Finished", tone: "neutral", detail: null };
+  if (state === "UPCOMING") return { label: "Registration opens soon", tone: "info", detail: `Opens ${formatDateTime(opensAt)}` };
+  if (state !== "OPEN") return { label: "Registration closed", tone: "warning", detail: null };
+  if (event.seatsRemaining === 0) return { label: "Full", tone: "warning", detail: "No seats left at the moment" };
+  return {
+    label: "Registration open",
+    tone: "success",
+    detail: [
+      event.seatsRemaining === null ? null : `${event.seatsRemaining} ${event.seatsRemaining === 1 ? "seat" : "seats"} left`,
+      closesAt ? `closes ${formatDateTime(closesAt)}` : null,
+    ].filter(Boolean).join(", ") || null,
+  };
 }
 
 export function sumMoney(values: Array<string | number | null | undefined>) {

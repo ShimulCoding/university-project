@@ -251,15 +251,7 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
       await visit(`/dashboard${path}`, text!);
     }
     for (const path of [
-      "approvals",
-      "budgets",
-      "budget-requests",
-      "expense-requests",
-      "expense-records",
-      "income-records",
-      "payments",
-      "publications",
-      "reconciliation",
+      "new-event",
       "controls",
       "my-events",
     ]) {
@@ -428,7 +420,7 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
       new URL(registrationUrl).pathname + "/payment-proof",
       "Submit payment proof",
     );
-    await page.locator('[name="externalChannel"]').fill("Cash");
+    await page.locator('[name="externalChannel"]').selectOption("Cash");
     await page.locator('[name="amount"]').fill("2.00");
     await page
       .locator('[name="referenceText"]')

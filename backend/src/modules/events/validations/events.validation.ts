@@ -2,6 +2,7 @@ import { passwordField } from "../../../utils/password-validation";
 import { EventStatus, RoleCode } from "@prisma/client";
 import { z } from "zod";
 
+import { feeField } from "../../../utils/money-validation";
 import { paginationQuerySchema } from "../../../utils/pagination-validation";
 
 const eventLookupKeySchema = z.string().trim().min(1).max(160);
@@ -15,6 +16,15 @@ const optionalCapacityField = z.preprocess(
   (value) => (value === "" || value === null || value === undefined ? undefined : value),
   z.coerce.number().int().positive().max(100000).optional(),
 );
+
+const optionalFeeField = z.preprocess(
+  (value) => (value === "" || value === null || value === undefined ? undefined : value),
+  feeField.optional(),
+);
+
+const venueField = z.string().trim().max(200);
+const paymentInstructionsField = z.string().trim().max(1000);
+const contactInfoField = z.string().trim().max(300);
 
 const createStatusSchema = z
   .nativeEnum(EventStatus)
@@ -38,7 +48,26 @@ const eventBodySchema = z.object({
   startsAt: optionalDateField,
   endsAt: optionalDateField,
   capacity: optionalCapacityField,
+  venue: venueField.optional(),
+  registrationFee: optionalFeeField,
+  paymentInstructions: paymentInstructionsField.optional(),
+  contactInfo: contactInfoField.optional(),
 });
+
+// When editing, null empties a field; leaving it out keeps the saved value.
+const clearable = <T extends z.ZodTypeAny>(schema: T) => z.union([z.null(), schema]);
+const editableEventFields = {
+  description: clearable(eventBodySchema.shape.description),
+  registrationOpensAt: clearable(optionalDateField),
+  registrationClosesAt: clearable(optionalDateField),
+  startsAt: clearable(optionalDateField),
+  endsAt: clearable(optionalDateField),
+  capacity: clearable(optionalCapacityField),
+  venue: clearable(venueField),
+  registrationFee: clearable(optionalFeeField),
+  paymentInstructions: clearable(paymentInstructionsField),
+  contactInfo: clearable(contactInfoField),
+};
 
 const eventTeamRoleCodes = [
   RoleCode.EVENT_ADMIN,
@@ -90,6 +119,7 @@ export const updateEventSchema = z.object({
   }),
   body: eventBodySchema
     .extend({
+      ...editableEventFields,
       status: z.nativeEnum(EventStatus).optional(),
     })
     .partial()

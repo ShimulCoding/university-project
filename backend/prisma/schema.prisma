@@ -326,6 +326,12 @@ model Event {
   startsAt               DateTime?
   endsAt                 DateTime?
   capacity               Int?
+  venue                  String?
+  /// Null: the organizers have not stated a fee. Zero: the event is free.
+  registrationFee        Decimal?                @db.Decimal(12, 2)
+  /// Where and how to pay. Shown only to students who registered.
+  paymentInstructions    String?
+  contactInfo            String?
   createdById            String?
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
@@ -357,9 +363,11 @@ model Registration {
   paymentState     RegistrationPaymentState @default(PAYMENT_PENDING)
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
-  /// Cancelled by the student before any payment proof. Kept as history and
-  /// left out of every list, count and capacity check.
+  /// Cancelled by the student before any payment proof, or by the event team
+  /// (then with a reason) while nothing is paid. Kept as history and left out
+  /// of every list, count and capacity check.
   cancelledAt      DateTime?
+  cancelReason     String?
   event            Event                    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   participant      User?                    @relation("RegistrationParticipant", fields: [participantId], references: [id])
   paymentProofs    PaymentProof[]

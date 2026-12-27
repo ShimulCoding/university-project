@@ -53,6 +53,17 @@ export const paymentsController = {
     response.status(200).json({ paymentProof });
   },
 
+  async reopenPaymentProof(request: Request, response: Response) {
+    const paymentProof = await paymentsService.reopenPaymentProof(
+      request.auth!.user,
+      String(request.params.paymentProofId),
+      request.body,
+      getRequestMetadata(request),
+    );
+
+    response.status(200).json({ paymentProof });
+  },
+
   async createIncomeRecord(request: Request, response: Response) {
     const parsedRequest = createIncomeRecordSchema.parse({
       body: request.body,

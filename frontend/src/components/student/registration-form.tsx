@@ -64,7 +64,7 @@ export function RegistrationForm({ event, accountStudentId }: { event: PublicEve
         phone: trimmedPhone || undefined,
       });
 
-      setSuccessMessage("Registration created. Opening your private registration status...");
+      setSuccessMessage("You are registered. Opening your registration…");
       setIsSubmitting(false);
 
       startTransition(() => {
@@ -82,7 +82,9 @@ export function RegistrationForm({ event, accountStudentId }: { event: PublicEve
       <CardHeader>
         <CardTitle className="text-2xl">Create your registration</CardTitle>
         <CardDescription>
-          Confirm your details below. After registering, you can submit your payment proof and track its review.
+          {event.registrationFee !== null && Number(event.registrationFee) === 0
+            ? "Check your details. Your seat is confirmed as soon as you register."
+            : "Check your details. After registering you will see how to pay and where to send your payment proof."}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -107,7 +109,7 @@ export function RegistrationForm({ event, accountStudentId }: { event: PublicEve
           </Field>
           <Field
             label="Phone number"
-            description="Optional, but useful if event coordination needs to contact you."
+            description="Optional. The event team uses it only if they need to reach you."
             error={fieldErrors.phone}
           >
             <Input
@@ -118,7 +120,7 @@ export function RegistrationForm({ event, accountStudentId }: { event: PublicEve
                 clearFieldError("phone");
                 setPhone(event.target.value);
               }}
-              placeholder="e.g. 8801XXXXXXXXX"
+              placeholder="01XXXXXXXXX"
               minLength={6}
               maxLength={30}
               aria-invalid={Boolean(fieldErrors.phone)}
@@ -136,10 +138,10 @@ export function RegistrationForm({ event, accountStudentId }: { event: PublicEve
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={isBusy}>
-              {isBusy ? "Creating registration..." : "Register for this event"}
+              {isBusy ? "Registering…" : "Register for this event"}
             </Button>
             <span className="text-sm text-muted-foreground">
-              Registration stays private to your student session and internal reviewers.
+              Only you and the event team can see this.
             </span>
           </div>
         </form>

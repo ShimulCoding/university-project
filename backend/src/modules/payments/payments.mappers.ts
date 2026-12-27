@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type PaymentProofState } from "@prisma/client";
 
 const safeSupportingDocumentSelect = Prisma.validator<Prisma.SupportingDocumentSelect>()({
   id: true,
@@ -35,6 +35,7 @@ export const paymentProofDetailInclude = Prisma.validator<Prisma.PaymentProofInc
           title: true,
           slug: true,
           status: true,
+          registrationFee: true,
         },
       },
     },
@@ -117,7 +118,10 @@ export function mapSubmittedPaymentProof(proof: PaymentProofWithContext) {
   };
 }
 
-export function mapPaymentVerificationQueueItem(proof: PaymentProofWithContext) {
+/** The same transaction number on another registration: usually a mistake, sometimes a reused receipt. */
+export type ReferenceUse = { registrationCode: string; participantName: string; state: PaymentProofState } | null;
+
+export function mapPaymentVerificationQueueItem(proof: PaymentProofWithContext, sameReference: ReferenceUse[] = []) {
   return {
     id: proof.id,
     state: proof.state,
@@ -148,13 +152,16 @@ export function mapPaymentVerificationQueueItem(proof: PaymentProofWithContext) 
       slug: proof.registration.event.slug,
       status: proof.registration.event.status,
     },
+    expectedAmount: proof.registration.event.registrationFee?.toFixed(2) ?? null,
+    // Null entries belong to another event, whose students this viewer may not see.
+    sameReference,
     documents: proof.documents.map(mapSafeDocument),
   };
 }
 
-export function mapReviewedPaymentProof(proof: PaymentProofWithContext) {
+export function mapReviewedPaymentProof(proof: PaymentProofWithContext, sameReference: ReferenceUse[] = []) {
   return {
-    ...mapPaymentVerificationQueueItem(proof),
+    ...mapPaymentVerificationQueueItem(proof, sameReference),
     reviewedAt: proof.reviewedAt ?? null,
     reviewerRemark: proof.reviewerRemark ?? null,
     reviewedBy: proof.reviewedBy

@@ -18,6 +18,7 @@ import {
   listIncomeRecordsSchema,
   listVerificationQueueSchema,
   paymentProofDecisionSchema,
+  reopenPaymentProofSchema,
   voidIncomeRecordSchema,
 } from "../validations/payments.validation";
 
@@ -57,6 +58,12 @@ router.post(
   authorizeEventScoped([RoleCode.SYSTEM_ADMIN, RoleCode.FINANCIAL_CONTROLLER]),
   validateRequest(paymentProofDecisionSchema),
   asyncHandler(paymentsController.decidePaymentProof),
+);
+router.post(
+  "/proofs/:paymentProofId/reopen",
+  authorizeEventScoped([RoleCode.FINANCIAL_CONTROLLER]),
+  validateRequest(reopenPaymentProofSchema),
+  asyncHandler(paymentsController.reopenPaymentProof),
 );
 router.get(
   "/event/:eventId/ledger-export",

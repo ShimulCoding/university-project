@@ -15,77 +15,96 @@ import { FeedbackMessage, useActionState } from "@/components/internal/action-ut
 
 type EventOption = Pick<EventSummary, "id" | "title">;
 
-export function PaymentDecisionForm({
-  paymentProofId,
-  canDecide = true,
-}: {
-  paymentProofId: string;
-  canDecide?: boolean;
-}) {
+export function PaymentDecisionForm({ paymentProofId }: { paymentProofId: string }) {
+  const [remark, setRemark] = useState("");
+  const [missingReason, setMissingReason] = useState(false);
   const { feedback, isPending, clearFeedback, runAction } = useActionState();
+
+  const decide = (decision: "APPROVE" | "REJECT") => {
+    if (decision === "REJECT" && remark.trim().length < 3) {
+      setMissingReason(true);
+      return;
+    }
+    void runAction(
+      () => postJson(`/payments/proofs/${paymentProofId}/decision`, { decision, remark: remark.trim() || undefined }),
+      decision === "APPROVE" ? "Payment accepted. The student can see it now." : "Sent back. The student can read your reason and send a new proof.",
+    );
+  };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Verification decision</CardTitle>
-        <CardDescription>
-          {canDecide
-            ? "Move this proof into a verified or rejected state with an explicit reviewer remark."
-            : "This proof is visible for governance oversight. Only the Finance Controller assigned to this event can decide it."}
-        </CardDescription>
+        <CardTitle className="text-xl">Your decision</CardTitle>
+        <CardDescription>Look for this payment in the event&apos;s own bKash or bank statement first.</CardDescription>
       </CardHeader>
-      <CardContent className="pt-0">
-        {!canDecide ? (
-          <div className="mb-4 rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
-            Verification controls are disabled for this session.
-          </div>
-        ) : null}
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const formData = new FormData(event.currentTarget);
-
-            void runAction(
-              () =>
-                postJson(`/payments/proofs/${paymentProofId}/decision`, {
-                  decision: formData.get("decision"),
-                  remark: formData.get("remark")?.toString().trim() || undefined,
-                }),
-              "Payment proof decision saved.",
-            );
-          }}
+      <CardContent className="space-y-4 pt-0">
+        <Field
+          label="Message to the student"
+          description="The student reads this. Needed when you do not accept the payment."
+          error={missingReason ? "Tell the student what is wrong, so they can correct it." : undefined}
         >
-          <Field label="Decision">
-            <Select
-              disabled={!canDecide}
-              name="decision"
-              onChange={clearFeedback}
-              options={[
-                { value: "APPROVE", label: "Approve proof" },
-                { value: "REJECT", label: "Reject proof" },
-              ]}
-            />
-          </Field>
-          <Field
-            label="Reviewer remark"
-            description="Required when rejecting. This note remains inside the protected workflow."
-          >
-            <Textarea
-              disabled={!canDecide}
-              name="remark"
-              rows={4}
-              placeholder="Explain the review decision clearly."
-              onChange={clearFeedback}
-            />
-          </Field>
-          <FeedbackMessage feedback={feedback} />
-          <Button type="submit" disabled={isPending || !canDecide}>
-            {isPending ? "Saving decision..." : "Save decision"}
+          <Textarea
+            rows={3}
+            maxLength={1000}
+            value={remark}
+            onChange={(event) => {
+              setRemark(event.target.value);
+              setMissingReason(false);
+              clearFeedback();
+            }}
+            placeholder="This transaction number is not in our statement. Please check it and send it again."
+          />
+        </Field>
+        <FeedbackMessage feedback={feedback} />
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" disabled={isPending} onClick={() => decide("APPROVE")}>
+            {isPending ? "Saving…" : "Accept payment"}
           </Button>
-        </form>
+          <Button type="button" variant="danger" disabled={isPending} onClick={() => decide("REJECT")}>
+            Do not accept
+          </Button>
+        </div>
       </CardContent>
     </Card>
+  );
+}
+
+export function ReopenPaymentCard({ paymentProofId }: { paymentProofId: string }) {
+  const [reason, setReason] = useState("");
+  const { feedback, isPending, clearFeedback, runAction } = useActionState();
+
+  return (
+    <details className="rounded-2xl border border-border bg-panel p-5">
+      <summary className="focus-ring cursor-pointer rounded text-sm font-semibold">Was this decision a mistake?</summary>
+      <form
+        className="mt-4 space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void runAction(
+            () => postJson(`/payments/proofs/${paymentProofId}/reopen`, { reason: reason.trim() }),
+            "The payment is waiting for a decision again.",
+          );
+        }}
+      >
+        <Field label="Why do you take it back?" description="Saved in the audit log. The student does not see it, but their payment shows as being checked again.">
+          <Textarea
+            rows={2}
+            value={reason}
+            minLength={3}
+            maxLength={1000}
+            onChange={(event) => {
+              setReason(event.target.value);
+              clearFeedback();
+            }}
+            required
+          />
+        </Field>
+        <FeedbackMessage feedback={feedback} />
+        <Button type="submit" variant="outline" disabled={isPending}>
+          {isPending ? "Saving…" : "Take the decision back"}
+        </Button>
+      </form>
+    </details>
   );
 }
 

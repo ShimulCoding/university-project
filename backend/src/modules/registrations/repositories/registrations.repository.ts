@@ -1,4 +1,4 @@
-import { PaymentProofState, type Prisma, type RegistrationPaymentState } from "@prisma/client";
+import { PaymentProofState, Prisma, type RegistrationPaymentState } from "@prisma/client";
 
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
@@ -17,6 +17,18 @@ type CreateRegistrationData = {
 
 // Cancelled registrations are history only: no read, list or count returns them.
 export const liveRegistration = { cancelledAt: null } as const;
+
+type EventListFilters = { search?: string | undefined; paymentState?: RegistrationPaymentState | undefined };
+
+function buildEventWhere(eventId: string, { search, paymentState }: EventListFilters = {}): Prisma.RegistrationWhereInput {
+  const contains = search?.trim() ? { contains: search.trim(), mode: Prisma.QueryMode.insensitive } : undefined;
+  return {
+    eventId,
+    ...liveRegistration,
+    ...(paymentState ? { paymentState } : {}),
+    ...(contains ? { OR: [{ participantName: contains }, { studentId: contains }, { email: contains }, { phone: contains }, { registrationCode: contains }] } : {}),
+  };
+}
 
 export const registrationsRepository = {
   findById(registrationId: string, db: DbClient = prisma) {
@@ -64,18 +76,31 @@ export const registrationsRepository = {
     });
   },
 
-  listByEvent(eventId: string, pagination?: PaginationOptions, db: DbClient = prisma) {
+  listByEvent(eventId: string, filters: EventListFilters, pagination?: PaginationOptions, db: DbClient = prisma) {
     return db.registration.findMany({
-      where: { eventId, ...liveRegistration },
+      where: buildEventWhere(eventId, filters),
       include: registrationDetailInclude,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...(pagination ? { skip: pagination.skip, take: pagination.take } : {}),
     });
   },
 
-  countByEvent(eventId: string, db: DbClient = prisma) {
-    return db.registration.count({
-      where: { eventId, ...liveRegistration },
+  countByEvent(eventId: string, filters: EventListFilters, db: DbClient = prisma) {
+    return db.registration.count({ where: buildEventWhere(eventId, filters) });
+  },
+
+  async countByPaymentState(eventId: string, db: DbClient = prisma) {
+    const groups = await db.registration.groupBy({ by: ["paymentState"], where: buildEventWhere(eventId), _count: { _all: true } });
+    return Object.fromEntries(groups.map((group) => [group.paymentState, group._count._all])) as Partial<Record<RegistrationPaymentState, number>>;
+  },
+
+  /** Registrations the event team removed, so the student can see what happened. */
+  listRemovedByTeam(participantId: string, db: DbClient = prisma) {
+    return db.registration.findMany({
+      where: { participantId, cancelledAt: { not: null }, cancelReason: { not: null } },
+      select: { id: true, registrationCode: true, cancelledAt: true, cancelReason: true, event: { select: { id: true, title: true, slug: true } } },
+      orderBy: { cancelledAt: "desc" },
+      take: 20,
     });
   },
 
@@ -103,8 +128,8 @@ export const registrationsRepository = {
     await db.$queryRaw`SELECT 1 FROM "Registration" WHERE "id" = ${registrationId} FOR UPDATE`;
   },
 
-  markCancelled(registrationId: string, db: Prisma.TransactionClient) {
-    return db.registration.update({ where: { id: registrationId }, data: { cancelledAt: new Date() }, select: { id: true } });
+  markCancelled(registrationId: string, db: Prisma.TransactionClient, cancelReason: string | null = null) {
+    return db.registration.update({ where: { id: registrationId }, data: { cancelledAt: new Date(), cancelReason }, select: { id: true } });
   },
 
   createRegistration(data: CreateRegistrationData, db: DbClient = prisma) {

@@ -1,19 +1,7 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  KeyRound,
-  UsersRound,
-} from "lucide-react";
+import { ArrowRight, Banknote, CalendarDays, CheckCircle2, MapPin, UsersRound } from "lucide-react";
 import type { PublicEvent } from "@/types";
-import {
-  formatDate,
-  formatEnumLabel,
-  getEventStatusTone,
-  getWindowStateTone,
-  isRegistrationOpen,
-} from "@/lib/format";
+import { describeRegistration, formatFee, formatSchedule, isRegistrationOpen } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -30,24 +18,21 @@ export function PublicEventCard({
 }) {
   const registrationId = studentCtx?.registrationByEventId[event.id];
   const open = isRegistrationOpen(event);
+  const registration = describeRegistration(event);
+  const fee = formatFee(event.registrationFee);
   return (
     <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-panel transition-colors hover:border-success/40">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-panel-muted px-6 py-4">
-        <Badge variant={getEventStatusTone(event.status)}>
-          {formatEnumLabel(event.status)}
-        </Badge>
-        <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <CalendarDays className="h-4 w-4" aria-hidden="true" />
-          {formatDate(event.schedule.startsAt)}
-        </span>
+        <Badge variant={registration.tone}>{registration.label}</Badge>
+        {fee ? (
+          <span className="flex items-center gap-2 text-xs font-semibold">
+            <Banknote className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            {fee}
+          </span>
+        ) : null}
       </div>
       <div className="flex flex-1 flex-col p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={getWindowStateTone(event.registrationWindow.state)}>
-            Registration {formatEnumLabel(event.registrationWindow.state)}
-          </Badge>
-        </div>
-        <h3 className="mt-4 text-2xl font-semibold leading-snug tracking-tight">
+        <h3 className=" text-2xl font-semibold leading-snug tracking-tight">
           <Link
             className="focus-ring rounded-lg hover:text-success"
             href={`/events/${event.slug}`}
@@ -60,16 +45,23 @@ export function PublicEventCard({
             "Discover the program and check its registration details."}
         </p>
         <div className="mt-auto pt-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground">
-            <span className="flex items-center gap-2">
-              <UsersRound className="h-4 w-4" aria-hidden="true" />
-              {event.seatsRemaining === null
-                ? `${event.registeredCount} registrations`
-                : `${event.seatsRemaining} seats remaining`}
-            </span>
-            <span>
-              Window closes {formatDate(event.registrationWindow.closesAt)}
-            </span>
+          <div className="space-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {formatSchedule(event.schedule.startsAt, event.schedule.endsAt)}
+            </div>
+            {event.venue ? (
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {event.venue}
+              </div>
+            ) : null}
+            {registration.detail ? (
+              <div className="flex items-center gap-2">
+                <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {registration.detail}
+              </div>
+            ) : null}
           </div>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button
@@ -99,18 +91,6 @@ export function PublicEventCard({
             ) : null}
           </div>
         </div>
-      </div>
-      <div className="flex items-center justify-between gap-3 border-t border-border/70 px-6 py-2">
-        <span className="text-[11px] text-muted-foreground">
-          For assigned team members
-        </span>
-        <Link
-          className="focus-ring flex min-h-11 items-center gap-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-success"
-          href={`/dashboard/events/${event.slug}`}
-        >
-          <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-          Event team sign in
-        </Link>
       </div>
     </article>
   );

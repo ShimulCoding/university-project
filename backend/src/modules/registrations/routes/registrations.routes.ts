@@ -13,6 +13,7 @@ import {
   eventRegistrationsParamSchema,
   listRegistrationsSchema,
   registrationIdParamSchema,
+  removeRegistrationSchema,
 } from "../validations/registrations.validation";
 
 const router = Router();
@@ -55,6 +56,12 @@ router.post(
   "/:registrationId/cancel",
   validateRequest(registrationIdParamSchema),
   asyncHandler(registrationsController.cancelOwnRegistration),
+);
+router.post(
+  "/:registrationId/remove",
+  authorizeEventScoped([RoleCode.EVENT_ADMIN, RoleCode.EVENT_MANAGEMENT_USER]),
+  validateRequest(removeRegistrationSchema),
+  asyncHandler(registrationsController.removeRegistration),
 );
 router.get(
   "/:registrationId",

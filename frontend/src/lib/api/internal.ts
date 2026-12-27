@@ -1,4 +1,4 @@
-import { apiList, apiOptions } from "@/lib/api/list";
+import { apiList, apiOptions, type Pagination } from "@/lib/api/list";
 import type {
   ApprovalQueueItem,
   AuditLogRecord,
@@ -6,12 +6,14 @@ import type {
   BudgetRequestRecord,
   ComplaintQueueItem,
   ComplaintRecord,
+  EventRegistration,
   ExpenseRecord,
   ExpenseRequestRecord,
   IncomeRecord,
   ManagedEvent,
   PaymentVerificationQueueItem,
   ReconciliationReport,
+  RegistrationPaymentState,
 } from "@/types";
 
 import { apiFetchServer } from "@/lib/api/server";
@@ -39,8 +41,18 @@ export async function listInternalEventOptions() {
 export async function listPaymentVerificationQueue(query?: { page?: string;
   eventId?: QueryValue;
   search?: QueryValue;
+  state?: QueryValue;
 }) {
   return apiList<PaymentVerificationQueueItem>("/payments/verification-queue", "queue", query);
+}
+
+export async function listEventRegistrations(eventId: string, query?: { page?: string; search?: QueryValue; paymentState?: QueryValue }) {
+  const response = await apiFetchServer<{
+    registrations: EventRegistration[];
+    countsByPaymentState: Partial<Record<RegistrationPaymentState, number>>;
+    pagination: Pagination;
+  }>(`/registrations/event/${eventId}`, { query });
+  return response;
 }
 
 export async function listIncomeRecords(query?: { page?: string;

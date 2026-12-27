@@ -37,20 +37,42 @@ function enqueue(message: NotificationEmail) {
 const registrationLink = (registrationId: string) => new URL(`/registrations/${registrationId}`, env.corsOrigins[0]).toString();
 
 type RegistrationSummary = { id: string; registrationCode: string; event: { title: string } };
+/** A null fee means the organizers have not stated one. */
+type FeeSummary = { registrationFee?: string | null };
 
 export const notificationsService = {
-  registrationConfirmed(to: string, registration: RegistrationSummary) {
+  registrationConfirmed(to: string, registration: RegistrationSummary & { event: FeeSummary }) {
     if (env.EMAIL_NOTIFICATIONS !== "all") return;
+    const fee = registration.event.registrationFee ?? null;
     enqueue({
       to,
       subject: `Registered: ${registration.event.title}`,
       heading: "Your registration is confirmed",
       paragraphs: [
         `You are registered for ${registration.event.title}. Your registration code is ${registration.registrationCode}.`,
-        "If this event has a fee, open your registration to submit your payment proof.",
+        fee === null
+          ? "If this event has a fee, open your registration to submit your payment proof."
+          : Number(fee) === 0
+            ? "This event is free, so there is nothing to pay."
+            : `The fee is BDT ${fee}. Open your registration to see how to pay and to send your payment proof.`,
       ],
       link: registrationLink(registration.id),
       linkLabel: "Open my registration",
+    });
+  },
+
+  registrationRemoved(to: string, registration: RegistrationSummary, reason: string) {
+    if (env.EMAIL_NOTIFICATIONS === "off") return;
+    enqueue({
+      to,
+      subject: `Registration cancelled: ${registration.event.title}`,
+      heading: "Your registration was cancelled by the event team",
+      paragraphs: [
+        `Your registration ${registration.registrationCode} for ${registration.event.title} was cancelled.`,
+        `Reason: ${reason}`,
+      ],
+      link: new URL("/my", env.corsOrigins[0]).toString(),
+      linkLabel: "Open my page",
     });
   },
 

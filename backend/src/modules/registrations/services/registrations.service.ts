@@ -10,6 +10,7 @@ import { sanitizeOptionalText } from "../../../utils/text-utils";
 import { buildPaginationResult, getPaginationOptions } from "../../../utils/pagination";
 import {
   assertSystemAdminOrEventRole,
+  assertEventScopedOperationalAccess,
   hasEventScopedRole,
 } from "../../../utils/event-scope";
 import type { AuthenticatedUser } from "../../../types/auth";
@@ -19,13 +20,15 @@ import { eventsRepository } from "../../events/repositories/events.repository";
 import { notificationsService } from "../../notifications/notifications.service";
 import {
   cancellationBlocker,
+  isFreeEvent,
   mapRegistrationForFinance,
   mapRegistrationForInternal,
   mapRegistrationForOwner,
   mapRegistrationListItem,
+  removalBlocker,
 } from "../registrations.mappers";
 import { registrationsRepository } from "../repositories/registrations.repository";
-import type { CreateRegistrationInput, RegistrationListFilters } from "../types/registrations.types";
+import type { CreateRegistrationInput, RegistrationListFilters, RemoveRegistrationInput } from "../types/registrations.types";
 
 const registrationInternalReadRoles = [
   RoleCode.EVENT_ADMIN,
@@ -34,6 +37,7 @@ const registrationInternalReadRoles = [
 ] as RoleCode[];
 
 const registrationFinanceRoles = [RoleCode.FINANCIAL_CONTROLLER] as RoleCode[];
+const registrationManageRoles = [RoleCode.EVENT_ADMIN, RoleCode.EVENT_MANAGEMENT_USER] as RoleCode[];
 
 function buildRegistrationCode() {
   return `REG-${randomBytes(12).toString("hex").toUpperCase()}`;
@@ -136,15 +140,46 @@ export const registrationsService = {
     }, actor);
   },
 
+  /** The event team frees a seat that a student took but never paid for. */
+  async removeRegistration(actor: AuthenticatedUser, registrationId: string, input: RemoveRegistrationInput, auditMetadata?: AuditMetadata) {
+    const existing = await registrationsRepository.findById(registrationId);
+    if (!existing) throw new AppError(404, "Registration not found.");
+    const reason = input.reason.trim();
+
+    const removed = await eventRegistrationTransaction(existing.eventId, async (tx) => {
+      assertEventScopedOperationalAccess(actor, existing.eventId, registrationManageRoles, "Only this event's Event Admin or Event Manager can remove a registration.");
+      await registrationsRepository.lockById(registrationId, tx);
+      const registration = await registrationsRepository.findById(registrationId, tx);
+      if (!registration) throw new AppError(404, "Registration not found.");
+      const blocker = removalBlocker(registration);
+      if (blocker) throw new AppError(409, blocker);
+      await registrationsRepository.markCancelled(registrationId, tx, reason);
+      await auditService.record({
+        actorId: actor.id,
+        action: "registrations.remove",
+        entityType: "Registration",
+        entityId: registration.id,
+        summary: `Removed unpaid registration ${registration.registrationCode} from ${registration.event.title}`,
+        context: { eventId: registration.event.id, registrationCode: registration.registrationCode, reason },
+        ...auditMetadata,
+      }, tx);
+      return registration;
+    }, actor);
+    notificationsService.registrationRemoved(removed.participant?.email ?? removed.email, removed, reason);
+    return { id: removed.id };
+  },
+
   async listMyRegistrations(participantId: string, filters: RegistrationListFilters) {
     const paginationOptions = getPaginationOptions(filters);
-    const [registrations, totalItems] = await Promise.all([
+    const [registrations, totalItems, removed] = await Promise.all([
       registrationsRepository.listByParticipant(participantId, paginationOptions, undefined, filters.eventId),
       registrationsRepository.countByParticipant(participantId, undefined, filters.eventId),
+      registrationsRepository.listRemovedByTeam(participantId),
     ]);
 
     return {
       registrations: registrations.map(mapRegistrationForOwner),
+      removed,
       pagination: buildPaginationResult(paginationOptions, totalItems),
     };
   },
@@ -197,9 +232,10 @@ export const registrationsService = {
     );
 
     const paginationOptions = getPaginationOptions(filters);
-    const [registrations, totalItems] = await Promise.all([
-      registrationsRepository.listByEvent(eventId, paginationOptions),
-      registrationsRepository.countByEvent(eventId),
+    const [registrations, totalItems, countsByPaymentState] = await Promise.all([
+      registrationsRepository.listByEvent(eventId, filters, paginationOptions),
+      registrationsRepository.countByEvent(eventId, filters),
+      registrationsRepository.countByPaymentState(eventId),
     ]);
     const financeView = hasEventScopedRole(viewer, event.id, registrationFinanceRoles);
 
@@ -207,6 +243,7 @@ export const registrationsService = {
       registrations: registrations.map((registration) =>
         mapRegistrationListItem(registration, financeView),
       ),
+      countsByPaymentState,
       pagination: buildPaginationResult(paginationOptions, totalItems),
     };
   },
@@ -226,7 +263,7 @@ export const registrationsService = {
       rows.map((row) => [
         row.registrationCode, row.participantName, csvIdentifier(row.studentId), row.email, csvIdentifier(row.phone),
         csvIdentifier(row.participant?.batch), row.participant?.department, row.participant?.section,
-        row.paymentState, csvDate(row.createdAt),
+        isFreeEvent(event) ? "FREE_EVENT" : row.paymentState, csvDate(row.createdAt),
         ...(financeView ? [csvMoney(row.paymentProofs[0]?.amount), csvIdentifier(row.paymentProofs[0]?.transactionReference)] : []),
       ]),
     );

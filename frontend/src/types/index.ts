@@ -114,6 +114,10 @@ export type PublicEvent = {
   capacity: number | null;
   registeredCount: number;
   seatsRemaining: number | null;
+  venue: string | null;
+  /** Null: the organizers have not stated a fee. "0.00": the event is free. */
+  registrationFee: string | null;
+  contactInfo: string | null;
   registrationWindow: {
     opensAt: string | null;
     closesAt: string | null;
@@ -181,6 +185,33 @@ export type RegistrationEventSummary = {
   startsAt: string | null;
   endsAt: string | null;
   capacity: number | null;
+  venue: string | null;
+  registrationFee: string | null;
+  paymentInstructions: string | null;
+  contactInfo: string | null;
+};
+
+export type RemovedRegistration = {
+  id: string;
+  registrationCode: string;
+  cancelledAt: string;
+  cancelReason: string;
+  event: { id: string; title: string; slug: string };
+};
+
+/** One row of the event team's participant list. */
+export type EventRegistration = Omit<RegistrationRecord, "paymentProofs" | "canCancel"> & {
+  participant: ActorSummary | null;
+  paymentProofCount: number;
+  canRemove: boolean;
+  latestPaymentProof: {
+    id: string;
+    state: PaymentProofState;
+    submittedAt: string;
+    reviewedAt: string | null;
+    amount: string | null;
+    transactionReference: string | null;
+  } | null;
 };
 
 export type RegistrationPaymentProof = {
@@ -202,6 +233,8 @@ export type RegistrationRecord = {
   id: string;
   registrationCode: string;
   paymentState: RegistrationPaymentState;
+  /** False when the event is free. */
+  paymentRequired: boolean;
   participantName: string;
   studentId: string;
   email: string;
@@ -276,6 +309,7 @@ export type EventSummary = {
 };
 
 export type ManagedEvent = PublicEvent & {
+  paymentInstructions: string | null;
   createdBy: ActorSummary | null;
   teamMembers: Array<{
     id: string;
@@ -304,6 +338,9 @@ export type PaymentVerificationQueueItem = {
     participant: ActorSummary | null;
   };
   event: EventSummary;
+  expectedAmount: string | null;
+  /** Other registrations with the same transaction number. Null: in an event you cannot see. */
+  sameReference: Array<{ registrationCode: string; participantName: string; state: PaymentProofState } | null>;
   documents: SupportingDocumentSummary[];
   reviewedAt?: string | null;
   reviewerRemark?: string | null;

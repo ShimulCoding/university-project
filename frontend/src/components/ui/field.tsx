@@ -33,6 +33,7 @@ export function Field({
         id?: string | undefined;
         "aria-describedby"?: string | undefined;
         "aria-invalid"?: boolean | "true" | "false" | undefined;
+        required?: boolean | undefined;
       }>
     | undefined;
   const id = child?.props.id ?? generatedId;
@@ -49,6 +50,8 @@ export function Field({
         htmlFor={id}
         className={cn(
           "block text-sm font-medium",
+          // The star comes from CSS, so screen readers use the field's own "required".
+          child?.props.required && "after:ml-1 after:text-destructive after:content-['*']",
           error ? "text-destructive" : "text-foreground",
         )}
       >

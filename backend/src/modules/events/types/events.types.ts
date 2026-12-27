@@ -18,10 +18,21 @@ export type CreateEventInput = {
   startsAt?: Date | undefined;
   endsAt?: Date | undefined;
   capacity?: number | undefined;
+  venue?: string | undefined;
+  registrationFee?: string | undefined;
+  paymentInstructions?: string | undefined;
+  contactInfo?: string | undefined;
   teamMembers?: EventTeamAssignmentInput[] | undefined;
 };
 
-export type UpdateEventInput = Partial<Omit<CreateEventInput, "teamMembers">>;
+type ClearableEventField =
+  | "description" | "registrationOpensAt" | "registrationClosesAt" | "startsAt" | "endsAt"
+  | "capacity" | "venue" | "registrationFee" | "paymentInstructions" | "contactInfo";
+
+/** Null empties a field; a missing one keeps its saved value. */
+export type UpdateEventInput = Pick<Partial<CreateEventInput>, "title" | "slug" | "status"> & {
+  [Field in ClearableEventField]?: CreateEventInput[Field] | null;
+};
 
 export type RegistrationWindowState = "UPCOMING" | "OPEN" | "CLOSED" | "UNAVAILABLE";
 

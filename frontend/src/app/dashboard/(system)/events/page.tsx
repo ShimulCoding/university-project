@@ -10,11 +10,12 @@ import { buildRelativeHref } from "@/lib/detail-query";
 import {
   formatDateTime,
   formatEnumLabel,
+  formatFee,
   getEventStatusTone,
   getWindowStateTone,
 } from "@/lib/format";
 import {
-  EventCreateForm,
+  EventEditForm,
   EventStatusControl,
   EventTeamManagement,
 } from "@/components/internal/events-actions";
@@ -54,7 +55,6 @@ export default async function DashboardEventsPage({
     const { events, pagination } = await apiFetchServer<{ events: ManagedEvent[]; pagination: { totalPages: number; totalItems: number } }>("/events/manage/list", {
       query: { status, search, page, pageSize: "20" },
     });
-    const canCreateEvents = true;
     const selectedEvent = eventId
       ? events.find((event) => event.id === eventId) ?? (await apiFetchServer<{ event: ManagedEvent }>(`/events/manage/${encodeURIComponent(eventId)}`)).event
       : events[0] ?? null;
@@ -72,15 +72,6 @@ export default async function DashboardEventsPage({
                 <Layers className="w-3 h-3 mr-1.5 inline-block" />
                 Events and teams
               </Badge>
-              {canCreateEvents ? (
-                <Badge variant="success" className="px-3 py-1 font-semibold border-success/30 bg-success/10 text-success">
-                  Setup Control
-                </Badge>
-              ) : (
-                <Badge variant="neutral" className="px-3 py-1 font-semibold border-border/30 bg-muted/10 text-muted-foreground">
-                  Read-Only Access
-                </Badge>
-              )}
             </div>
 
             <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
@@ -88,7 +79,7 @@ export default async function DashboardEventsPage({
             </h1>
 
             <p className="text-muted-foreground text-lg leading-relaxed font-normal">
-              Create upcoming events, assign their teams, and publish when ready. Assigned personnel manage each published event from its own workspace.
+              Create an event, choose its team, and publish it when the details are right. From then on the team runs it from its own workspace.
             </p>
 
             <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -96,7 +87,7 @@ export default async function DashboardEventsPage({
                 <CalendarRange className="w-4 h-4 mr-2 inline-block text-info" />
                 {pagination.totalItems} events in the platform
               </Badge>
-              <Button asChild size="sm"><a href="#create-event">Create new event</a></Button>
+              <Button asChild size="sm"><Link href="/dashboard/new-event">Create new event</Link></Button>
             </div>
           </div>
         </section>
@@ -111,14 +102,8 @@ export default async function DashboardEventsPage({
               name="status"
               defaultValue={status ?? ""}
               options={[
-                { value: "", label: "All Stages" },
-                { value: "DRAFT", label: "Draft" },
-                { value: "PUBLISHED", label: "Published" },
-                { value: "REGISTRATION_CLOSED", label: "Registration Closed" },
-                { value: "IN_PROGRESS", label: "In Progress" },
-                { value: "COMPLETED", label: "Completed" },
-                { value: "CLOSED", label: "Closed" },
-                { value: "ARCHIVED", label: "Archived" },
+                { value: "", label: "All" },
+                ...["DRAFT", "PUBLISHED", "REGISTRATION_CLOSED", "IN_PROGRESS", "COMPLETED", "CLOSED", "ARCHIVED"].map((value) => ({ value, label: formatEnumLabel(value) })),
               ]}
             />
           </Field>
@@ -140,7 +125,7 @@ export default async function DashboardEventsPage({
                     icon={SearchSlash}
                     tone="empty"
                     title="No Matching Events"
-                    description="Try different filters or create a new event draft."
+                    description="Try different filters or create a new event."
                   />
                 </div>
               ) : (
@@ -218,7 +203,7 @@ export default async function DashboardEventsPage({
                   </div>
                   <CardTitle className="text-2xl tracking-tight">{selectedEvent.title}</CardTitle>
                   <CardDescription className="text-muted-foreground font-normal">
-                    Event dates, registration availability and capacity.
+                    {selectedEvent.venue ?? "No venue yet"}
                   </CardDescription>
                 </CardHeader>
 
@@ -257,34 +242,42 @@ export default async function DashboardEventsPage({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm text-center">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Capacity</div>
-                      <div className="text-2xl font-semibold text-foreground">{selectedEvent.capacity ?? "∞"}</div>
+                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Seat limit</div>
+                      <div className="text-xl font-semibold text-foreground">{selectedEvent.capacity ?? "No limit"}</div>
                     </div>
                     <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm text-center">
-                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Seats Left</div>
-                      <div className="text-2xl font-semibold text-foreground">{selectedEvent.seatsRemaining ?? "∞"}</div>
+                      <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Entry fee</div>
+                      <div className="text-xl font-semibold text-foreground">{formatFee(selectedEvent.registrationFee) ?? "Not stated"}</div>
                     </div>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/dashboard/events/${selectedEvent.slug}`}>Open event workspace</Link>
+                    </Button>
+                    {selectedEvent.status !== "DRAFT" && selectedEvent.status !== "ARCHIVED" ? (
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/events/${selectedEvent.slug}`}>Public page</Link>
+                      </Button>
+                    ) : null}
                   </div>
                 </CardContent>
               </Card>
             ) : null}
 
-            {canCreateEvents && selectedEvent?.status === "DRAFT" ? (
-              <EventStatusControl
-                key={selectedEvent.id + selectedEvent.status}
-                event={selectedEvent}
-                allowedStatuses={["PUBLISHED", "ARCHIVED"]}
-              />
+            {selectedEvent?.status === "DRAFT" ? (
+              <>
+                <EventEditForm key={`edit-${selectedEvent.id}`} event={selectedEvent} />
+                <EventStatusControl key={selectedEvent.id + selectedEvent.status} event={selectedEvent} />
+              </>
             ) : null}
 
-            {canCreateEvents && selectedEvent ? (
+            {selectedEvent ? (
               <EventTeamManagement key={selectedEvent.id} event={selectedEvent} />
             ) : null}
 
 
           </div>
         </div>
-        <section id="create-event"><EventCreateForm /></section>
       </div>
     );
   } catch (error) {

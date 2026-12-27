@@ -24,6 +24,16 @@ export const registrationsController = {
     response.status(200).json({ cancelled });
   },
 
+  async removeRegistration(request: Request, response: Response) {
+    const removed = await registrationsService.removeRegistration(
+      request.auth!.user,
+      String(request.params.registrationId),
+      request.body,
+      getRequestMetadata(request),
+    );
+    response.status(200).json({ removed });
+  },
+
   async exportEventRegistrations(request: Request, response: Response) {
     const file = await registrationsService.exportEventRegistrations(
       request.auth!.user,

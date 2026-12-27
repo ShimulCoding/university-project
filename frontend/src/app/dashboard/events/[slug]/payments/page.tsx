@@ -1,34 +1,37 @@
-import { ListPagination } from "@/components/ui/list-pagination";
-import { queryPage } from "@/lib/api/list";
 import Link from "next/link";
-import { AlertTriangle, FileCheck, SearchSlash, ShieldAlert, BadgeDollarSign, User, CalendarDays, FileText } from "lucide-react";
+import { AlertTriangle, CheckCheck, SearchX, ShieldAlert } from "lucide-react";
 
 import { getCurrentUser } from "@/lib/api/student";
-import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
 import { listPaymentVerificationQueue } from "@/lib/api/internal";
+import { queryPage } from "@/lib/api/list";
 import { apiFetchServer } from "@/lib/api/server";
-import { buildRelativeHref } from "@/lib/detail-query";
 import { ApiError } from "@/lib/api/shared";
-import { formatDateTime, formatEnumLabel, formatMoney, getPaymentStateTone } from "@/lib/format";
-import { PaymentDecisionForm } from "@/components/internal/payments-actions";
+import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
+import { buildRelativeHref } from "@/lib/detail-query";
+import { compareWithFee, formatDateTime, formatEnumLabel, formatFee, formatMoney, getPaymentStateTone } from "@/lib/format";
+import type { ManagedEvent, PaymentProofState } from "@/types";
 import { FilterCard } from "@/components/internal/filter-card";
+import { PaymentDecisionForm, ReopenPaymentCard } from "@/components/internal/payments-actions";
 import { SupportingDocumentList } from "@/components/internal/supporting-document-list";
-import type { ManagedEvent } from "@/types";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
+import { InfoItem } from "@/components/ui/info-item";
 import { Input } from "@/components/ui/input";
+import { ListPagination } from "@/components/ui/list-pagination";
+import { Select } from "@/components/ui/select";
 import { StatePanel } from "@/components/ui/state-panel";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
+export const metadata = { title: "Student payments" };
 export const dynamic = "force-dynamic";
+
+const views: Array<{ value: PaymentProofState | "ALL"; label: string }> = [
+  { value: "PENDING_VERIFICATION", label: "Waiting for a decision" },
+  { value: "VERIFIED", label: "Accepted" },
+  { value: "REJECTED", label: "Not accepted" },
+  { value: "ALL", label: "All payments" },
+];
 
 async function getEventBySlug(slug: string) {
   try {
@@ -50,128 +53,95 @@ export default async function EventPaymentsPage({
   const sParams = await searchParams;
   const search = typeof sParams.search === "string" ? sParams.search : undefined;
   const proofId = typeof sParams.proofId === "string" ? sParams.proofId : undefined;
+  const view = views.find((item) => item.value === sParams.state)?.value ?? "PENDING_VERIFICATION";
 
   const [user, event] = await Promise.all([getCurrentUser(), getEventBySlug(slug)]);
-
   if (!user || !event) return null;
 
-  const eventRoles = isSystemAdmin(user) ? ["SYSTEM_ADMIN" as const] : getEventRolesForEvent(user, event.id);
-  const canSeeFinance = isSystemAdmin(user) || eventRoles.includes("FINANCIAL_CONTROLLER") || eventRoles.includes("EVENT_ADMIN");
+  const eventRoles = getEventRolesForEvent(user, event.id);
   const canDecide = eventRoles.includes("FINANCIAL_CONTROLLER");
-
-  if (!canSeeFinance) {
-    return <StatePanel icon={ShieldAlert} tone="warning" title="Access restricted" description="Your event role does not include payment verification access." />;
+  if (!isSystemAdmin(user) && !canDecide && !eventRoles.includes("EVENT_ADMIN")) {
+    return <StatePanel icon={ShieldAlert} tone="warning" title="Not part of your role" description="The Finance Controller and the Event Admin look after student payments." />;
   }
 
-  try {
-    const queue = await listPaymentVerificationQueue({ page: queryPage(sParams.page), eventId: event.id, search });
-    const selectedProof = queue.find((item) => item.id === proofId) ?? queue[0] ?? null;
-    const selectedProofId = selectedProof?.id;
+  const basePath = `/dashboard/events/${slug}/payments`;
+  const fee = formatFee(event.registrationFee);
 
-    const basePath = `/dashboard/events/${slug}/payments`;
+  try {
+    const proofs = await listPaymentVerificationQueue({ page: queryPage(sParams.page), eventId: event.id, search, state: view });
+    const selected = proofs.find((item) => item.id === proofId) ?? proofs[0] ?? null;
+    const comparison = selected ? compareWithFee(selected.amount, selected.expectedAmount) : null;
 
     return (
       <div className="flex flex-col gap-6 pb-8">
-        {/* HERO SECTION */}
         <section className="workspace-intro">
-
-
-
-          <div className="relative z-10 flex flex-col gap-6 max-w-3xl">
-            <div className="flex items-center gap-3">
-              <Badge variant="warning" className="px-3 py-1 font-semibold border-warning/30 bg-warning/10 text-warning">
-                <FileCheck className="w-3 h-3 mr-1.5 inline-block" />
-                Proof Verification
-              </Badge>
-              <Badge variant="info" className="px-3 py-1 font-semibold border-info/30 bg-info/10 text-info">
-                {event.title}
-              </Badge>
-            </div>
-
-            <h1 className="text-3xl font-semibold leading-tight tracking-tight text-foreground lg:text-4xl">
-              Verify <span className="text-success">Payments</span>
-            </h1>
-
-            <p className="text-muted-foreground text-lg leading-relaxed font-normal">
-              Securely authenticate incoming financial proofs for this event. Submissions must be explicitly verified or rejected before they are logged in the event ledger.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-2 pt-2">
-              <Badge variant="neutral" className="bg-panel border-border/50 text-sm py-1.5">
-                <BadgeDollarSign className="w-4 h-4 mr-2 inline-block text-warning" />
-                {queue.length} proofs on this page
-              </Badge>
-            </div>
-          </div>
+          <h1 className="text-3xl font-semibold leading-tight tracking-tight lg:text-4xl">Student payments</h1>
+          <p className="mt-3 max-w-3xl leading-7 text-muted-foreground">
+            Compare each proof with the money that really arrived, then accept it or send it back.
+            {fee === null ? " This event has no stated fee, so there is no amount to compare with." : ` The fee is ${fee}.`}
+          </p>
         </section>
 
-        {/* CONTROLS */}
         <FilterCard resetHref={basePath}>
-          <Field label="Search records">
-            <Input
-              name="search"
-              defaultValue={search ?? ""}
-              placeholder="Search by participant name, email, or transaction reference..."
-            />
+          <Field label="Show">
+            <Select key={view} name="state" defaultValue={view} options={views} />
+          </Field>
+          <Field label="Search">
+            <Input name="search" defaultValue={search ?? ""} placeholder="Name, email, registration code or transaction number" />
           </Field>
         </FilterCard>
 
-        {/* WORKSPACE AREA */}
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_360px] items-start">
-
-          {/* QUEUE TABLE */}
-          <Card className="border-border/40 shadow-panel bg-panel overflow-hidden flex flex-col h-full">
-            <CardHeader className="border-b border-border/30 bg-muted/10 pb-5">
-              <CardTitle className="text-xl tracking-tight">Active Queue</CardTitle>
-              <CardDescription>Select a submission row to inspect its proof files and execute a decision.</CardDescription>
+        <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_400px]">
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <CardTitle className="text-xl">{views.find((item) => item.value === view)?.label} ({proofs.pagination.totalItems})</CardTitle>
+              <CardDescription>
+                {view === "PENDING_VERIFICATION" ? "The student who has waited longest comes first." : "The newest comes first."}
+              </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              {queue.length === 0 ? (
-                <div className="p-12">
+              {proofs.length === 0 ? (
+                <div className="p-6">
                   <StatePanel
-                    icon={SearchSlash}
-                    title="Queue Cleared"
-                    description="There are currently no payment proofs waiting for finance verification matching your criteria."
-                    tone="empty"
+                    icon={search ? SearchX : CheckCheck}
+                    title={search ? "Nothing found" : view === "PENDING_VERIFICATION" ? "All payments are checked" : "No payments here yet"}
+                    description={search ? "Check the spelling or choose another list under Show." : "New payment proofs appear here when students send them."}
                   />
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 px-6">Participant</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12">Channel</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-right">Amount</TableHead>
-                      <TableHead className="font-semibold text-muted-foreground tracking-wider uppercase text-xs h-12 text-center">Status</TableHead>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Paid with</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead>Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {queue.map((item) => {
-                      const isSelected = item.id === selectedProofId;
+                    {proofs.map((item) => {
+                      const isSelected = item.id === selected?.id;
+                      const difference = compareWithFee(item.amount, item.expectedAmount);
                       return (
-                        <TableRow
-                          key={item.id}
-                          className={`transition-colors ${isSelected ? "bg-primary/5 hover:bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/30 border-l-2 border-l-transparent"}`}
-                        >
-                          <TableCell className="align-top px-6 py-4">
+                        <TableRow key={item.id} className={isSelected ? "bg-primary/5" : undefined}>
+                          <TableCell>
                             <Link
                               href={`${buildRelativeHref(basePath, sParams, { proofId: item.id })}#details-panel`}
-                              className={`font-bold transition-colors ${isSelected ? "text-primary" : "text-foreground hover:text-primary"}`}
+                              aria-current={isSelected ? "true" : undefined}
+                              className="focus-ring rounded font-semibold hover:text-primary"
                             >
                               {item.registration.participantName}
                             </Link>
-                            <div className="mt-1 font-mono text-[11px] text-muted-foreground tracking-widest bg-muted/50 w-fit px-1.5 py-0.5 rounded">
-                              {item.registration.registrationCode}
-                            </div>
+                            <div className="mt-1 font-mono text-xs text-muted-foreground">{item.registration.registrationCode}</div>
+                            {item.sameReference.length > 0 ? <Badge variant="danger" className="mt-2">Same transaction number</Badge> : null}
                           </TableCell>
-                          <TableCell className="text-sm text-muted-foreground font-medium">{item.externalChannel}</TableCell>
+                          <TableCell>{item.externalChannel}</TableCell>
                           <TableCell className="text-right font-mono font-semibold">
-                            {item.amount ? formatMoney(item.amount) : <span className="text-muted-foreground text-xs uppercase tracking-wider font-sans">Pending</span>}
+                            {item.amount ? formatMoney(item.amount) : <span className="font-sans text-xs font-normal text-muted-foreground">Not given</span>}
+                            {difference && difference.tone !== "success" ? <div className="mt-1 font-sans text-xs font-normal text-destructive">{difference.text}</div> : null}
                           </TableCell>
-                          <TableCell className="text-center">
-                            <Badge variant={getPaymentStateTone(item.state)} className="text-xs px-2 py-0.5">
-                              {formatEnumLabel(item.state)}
-                            </Badge>
+                          <TableCell>
+                            <Badge variant={getPaymentStateTone(item.state)}>{formatEnumLabel(item.state)}</Badge>
                           </TableCell>
                         </TableRow>
                       );
@@ -182,111 +152,73 @@ export default async function EventPaymentsPage({
             </CardContent>
           </Card>
 
-          {/* INSPECTION PANEL */}
-          <div id="details-panel" className="space-y-6">
-            {!selectedProof ? null : (
-              <div key={selectedProof.id} className="space-y-6">
-
-                {/* PROOF METADATA CARD */}
-                <Card className="border-primary/20 shadow-panel bg-panel relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                    <FileCheck className="w-40 h-40" />
-                  </div>
-                  <CardHeader className="pb-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <Badge variant={getPaymentStateTone(selectedProof.state)} className="text-xs px-2 py-1 shadow-sm">
-                        {formatEnumLabel(selectedProof.state)}
-                      </Badge>
-                    </div>
-                    <CardTitle className="text-2xl tracking-tight">Payment details</CardTitle>
-                    <CardDescription className="text-primary/80 font-medium">
-                      {selectedProof.event.title}
+          <div id="details-panel" className="scroll-mt-6 space-y-6">
+            {selected ? (
+              <div key={selected.id} className="space-y-6">
+                {selected.sameReference.length > 0 ? (
+                  <StatePanel
+                    icon={AlertTriangle}
+                    tone="error"
+                    title="This transaction number was used before"
+                    description={`One transfer cannot pay for two registrations. Also used by: ${selected.sameReference
+                      .map((use) => (use ? `${use.participantName} (${use.registrationCode}, ${formatEnumLabel(use.state).toLowerCase()})` : "a registration in another event"))
+                      .join("; ")}.`}
+                  />
+                ) : null}
+                <Card>
+                  <CardHeader>
+                    <Badge variant={getPaymentStateTone(selected.state)} className="w-fit">{formatEnumLabel(selected.state)}</Badge>
+                    <CardTitle className="mt-2 text-2xl">{selected.registration.participantName}</CardTitle>
+                    <CardDescription className="break-all">
+                      {selected.registration.registrationCode}, {selected.registration.email}
                     </CardDescription>
                   </CardHeader>
-
-                  <CardContent className="space-y-5">
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
-                          <User className="h-3 w-3" /> Participant
-                        </div>
-                        <div className="font-semibold text-foreground truncate">
-                          {selectedProof.registration.participantName}
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground truncate">
-                          {selectedProof.registration.email}
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
-                          <CalendarDays className="h-3 w-3" /> Submitted on
-                        </div>
-                        <div className="font-mono text-sm text-foreground mt-3">
-                          {formatDateTime(selectedProof.submittedAt)}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">
-                        <FileText className="h-3 w-3" /> Reference note
-                      </div>
-                      <div className="text-sm font-normal leading-relaxed text-foreground mt-2">
-                        {selectedProof.referenceText ?? <span className="italic text-muted-foreground">No supplementary note provided.</span>}
-                      </div>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Payment channel</div>
-                        <div className="font-semibold text-foreground">{selectedProof.externalChannel}</div>
-                      </div>
-                      <div className="rounded-xl border border-border/50 bg-panel p-4 shadow-sm">
-                        <div className="text-xs font-semibold tracking-widest uppercase text-muted-foreground mb-2">Transaction reference</div>
-                        <div className="break-all font-mono text-sm font-semibold text-primary">
-                          {selectedProof.transactionReference ?? <span className="text-muted-foreground font-sans text-xs italic">Unspecified</span>}
-                        </div>
-                      </div>
-                    </div>
-
+                  <CardContent className="grid gap-3 pt-0 sm:grid-cols-2">
+                    <InfoItem label="Amount the student paid">
+                      <span className="text-lg font-semibold">{selected.amount ? formatMoney(selected.amount) : "Not given"}</span>
+                      {comparison ? <span className={`block text-xs ${comparison.tone === "success" ? "text-success" : "text-destructive"}`}>{comparison.text}</span> : null}
+                    </InfoItem>
+                    <InfoItem label="Event fee">{formatFee(selected.expectedAmount) ?? "Not stated"}</InfoItem>
+                    <InfoItem label="Paid with">{selected.externalChannel}</InfoItem>
+                    <InfoItem label="Transaction number">
+                      <span className="break-all font-mono">{selected.transactionReference ?? "Not given"}</span>
+                    </InfoItem>
+                    <InfoItem label="Sent">{formatDateTime(selected.submittedAt)}</InfoItem>
+                    {selected.reviewedAt ? (
+                      <InfoItem label="Decided">
+                        {formatDateTime(selected.reviewedAt)}
+                        {selected.reviewedBy ? ` by ${selected.reviewedBy.fullName}` : ""}
+                      </InfoItem>
+                    ) : null}
+                    {selected.referenceText ? <InfoItem label="Note from the student" className="sm:col-span-2">{selected.referenceText}</InfoItem> : null}
+                    {selected.reviewerRemark ? <InfoItem label="Message sent to the student" className="sm:col-span-2">{selected.reviewerRemark}</InfoItem> : null}
                   </CardContent>
                 </Card>
 
-                {/* ATTACHMENTS */}
-                <SupportingDocumentList
-                  documents={selectedProof.documents}
-                  title="Supporting documents"
-                  emptyMessage="No proof file is attached to this submission."
-                />
+                <SupportingDocumentList documents={selected.documents} title="Receipt" emptyMessage="The student did not attach a file." />
 
-                {/* DECISION MATRIX */}
-                <PaymentDecisionForm key={selectedProof.id}
-                  paymentProofId={selectedProof.id}
-                  canDecide={canDecide}
-                />
+                {!canDecide ? (
+                  <p className="px-1 text-sm leading-6 text-muted-foreground">Only this event&apos;s Finance Controller can decide about a payment.</p>
+                ) : selected.state === "PENDING_VERIFICATION" ? (
+                  <PaymentDecisionForm paymentProofId={selected.id} />
+                ) : (
+                  <ReopenPaymentCard paymentProofId={selected.id} />
+                )}
               </div>
-            )}
+            ) : null}
           </div>
         </div>
-      <ListPagination pagination={queue.pagination} />
-        </div>
+        <ListPagination pagination={proofs.pagination} />
+      </div>
     );
   } catch (error) {
     return (
-      <div className="pt-12">
-        <StatePanel
-          icon={AlertTriangle}
-          title="Unable to load this page"
-          description={
-            error instanceof ApiError
-              ? error.message
-              : "An unexpected error disrupted the connection to the payment verification core."
-          }
-          tone="error"
-        />
-      </div>
+      <StatePanel
+        icon={AlertTriangle}
+        tone="error"
+        title="The payments could not be loaded"
+        description={error instanceof ApiError ? error.message : "Please try again in a moment."}
+      />
     );
   }
 }

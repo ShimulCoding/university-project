@@ -1,4 +1,4 @@
-import { AccountStatus, EventStatus, RoleCode } from "@prisma/client";
+import { AccountStatus, EventStatus, Prisma, RoleCode } from "@prisma/client";
 
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
@@ -40,6 +40,7 @@ const allowedEventTransitions: Record<EventStatus, EventStatus[]> = {
     EventStatus.ARCHIVED,
   ],
   [EventStatus.REGISTRATION_CLOSED]: [
+    EventStatus.PUBLISHED,
     EventStatus.IN_PROGRESS,
     EventStatus.COMPLETED,
     EventStatus.ARCHIVED,
@@ -182,11 +183,23 @@ function assertPublicStatusFilter(status: EventStatus | undefined) {
   }
 }
 
+/** A student must never be asked to pay without being told how. */
+function assertPaymentDetails(status: EventStatus, fee: Prisma.Decimal | string | null | undefined, instructions: string | null | undefined) {
+  if (status === EventStatus.DRAFT || status === EventStatus.ARCHIVED) return;
+  if (fee && new Prisma.Decimal(fee).gt(0) && !instructions) {
+    throw new AppError(400, "This event has a fee. Add payment instructions, such as the bKash number, before students can see it.");
+  }
+}
+
+function sameFee(left: Prisma.Decimal | string | null, right: Prisma.Decimal | string | null) {
+  return left === null || right === null ? left === right : new Prisma.Decimal(left).equals(right);
+}
+
 function assertValidTimeline(input: {
-  registrationOpensAt?: Date | undefined;
-  registrationClosesAt?: Date | undefined;
-  startsAt?: Date | undefined;
-  endsAt?: Date | undefined;
+  registrationOpensAt?: Date | null | undefined;
+  registrationClosesAt?: Date | null | undefined;
+  startsAt?: Date | null | undefined;
+  endsAt?: Date | null | undefined;
 }) {
   if (
     input.registrationOpensAt &&
@@ -341,6 +354,7 @@ export const eventsService = {
     }
 
     assertValidTimeline(input);
+    assertPaymentDetails(nextStatus, input.registrationFee, input.paymentInstructions);
 
     const event = await governanceTransaction(async (tx) => {
       const slug = await deriveUniqueEventSlug(baseSlug, undefined, tx);
@@ -354,6 +368,10 @@ export const eventsService = {
         startsAt: input.startsAt,
         endsAt: input.endsAt,
         capacity: input.capacity,
+        venue: sanitizeNullableText(input.venue),
+        registrationFee: input.registrationFee,
+        paymentInstructions: sanitizeNullableText(input.paymentInstructions),
+        contactInfo: sanitizeNullableText(input.contactInfo),
         createdById: actor.id,
       }, tx);
 
@@ -408,7 +426,18 @@ export const eventsService = {
         await assertEventTeamReady(event.id, tx);
       }
       const nextSlugBase = input.slug ? slugify(input.slug) : undefined;
-      const nextDescription = sanitizeNullableText(input.description);
+      const texts = {
+        description: sanitizeNullableText(input.description),
+        venue: sanitizeNullableText(input.venue),
+        paymentInstructions: sanitizeNullableText(input.paymentInstructions),
+        contactInfo: sanitizeNullableText(input.contactInfo),
+      };
+      const dates = {
+        registrationOpensAt: input.registrationOpensAt,
+        registrationClosesAt: input.registrationClosesAt,
+        startsAt: input.startsAt,
+        endsAt: input.endsAt,
+      };
 
       if (input.slug && !nextSlugBase) {
         throw new AppError(400, "Unable to derive a valid event slug.");
@@ -416,42 +445,57 @@ export const eventsService = {
 
       assertValidStatusTransition(event.status, nextStatus);
 
+      const feeChanged = input.registrationFee !== undefined && !sameFee(input.registrationFee, event.registrationFee);
+      const textKeys = Object.keys(texts) as Array<keyof typeof texts>;
+      const dateKeys = Object.keys(dates) as Array<keyof typeof dates>;
       const hasMeaningfulChange =
         (input.title !== undefined && input.title.trim() !== event.title) ||
         (nextSlugBase !== undefined && nextSlugBase !== event.slug) ||
-        (input.description !== undefined && nextDescription !== event.description) ||
         (input.status !== undefined && input.status !== event.status) ||
-        (input.registrationOpensAt !== undefined &&
-          input.registrationOpensAt.getTime() !== event.registrationOpensAt?.getTime()) ||
-        (input.registrationClosesAt !== undefined &&
-          input.registrationClosesAt.getTime() !== event.registrationClosesAt?.getTime()) ||
-        (input.startsAt !== undefined &&
-          input.startsAt.getTime() !== event.startsAt?.getTime()) ||
-        (input.endsAt !== undefined && input.endsAt.getTime() !== event.endsAt?.getTime()) ||
-        (input.capacity !== undefined && input.capacity !== event.capacity);
+        (input.capacity !== undefined && input.capacity !== event.capacity) ||
+        feeChanged ||
+        textKeys.some((key) => texts[key] !== undefined && texts[key] !== event[key]) ||
+        dateKeys.some((key) => dates[key] !== undefined && dates[key]?.getTime() !== event[key]?.getTime());
 
       if (!hasMeaningfulChange) {
-        throw new AppError(400, "No event changes were supplied.");
+        throw new AppError(400, "Nothing was changed.");
       }
 
+      const saved = <Key extends keyof typeof dates>(key: Key) => (dates[key] === undefined ? event[key] : dates[key]);
       assertValidTimeline({
-        registrationOpensAt: input.registrationOpensAt ?? event.registrationOpensAt ?? undefined,
-        registrationClosesAt: input.registrationClosesAt ?? event.registrationClosesAt ?? undefined,
-        startsAt: input.startsAt ?? event.startsAt ?? undefined,
-        endsAt: input.endsAt ?? event.endsAt ?? undefined,
+        registrationOpensAt: saved("registrationOpensAt"),
+        registrationClosesAt: saved("registrationClosesAt"),
+        startsAt: saved("startsAt"),
+        endsAt: saved("endsAt"),
       });
+
+      const closesAt = saved("registrationClosesAt");
+      if (event.status === EventStatus.REGISTRATION_CLOSED && nextStatus === EventStatus.PUBLISHED && closesAt && closesAt <= new Date()) {
+        throw new AppError(409, "The registration closing time has already passed. Move it to a later time, then reopen registration.");
+      }
+      if (typeof input.capacity === "number" && input.capacity < event._count.registrations) {
+        throw new AppError(409, `${event._count.registrations} students are already registered, so the seat limit cannot be lower than that.`);
+      }
+      // Students who paid were asked for the old amount. Stating a missing fee stays possible.
+      const clarifiesMissingFee = event.registrationFee === null && Number(input.registrationFee) > 0;
+      if (feeChanged && !clarifiesMissingFee && (await eventsRepository.countFeePayments(event.id, tx)) > 0) {
+        throw new AppError(409, "Students have already sent payments for this event, so its fee can no longer change.");
+      }
+      assertPaymentDetails(
+        nextStatus,
+        input.registrationFee === undefined ? event.registrationFee : input.registrationFee,
+        texts.paymentInstructions === undefined ? event.paymentInstructions : texts.paymentInstructions,
+      );
 
       const nextSlug = nextSlugBase ? await deriveUniqueEventSlug(nextSlugBase, event.id, tx) : undefined;
       const updatedEvent = await eventsRepository.updateEvent(event.id, {
         title: input.title?.trim(),
         slug: nextSlug,
-        description: nextDescription,
         status: nextStatus,
-        registrationOpensAt: input.registrationOpensAt,
-        registrationClosesAt: input.registrationClosesAt,
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
         capacity: input.capacity,
+        registrationFee: input.registrationFee,
+        ...texts,
+        ...dates,
       }, tx);
 
       const staleResult = await reconciliationRepository.markReportsStaleForEvent({

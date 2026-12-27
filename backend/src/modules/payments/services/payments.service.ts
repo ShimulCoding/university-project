@@ -10,6 +10,8 @@ import {
   assertAnyEventScopedAccess,
   assertEventScopedOperationalAccess,
   assertSystemAdminOrEventRole,
+  hasEventScopedRole,
+  isSystemAdmin,
   scopeEventFilters,
 } from "../../../utils/event-scope";
 import { buildPaginationResult, getPaginationOptions } from "../../../utils/pagination";
@@ -20,12 +22,14 @@ import { auditService } from "../../audit/services/audit.service";
 import { eventsRepository } from "../../events/repositories/events.repository";
 import { notificationsService } from "../../notifications/notifications.service";
 import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
+import { isFreeEvent } from "../../registrations/registrations.mappers";
 import { registrationsRepository } from "../../registrations/repositories/registrations.repository";
 import {
   mapIncomeRecord,
-  mapPaymentVerificationQueueItem,
   mapReviewedPaymentProof,
   mapSubmittedPaymentProof,
+  type PaymentProofWithContext,
+  type ReferenceUse,
 } from "../payments.mappers";
 import { paymentsRepository } from "../repositories/payments.repository";
 import type {
@@ -34,6 +38,7 @@ import type {
   PaymentProofDecisionInput,
   VoidIncomeRecordInput,
   PaymentVerificationQueueFilters,
+  ReopenPaymentProofInput,
   SubmitPaymentProofInput,
 } from "../types/payments.types";
 
@@ -82,6 +87,18 @@ function assertHasAnyFinanceAssignment(viewer: AuthenticatedUser) {
   );
 }
 
+/** Finds, for each proof, other registrations that used the same transaction number. */
+async function findReferenceUses(viewer: AuthenticatedUser, proofs: PaymentProofWithContext[]) {
+  const normalize = (reference: string | null) => reference?.trim().toLowerCase() ?? "";
+  const references = [...new Set(proofs.map((proof) => normalize(proof.transactionReference)).filter(Boolean))];
+  const matches = references.length > 0 ? await paymentsRepository.listProofsWithReferences(references) : [];
+  return (proof: PaymentProofWithContext): ReferenceUse[] => matches
+    .filter((match) => match.registrationId !== proof.registrationId && normalize(match.transactionReference) === normalize(proof.transactionReference))
+    .map((match) => (isSystemAdmin(viewer) || hasEventScopedRole(viewer, match.registration.eventId, financeReadEventRoles)
+      ? { registrationCode: match.registration.registrationCode, participantName: match.registration.participantName, state: match.state }
+      : null));
+}
+
 export const paymentsService = {
   async assertIncomeRecordUploadAccess(actor: AuthenticatedUser, eventId: string): Promise<void> {
     const event = await eventsRepository.findById(eventId);
@@ -92,6 +109,7 @@ export const paymentsService = {
     const registration = await registrationsRepository.findById(registrationId);
     if (!registration) throw new AppError(404, "Registration not found.");
     if (registration.participantId !== actor.id) assertEventFinancePermissions(actor, registration.eventId);
+    if (isFreeEvent(registration.event)) throw new AppError(409, "This event is free, so no payment is needed.");
     if (registration.paymentState === RegistrationPaymentState.VERIFIED) throw new AppError(409, "This registration has already been verified.");
   },
 
@@ -110,6 +128,8 @@ export const paymentsService = {
         if (!registration) {
           throw new AppError(404, "Registration not found.");
         }
+        if (isFreeEvent(registration.event)) throw new AppError(409, "This event is free, so no payment is needed.");
+        if (registration.event.registrationFee && !input.amount) throw new AppError(400, "Enter the amount you paid.");
         const isOwner = registration.participantId === actor.id;
         if (!isOwner) {
           // Non-owner needs event-scoped finance access
@@ -183,12 +203,13 @@ export const paymentsService = {
     const scopedFilters = scopeEventFilters(viewer, filters, financeReadEventRoles);
     const paginationOptions = getPaginationOptions(filters);
     const [queue, totalItems] = await Promise.all([
-      paymentsRepository.listPendingVerificationQueue(scopedFilters, paginationOptions),
-      paymentsRepository.countPendingVerificationQueue(scopedFilters),
+      paymentsRepository.listPaymentProofs(scopedFilters, paginationOptions),
+      paymentsRepository.countPaymentProofs(scopedFilters),
     ]);
+    const referenceUses = await findReferenceUses(viewer, queue);
 
     return {
-      queue: queue.map(mapPaymentVerificationQueueItem),
+      queue: queue.map((proof) => mapReviewedPaymentProof(proof, referenceUses(proof))),
       pagination: buildPaginationResult(paginationOptions, totalItems),
     };
   },
@@ -267,6 +288,58 @@ export const paymentsService = {
     // After the commit, so a retried or refused decision never sends mail.
     notificationsService.paymentReviewed(notify.to, notify.registration, input.decision === "APPROVE", sanitizeOptionalText(input.remark));
     return reviewed;
+  },
+
+  /** Takes back a wrong decision, so the proof waits for a new one. */
+  async reopenPaymentProof(
+    actor: AuthenticatedUser,
+    paymentProofId: string,
+    input: ReopenPaymentProofInput,
+    auditMetadata?: AuditMetadata,
+  ) {
+    return governanceTransaction(async (tx) => {
+      const paymentProof = await paymentsRepository.findPaymentProofById(paymentProofId, tx);
+      if (!paymentProof) throw new AppError(404, "Payment proof not found.");
+      const { registration } = paymentProof;
+      assertEventFinancePermissions(actor, registration.eventId);
+      if (paymentProof.state === PaymentProofState.PENDING_VERIFICATION) {
+        throw new AppError(409, "This payment proof is already waiting for a decision.");
+      }
+      if (registration.cancelledAt) {
+        throw new AppError(409, "This registration was cancelled, so its payment decision can no longer change.");
+      }
+      if ((await paymentsRepository.countOtherActiveProofs(registration.id, paymentProof.id, tx)) > 0) {
+        throw new AppError(409, "The student has already sent a newer payment proof. Review that one instead.");
+      }
+      const reopened = await paymentsRepository.reopenPaymentProof(paymentProof.id, tx);
+      await registrationsRepository.updatePaymentState(registration.id, RegistrationPaymentState.PENDING_VERIFICATION, tx);
+      const staleReports = paymentProof.state === PaymentProofState.VERIFIED
+        ? await reconciliationRepository.markReportsStaleForEvent({
+            eventId: registration.eventId,
+            reason: `The decision on payment proof ${paymentProof.id} was taken back; reconciliation must be regenerated.`,
+            staledAt: new Date(),
+          }, tx)
+        : { count: 0 };
+      await auditService.record({
+        actorId: actor.id,
+        action: "payments.proof.reopen",
+        entityType: "PaymentProof",
+        entityId: paymentProof.id,
+        summary: `Took back the payment decision for registration ${registration.registrationCode}`,
+        context: {
+          registrationId: registration.id,
+          eventId: registration.eventId,
+          reason: input.reason.trim(),
+          previousState: paymentProof.state,
+          previousReviewerId: paymentProof.reviewedById,
+          previousReviewedAt: paymentProof.reviewedAt?.toISOString() ?? null,
+          previousRemark: paymentProof.reviewerRemark,
+          staleReconciliationReports: staleReports.count,
+        },
+        ...auditMetadata,
+      }, tx);
+      return mapReviewedPaymentProof({ ...reopened, registration: { ...reopened.registration, paymentState: RegistrationPaymentState.PENDING_VERIFICATION } });
+    }, actor);
   },
 
   /** Every payment, other income and expense of one event as a spreadsheet file. */

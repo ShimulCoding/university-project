@@ -3,16 +3,19 @@ import { Check } from "lucide-react";
 export function ParticipationSteps({
   current,
   complete = false,
+  paymentRequired = true,
 }: {
   current: 0 | 1 | 2;
   complete?: boolean;
+  /** False for a free event, which has no payment step. */
+  paymentRequired?: boolean;
 }) {
   return (
     <ol
       aria-label="Participation progress"
-      className="mb-6 grid gap-3 rounded-2xl border border-border bg-panel p-4 sm:grid-cols-3 sm:p-5"
+      className={`mb-6 grid gap-3 rounded-2xl border border-border bg-panel p-4 sm:p-5 ${paymentRequired ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
     >
-      {["Student account", "Event registration", "Payment review"].map(
+      {["Student account", "Event registration", ...(paymentRequired ? ["Payment review"] : [])].map(
         (label, index) => {
           const done = index < current || complete;
           return (

@@ -23,7 +23,7 @@ export function PageHeader({
       )}
     >
       <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-        <div className="max-w-3xl">
+        <div className="min-w-0 max-w-3xl">
           {eyebrow ? <div className="editorial-rule">{eyebrow}</div> : null}
           <h1 className="mt-4 font-display text-3xl font-normal leading-tight tracking-tight text-foreground sm:text-5xl">
             {title}
@@ -32,7 +32,7 @@ export function PageHeader({
             {description}
           </p>
         </div>
-        {action ? <div className="flex shrink-0 flex-wrap items-center gap-3">{action}</div> : null}
+        {action ? <div className="flex flex-wrap items-center gap-3 md:justify-end">{action}</div> : null}
       </div>
     </div>
   );

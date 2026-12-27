@@ -1,5 +1,5 @@
 import { moneyField } from "../../../utils/money-validation";
-import { IncomeSourceType } from "@prisma/client";
+import { IncomeSourceType, PaymentProofState } from "@prisma/client";
 import { z } from "zod";
 
 import { paginationQuerySchema } from "../../../utils/pagination-validation";
@@ -32,6 +32,16 @@ export const listVerificationQueueSchema = z.object({
     ...paginationQuerySchema,
     eventId: z.string().cuid().optional(),
     search: z.string().trim().max(120).optional(),
+    state: z.union([z.nativeEnum(PaymentProofState), z.literal("ALL")]).optional(),
+  }),
+});
+
+export const reopenPaymentProofSchema = z.object({
+  params: z.object({
+    paymentProofId: z.string().cuid(),
+  }),
+  body: z.object({
+    reason: z.string().trim().min(3).max(1000),
   }),
 });
 

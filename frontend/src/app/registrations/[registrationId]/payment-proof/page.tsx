@@ -1,16 +1,17 @@
-import { AlertTriangle, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ArrowLeft, ShieldCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { getCurrentUser, getRegistration } from "@/lib/api/student";
 import { ApiError } from "@/lib/api/shared";
 import { formatEnumLabel, getPaymentStateTone } from "@/lib/format";
+import { PaymentInstructions } from "@/components/student/next-step-card";
 import { PaymentProofForm } from "@/components/student/payment-proof-form";
 import { ParticipationSteps } from "@/components/student/participation-steps";
 import { StudentAccessPanel } from "@/components/student/student-access-panel";
 import { StudentSessionCard } from "@/components/student/student-session-card";
 import { PublicPageShell } from "@/components/shell/public-page-shell";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
 
@@ -33,12 +34,12 @@ export default async function PaymentProofPage({
             <PageHeader
               eyebrow="Payment proof"
               title="Sign in to submit payment proof"
-              description="Payment proof is tied to a private registration record, so this page requires an authenticated student session."
+              description="A payment proof belongs to your own registration, so sign in with your student account first."
             />
             <div className="mt-8">
               <StudentAccessPanel
-                title="Open your private payment-proof flow"
-                description="Sign in or create student access before submitting external payment proof for finance verification."
+                title="Sign in to continue"
+                description="Use the account you registered with."
               />
             </div>
           </main>
@@ -47,59 +48,44 @@ export default async function PaymentProofPage({
     }
 
     const registration = await getRegistration(registrationId);
-    const isBlocked =
-      registration.paymentState === "VERIFIED" ||
-      registration.paymentState === "PENDING_VERIFICATION";
+    const blocked = !registration.paymentRequired
+      ? { tone: "success" as const, title: "This event is free", description: "There is nothing to pay. Your seat is confirmed." }
+      : registration.paymentState === "VERIFIED"
+        ? { tone: "success" as const, title: "Your payment is already confirmed", description: "You do not need to send anything else." }
+        : registration.paymentState === "PENDING_VERIFICATION"
+          ? { tone: "warning" as const, title: "We are still checking your last proof", description: "Wait for the result before you send another one." }
+          : null;
 
     return (
       <PublicPageShell>
         <main id="main-content" tabIndex={-1} className="section-shell py-12 sm:py-16">
           <PageHeader
             eyebrow="Payment proof"
-            title={`Submit proof for ${registration.event.title}`}
-            description="This is a student-owned private step. The proof enters finance review after submission and never appears on public pages."
+            title={`Your payment for ${registration.event.title}`}
+            description={`Registration code ${registration.registrationCode}. Pay first, then fill in this form.`}
             action={
-              <Badge variant={getPaymentStateTone(registration.paymentState)}>
-                {formatEnumLabel(registration.paymentState)}
-              </Badge>
+              registration.paymentRequired ? (
+                <Badge variant={getPaymentStateTone(registration.paymentState)}>
+                  {formatEnumLabel(registration.paymentState)}
+                </Badge>
+              ) : undefined
             }
           />
 
-          <div className="mt-6"><ParticipationSteps current={2} complete={registration.paymentState === "VERIFIED"} /></div>
+          <div className="mt-6"><ParticipationSteps current={2} complete={blocked?.tone === "success"} paymentRequired={registration.paymentRequired} /></div>
 
-          <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_360px]">
+          <div className="mt-8 grid items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_360px]">
             <div className="space-y-6">
-              <Card tone="muted">
-                <CardHeader>
-                  <CardTitle className="text-xl">Registration context</CardTitle>
-                  <CardDescription>
-                    Registration code {registration.registrationCode} for {registration.participantName}.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="rounded-[1rem] border border-border/70 bg-panel px-4 py-4 text-sm leading-6 text-muted-foreground">
-                    Use the details from your actual transfer. If a proof is already being reviewed, wait for its decision before submitting another.
-                  </div>
-                </CardContent>
-              </Card>
-
-              {isBlocked ? (
-                <StatePanel
-                  icon={registration.paymentState === "VERIFIED" ? ShieldCheck : AlertTriangle}
-                  tone={registration.paymentState === "VERIFIED" ? "success" : "warning"}
-                  title={
-                    registration.paymentState === "VERIFIED"
-                      ? "This registration is already verified"
-                      : "A proof is already pending verification"
-                  }
-                  description={
-                    registration.paymentState === "VERIFIED"
-                      ? "No additional proof is needed for this registration."
-                      : "Wait for the current proof to be reviewed before submitting another one."
-                  }
-                />
+              <Link href={`/registrations/${registration.id}`} className="focus-ring flex w-fit items-center gap-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-success">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to my registration
+              </Link>
+              {blocked ? (
+                <StatePanel icon={blocked.tone === "success" ? ShieldCheck : AlertTriangle} tone={blocked.tone} title={blocked.title} description={blocked.description} />
               ) : (
-                <PaymentProofForm registrationId={registration.id} />
+                <>
+                  <PaymentInstructions event={registration.event} />
+                  <PaymentProofForm registrationId={registration.id} fee={registration.event.registrationFee} />
+                </>
               )}
             </div>
 

@@ -1,16 +1,12 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, LogIn, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowRight, ShieldCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { getPublicEvent } from "@/lib/api/public";
 import { getCurrentUser, listMyRegistrations } from "@/lib/api/student";
 import { ApiError } from "@/lib/api/shared";
-import {
-  formatEnumLabel,
-  getEventStatusTone,
-  getWindowStateTone,
-  isRegistrationOpen,
-} from "@/lib/format";
+import { describeRegistration, isRegistrationOpen } from "@/lib/format";
+import { EventFacts } from "@/components/public/event-facts";
 import { RegistrationForm } from "@/components/student/registration-form";
 import { ParticipationSteps } from "@/components/student/participation-steps";
 import { StudentAccessPanel } from "@/components/student/student-access-panel";
@@ -18,7 +14,7 @@ import { StudentSessionCard } from "@/components/student/student-session-card";
 import { PublicPageShell } from "@/components/shell/public-page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
 
@@ -42,93 +38,74 @@ export default async function EventRegistrationPage({
       (registration) => registration.event.id === event.id,
     );
 
+    const registration = describeRegistration(event);
+    const isFree = event.registrationFee !== null && Number(event.registrationFee) === 0;
+
     return (
       <PublicPageShell>
         <main id="main-content" tabIndex={-1} className="section-shell py-12 sm:py-16">
-          <ParticipationSteps current={!user ? 0 : existingRegistration ? 2 : 1} complete={existingRegistration?.paymentState === "VERIFIED"} />
+          <ParticipationSteps current={!user ? 0 : existingRegistration ? 2 : 1} complete={existingRegistration?.paymentState === "VERIFIED" || (isFree && Boolean(existingRegistration))} paymentRequired={!isFree} />
           <PageHeader
             eyebrow="Student registration"
             title={`Register for ${event.title}`}
-            description="Reserve your place, then add payment evidence if needed. Your participation details are visible only to you and authorized event personnel."
-            action={
-              <div className="flex flex-wrap gap-2">
-                <Badge variant={getEventStatusTone(event.status)}>
-                  {formatEnumLabel(event.status)}
-                </Badge>
-                <Badge variant={getWindowStateTone(event.registrationWindow.state)}>
-                  Registration {formatEnumLabel(event.registrationWindow.state)}
-                </Badge>
-              </div>
-            }
+            description={isFree ? "This event is free. Registering takes a minute." : "Register first. The next page then shows how to pay and where to send your payment proof."}
+            action={<Badge variant={registration.tone}>{registration.label}</Badge>}
           />
 
-          <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_380px]">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-2xl">Before you register</CardTitle>
-                <CardDescription>
-                  Use your student account to register. You can follow payment review and event participation from your registration page.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
-                  Registration window: {formatEnumLabel(event.registrationWindow.state)}
-                </div>
-                <div className="rounded-[1.15rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
-                  Public event detail: <Link className="font-medium text-primary" href={`/events/${event.slug}`}>return to event page</Link>
-                </div>
-              </CardContent>
-            </Card>
-
-            {user ? (
-              <StudentSessionCard user={user} />
-            ) : (
+          <div className="mt-8 grid items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_380px]">
+            <div>
+              {!user ? (
+                <StudentAccessPanel
+                  title="Sign in to register"
+                  description="Use your student account, or create one if this is your first time."
+                />
+              ) : existingRegistration ? (
+                <StatePanel
+                  icon={ShieldCheck}
+                  tone="success"
+                  title="You are already registered for this event"
+                  description="Open your registration to see your code, your payment and what to do next."
+                  action={
+                    <Button asChild size="sm">
+                      <Link href={`/registrations/${existingRegistration.id}`}>
+                        Open my registration
+                        <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    </Button>
+                  }
+                />
+              ) : !isRegistrationOpen(event) ? (
+                <StatePanel
+                  icon={AlertTriangle}
+                  tone="warning"
+                  title={registration.label}
+                  description={registration.detail ?? "You can no longer register for this event."}
+                  action={<Button asChild size="sm" variant="outline"><Link href="/events">See other events</Link></Button>}
+                />
+              ) : !user.studentId ? (
+                <StatePanel
+                  icon={AlertTriangle}
+                  tone="warning"
+                  title="This account has no Student ID"
+                  description="Only student accounts can register for an event. Sign out and use your student account."
+                />
+              ) : (
+                <RegistrationForm event={event} accountStudentId={user.studentId} />
+              )}
+            </div>
+            <div className="space-y-6">
               <Card tone="muted">
                 <CardHeader>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/10 bg-primary/5 text-primary">
-                    <LogIn className="h-5 w-5" />
-                  </div>
-                  <CardTitle className="mt-4 text-xl">Student access is required</CardTitle>
-                  <CardDescription>
-                    Public event details are open, but registration creates private,
-                    student-owned records and therefore requires authentication.
-                  </CardDescription>
+                  <CardTitle className="text-xl">
+                    <Link className="focus-ring rounded hover:text-success" href={`/events/${event.slug}`}>{event.title}</Link>
+                  </CardTitle>
                 </CardHeader>
+                <CardContent className="pt-0">
+                  <EventFacts event={event} />
+                </CardContent>
               </Card>
-            )}
-          </div>
-
-          <div className="mt-8">
-            {!user ? (
-              <StudentAccessPanel
-                title="Sign in or create student access to continue"
-                description="Create a student account or sign in with your Student ID to register for this event."
-              />
-            ) : existingRegistration ? (
-              <StatePanel
-                icon={ShieldCheck}
-                tone="success"
-                title="You already have a registration for this event"
-                description="This student session already owns a registration record for the selected event."
-                action={
-                  <Button asChild size="sm">
-                    <Link href={`/registrations/${existingRegistration.id}`}>
-                      Open my registration
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </Button>
-                }
-              />
-            ) : !isRegistrationOpen(event) ? (
-              <StatePanel
-                icon={AlertTriangle}
-                tone="warning"
-                title="Registration is not open"
-                description="This event is visible publicly, but the registration window is not currently open for new student entries."
-              />
-            ) : (
-              <RegistrationForm event={event} accountStudentId={user.studentId ?? ""} />
-            )}
+              {user ? <StudentSessionCard user={user} /> : null}
+            </div>
           </div>
         </main>
       </PublicPageShell>

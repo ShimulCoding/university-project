@@ -16,6 +16,7 @@ import { PublicPageShell } from "@/components/shell/public-page-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricCard } from "@/components/ui/metric-card";
 import { StatePanel } from "@/components/ui/state-panel";
+import { formatEnumLabel, isRegistrationOpen } from "@/lib/format";
 import { FilterCard } from "@/components/internal/filter-card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -79,32 +80,28 @@ export default async function PublicEventsPage({
           />
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             <MetricCard
-              label="Open registrations on this page"
-              value={
-                events.filter(
-                  (event) => event.registrationWindow.state === "OPEN",
-                ).length
-              }
-              detail="Listed events accepting participants"
+              label="Open for registration"
+              value={events.filter(isRegistrationOpen).length}
+              detail="Events on this page you can join now"
               icon={Sparkles}
             />
             <MetricCard
-              label="Closed registration windows on this page"
+              label="Finished events"
               value={
                 events.filter(
-                  (event) => event.registrationWindow.state === "CLOSED",
+                  (event) => event.status === "COMPLETED" || event.status === "CLOSED",
                 ).length
               }
-              detail="Based on the actual registration window"
+              detail="On this page"
               icon={History}
             />
             <MetricCard
-              label="Registrations on this page"
+              label="Students registered"
               value={events.reduce(
                 (sum, event) => sum + event.registeredCount,
                 0,
               )}
-              detail="Participants across the listed events"
+              detail="In the events on this page"
               icon={Users}
             />
           </div>
@@ -125,14 +122,7 @@ export default async function PublicEventsPage({
                   defaultValue={status ?? ""}
                   options={[
                     { value: "", label: "All public events" },
-                    { value: "PUBLISHED", label: "Published" },
-                    {
-                      value: "REGISTRATION_CLOSED",
-                      label: "Registration closed",
-                    },
-                    { value: "IN_PROGRESS", label: "In progress" },
-                    { value: "COMPLETED", label: "Completed" },
-                    { value: "CLOSED", label: "Closed" },
+                    ...statuses.map((value) => ({ value, label: formatEnumLabel(value) })),
                   ]}
                 />
               </Field>

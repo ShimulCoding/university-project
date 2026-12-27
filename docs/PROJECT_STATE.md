@@ -2,6 +2,16 @@
 
 ## Active Architecture
 
+- 2026-12-27 review of every screen as each kind of user, part 1: events, registrations, payments (on `main`). The problem list per user is in `docs/USER_REVIEW.md`.
+  - **Event details:** `Event.venue`, `registrationFee` (null = not stated, 0 = free), `paymentInstructions`, `contactInfo`. A fee needs instructions before students can see the event. Instructions are shown only to the event team and registered students, never publicly. The fee is locked once a payment proof exists.
+  - **Editing and steps:** the assigned Event Admin or Manager edits details after publication; the System Admin only while it is a draft. Closed registration can be reopened. The seat limit cannot fall below the registered students.
+  - **Free events** ask for and accept no payment proof (`paymentRequired` on registrations).
+  - **Registrations page** `/dashboard/events/:slug/registrations`: search, counts per payment state. `POST /api/registrations/:id/remove` (Event Admin or Manager, reason required) frees the seat of a student without a payment. The row stays with `cancelledAt` and `cancelReason`.
+  - **Payments:** the queue takes `state` (`ALL` for history) and flags a transaction number used twice; other events' students are not named. `POST /api/payments/proofs/:id/reopen` (Finance Controller, reason required, audited) takes a decision back and marks reports stale.
+  - **Removed:** nine unlinked System Admin copies of the event finance pages under `/dashboard/*`. The event workspaces hold the only versions.
+  - `scripts/scalability/inventory.mjs` has stopped since the launch files were added (it refuses `Caddyfile.smoke`), so `docs/scalability/inventory.json` describes November's code. It is not part of the automatic checks.
+  - **Verification (local, fake data):** backend suites 8 of 8 (`verify:event-operations` is new, 37 checks), all five browser suites, types, lint, grant contracts.
+
 - 2026-12-27 student tools, tasks 5.1 to 5.3 (merged to `main` with the launch branch on 2026-12-27).
   - **Cancelling a registration:** `POST /api/registrations/:id/cancel`, owner only (anyone else gets 404). Allowed while the event is published or registration-closed, has not started, and no payment proof exists. Once a proof exists the event team decides, so no refund rule is needed.
     - The row stays with `Registration.cancelledAt`. Every read, list, count and capacity check must filter `cancelledAt: null` (`liveRegistration` in the registrations repository).

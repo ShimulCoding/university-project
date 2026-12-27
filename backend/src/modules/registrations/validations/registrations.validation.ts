@@ -1,3 +1,4 @@
+import { RegistrationPaymentState } from "@prisma/client";
 import { z } from "zod";
 
 import { paginationQuerySchema } from "../../../utils/pagination-validation";
@@ -35,5 +36,16 @@ export const eventRegistrationsParamSchema = z.object({
   }),
   query: z.object({
     ...paginationQuerySchema,
+    search: z.string().trim().max(120).optional(),
+    paymentState: z.nativeEnum(RegistrationPaymentState).optional(),
+  }),
+});
+
+export const removeRegistrationSchema = z.object({
+  params: z.object({
+    registrationId: z.string().cuid(),
+  }),
+  body: z.object({
+    reason: z.string().trim().min(3).max(500),
   }),
 });

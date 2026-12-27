@@ -40,9 +40,11 @@
 ### Internal
 - `/dashboard`
 - `/dashboard/events`
+- `/dashboard/new-event`
 - `/dashboard/users`
 - `/dashboard/my-events`
 - `/dashboard/events/[slug]`
+- `/dashboard/events/[slug]/registrations`
 - `/dashboard/events/[slug]/payments`
 - `/dashboard/events/[slug]/income-records`
 - `/dashboard/events/[slug]/budgets`
@@ -54,16 +56,7 @@
 - `/dashboard/events/[slug]/complaints`
 - `/dashboard/events/[slug]/reconciliation`
 - `/dashboard/events/[slug]/publications`
-- `/dashboard/payments`
-- `/dashboard/income-records`
-- `/dashboard/budgets`
-- `/dashboard/budget-requests`
-- `/dashboard/expense-requests`
-- `/dashboard/expense-records`
-- `/dashboard/approvals`
 - `/dashboard/complaints`
-- `/dashboard/reconciliation`
-- `/dashboard/publications`
 - `/dashboard/audit`
 - `/dashboard/controls`
 

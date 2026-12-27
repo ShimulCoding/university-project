@@ -24,7 +24,7 @@ import type { AppRole, ManagedEvent } from "@/types";
 import type { PaginatedList } from "@/lib/api/list";
 import { Badge } from "@/components/ui/badge";
 import { EventDownloads } from "@/components/internal/event-downloads";
-import { EventStatusControl } from "@/components/internal/events-actions";
+import { EventEditForm, EventStatusControl } from "@/components/internal/events-actions";
 import {
   Card,
   CardContent,
@@ -265,7 +265,12 @@ export default async function EventWorkspaceOverviewPage({
         })}
       </section>
 
-      {canManageLifecycle ? <EventStatusControl key={event.id + event.status} event={event} /> : null}
+      {canManageLifecycle ? (
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <EventStatusControl key={event.id + event.status} event={event} />
+          {event.status === "ARCHIVED" ? null : <EventEditForm event={event} />}
+        </div>
+      ) : null}
 
       {downloads.length > 0 ? <EventDownloads downloads={downloads} /> : null}
 

@@ -1,4 +1,4 @@
-import { IncomeState, Prisma, type DocumentCategory, type PaymentProofState } from "@prisma/client";
+import { IncomeState, PaymentProofState, Prisma, type DocumentCategory } from "@prisma/client";
 
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
@@ -33,9 +33,9 @@ type UpdatePaymentProofReviewData = {
 };
 
 function buildQueueWhere(filters: PaymentVerificationQueueFilters): Prisma.PaymentProofWhereInput {
-  const where: Prisma.PaymentProofWhereInput = {
-    state: "PENDING_VERIFICATION",
-  };
+  const where: Prisma.PaymentProofWhereInput = filters.state === "ALL"
+    ? {}
+    : { state: filters.state ?? PaymentProofState.PENDING_VERIFICATION };
 
   if (filters.eventId) {
     where.registration = {
@@ -72,6 +72,14 @@ function buildQueueWhere(filters: PaymentVerificationQueueFilters): Prisma.Payme
       {
         registration: {
           email: {
+            contains: trimmedSearch,
+            mode: "insensitive",
+          },
+        },
+      },
+      {
+        registration: {
+          registrationCode: {
             contains: trimmedSearch,
             mode: "insensitive",
           },
@@ -178,20 +186,52 @@ export const paymentsRepository = {
     });
   },
 
-  listPendingVerificationQueue(
+  /** Takes back a decision; the audit log keeps what it was and who made it. */
+  reopenPaymentProof(paymentProofId: string, db: DbClient = prisma) {
+    return db.paymentProof.update({
+      where: { id: paymentProofId },
+      data: { state: PaymentProofState.PENDING_VERIFICATION, reviewedAt: null, reviewedById: null, reviewerRemark: null },
+      include: paymentProofDetailInclude,
+    });
+  },
+
+  countOtherActiveProofs(registrationId: string, paymentProofId: string, db: DbClient = prisma) {
+    return db.paymentProof.count({
+      where: { registrationId, id: { not: paymentProofId }, state: { not: PaymentProofState.REJECTED } },
+    });
+  },
+
+  listProofsWithReferences(references: string[], db: DbClient = prisma) {
+    return db.paymentProof.findMany({
+      where: {
+        OR: references.map((reference) => ({ transactionReference: { equals: reference, mode: Prisma.QueryMode.insensitive } })),
+        registration: { cancelledAt: null },
+      },
+      select: {
+        registrationId: true, transactionReference: true, state: true,
+        registration: { select: { eventId: true, registrationCode: true, participantName: true } },
+      },
+      orderBy: { submittedAt: "asc" },
+      take: 500,
+    });
+  },
+
+  listPaymentProofs(
     filters: PaymentVerificationQueueFilters,
     pagination?: PaginationOptions,
     db: DbClient = prisma,
   ) {
+    // Waiting students are served in the order they came; history shows the latest first.
+    const waiting = !filters.state || filters.state === PaymentProofState.PENDING_VERIFICATION;
     return db.paymentProof.findMany({
       where: buildQueueWhere(filters),
       include: paymentProofDetailInclude,
-      orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
+      orderBy: waiting ? [{ submittedAt: "asc" }, { id: "asc" }] : [{ submittedAt: "desc" }, { id: "desc" }],
       ...(pagination ? { skip: pagination.skip, take: pagination.take } : {}),
     });
   },
 
-  countPendingVerificationQueue(filters: PaymentVerificationQueueFilters, db: DbClient = prisma) {
+  countPaymentProofs(filters: PaymentVerificationQueueFilters, db: DbClient = prisma) {
     return db.paymentProof.count({
       where: buildQueueWhere(filters),
     });

@@ -1,13 +1,22 @@
-import type { AccountStatus } from "@prisma/client";
+import type { AccountStatus, Prisma } from "@prisma/client";
 
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
 import type { PaginationOptions } from "../../../utils/pagination";
 import { userWithActiveRolesInclude, type UserWithActiveRoles } from "../users.mappers";
 
+/** Finds accounts by any part of the name, Student ID or email. */
+function matching(search?: string): Prisma.UserWhereInput {
+  const text = search?.trim();
+  if (!text) return {};
+  // Typed text is literal: % and _ are not wildcards.
+  const contains = { contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
+  return { OR: [{ studentId: contains }, { email: contains }, { fullName: contains }] };
+}
+
 export const usersRepository = {
-  countUsers(db: DbClient = prisma): Promise<number> {
-    return db.user.count();
+  countUsers(db: DbClient = prisma, search?: string): Promise<number> {
+    return db.user.count({ where: matching(search) });
   },
 
   createUser(
@@ -49,8 +58,9 @@ export const usersRepository = {
     });
   },
 
-  listUsers(pagination?: PaginationOptions, db: DbClient = prisma) {
+  listUsers(pagination?: PaginationOptions, db: DbClient = prisma, search?: string) {
     return db.user.findMany({
+      where: matching(search),
       include: userWithActiveRolesInclude,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...(pagination ? { skip: pagination.skip, take: pagination.take } : {}),

@@ -19,8 +19,8 @@ export const usersService = {
   async listUsers(filters: UserListFilters) {
     const paginationOptions = getPaginationOptions(filters);
     const [users, totalItems] = await Promise.all([
-      usersRepository.listUsers(paginationOptions),
-      usersRepository.countUsers(),
+      usersRepository.listUsers(paginationOptions, undefined, filters.search),
+      usersRepository.countUsers(undefined, filters.search),
     ]);
 
     return {

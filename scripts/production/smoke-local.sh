@@ -213,20 +213,20 @@ clean_upload_stored() {
 check "clean upload is accepted and stored (201, retrying busy 503 within 60 s)" clean_upload_stored
 
 echo "== forged client address"
-# Sign-up allows 10 attempts per address per 15 minutes. If Caddy passed a forged
+# Password recovery allows 10 attempts per address per 15 minutes. If Caddy passed a forged
 # X-Forwarded-For through, every attempt below would look like a new address and
 # never be limited. Runs after the uploads because it spends this address's budget.
 forged_limited() {
   n=1
   while [ "$n" -le 11 ]; do
     code=$($CURL -H "Origin: https://$SITE" -H "X-Forwarded-For: 203.0.113.$n" -H "Content-Type: application/json" \
-      -o /dev/null -w "%{http_code}" -d "{}" https://$SITE/api/auth/register)
+      -o /dev/null -w "%{http_code}" -d "{}" https://$SITE/api/auth/forgot-password)
     [ "$code" = 429 ] && return 0
     n=$((n + 1))
   done
   return 1
 }
-check "forged X-Forwarded-For does not bypass the sign-up limit (429)" forged_limited
+check "forged X-Forwarded-For does not bypass the per-address limit (429)" forged_limited
 limited_visible() { sh infra/production/count-429.sh 1h | grep -Eq "^429 replies: [1-9]"; }
 check "429 replies are counted from the backend log" limited_visible
 

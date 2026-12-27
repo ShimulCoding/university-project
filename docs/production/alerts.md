@@ -27,7 +27,11 @@ systemctl start mu-backup-failed.service
 The alert must arrive.
 
 ## Students blocked by sign-in limits
-Sign-in and sign-up allow 10 attempts per address every 15 minutes. Many phones on the same mobile network can share one address.
+Many phones on the same mobile network can share one address, so these limits count differently:
+- Sign-up: 60 attempts per address every 15 minutes.
+- Failed sign-ins: 10 per address every 15 minutes. Successful ones do not count.
+- Staying signed in: 30 renewals every 15 minutes, counted per account, not per address.
+- Password recovery: 10 per address every 15 minutes.
 
 During a registration rush, count the `429` replies (run from `/opt/mu`):
 ```

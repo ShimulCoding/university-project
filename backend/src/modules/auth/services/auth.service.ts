@@ -16,6 +16,7 @@ import { eventScopedInternalRoles } from "../../../utils/event-scope";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
 import { rolesRepository } from "../../roles/repositories/roles.repository";
+import { studentRosterService } from "../../student-roster/student-roster.service";
 import { mapUserProfile } from "../../users/users.mappers";
 import { usersRepository } from "../../users/repositories/users.repository";
 import type {
@@ -106,6 +107,7 @@ export const authService = {
 
   async register(input: RegisterInput, auditMetadata?: AuditMetadata): Promise<AuthSessionResult> {
     const studentId = input.studentId.trim();
+    await studentRosterService.assertMaySignUp(studentId, normalizeEmail(input.email));
     // Friendly preflight outside the transaction; unique indexes remain the
     // authoritative check for concurrent email/Student ID registration.
     const existingStudent = await usersRepository.findByStudentId(studentId);
@@ -328,7 +330,11 @@ export const authService = {
   },
 
   async refreshSession(refreshToken: string | undefined, auditMetadata?: AuditMetadata): Promise<AuthSessionResult> {
-    return governanceTransaction(async (tx) => {
+    // One account renewing its own session, so it uses the sign-in snapshot: the
+    // serializable version was cancelled by other students' unrelated renewals.
+    // Both writes below hit this account's own rows, so a second use of the same
+    // token or a suspension conflicts, retries and is then refused.
+    return sessionTransaction(async (tx) => {
       if (!refreshToken) {
         throw new AppError(401, "Refresh token is required.");
       }

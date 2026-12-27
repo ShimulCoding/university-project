@@ -175,6 +175,8 @@ Remove-Item Env:VERIFY_FRONTEND_BASE_URL
 
 Use a local isolated database for verification. Stop the backend before running Prisma client generation on Windows.
 
+The quickest way to run every browser suite is `node scripts/verify-browser.mjs` from a clean checkout (no `.env` files). It builds both apps, starts a throwaway database with demo data and runs all suites. The manual steps below remain available for single suites.
+
 To include actual browser interactions, install/use Microsoft Edge (the default channel), start both built apps, then run:
 
 ```powershell

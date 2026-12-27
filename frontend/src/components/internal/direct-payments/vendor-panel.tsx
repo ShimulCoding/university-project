@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { EventVendorRecord, VendorPayoutMethod, VendorState } from "@/types";
 import { checkVendor, decideVendor, proposeVendor } from "@/lib/api/direct-payments";
-import { canReviewVendor, paymentMethodLabel, vendorStateLabel } from "@/lib/direct-payments";
+import { canReviewVendor, paymentMethodLabel, vendorContactLine, vendorStateLabel } from "@/lib/direct-payments";
 import { formatDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,7 +64,7 @@ export function VendorPanel({
 function VendorRow({ entry, roles }: { entry: EventVendorRecord; roles: string[] }) {
   const { vendor } = entry;
   const next = canReviewVendor(roles, entry.state);
-  // The backend sends payout details only to the Finance Controller and Approver.
+  // The backend sends payout details and the contact phone only to the Finance Controller and Approver.
   const hasPayout = vendor.payoutAccountNumber !== null;
 
   return (
@@ -72,9 +72,7 @@ function VendorRow({ entry, roles }: { entry: EventVendorRecord; roles: string[]
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className="break-words text-lg font-bold leading-snug">{vendor.legalName}</h4>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {paymentMethodLabel(vendor.payoutMethod)} · {vendor.contactPhone}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{vendorContactLine(vendor)}</p>
         </div>
         <Badge variant={stateVariant[entry.state]}>{vendorStateLabel(entry.state)}</Badge>
       </div>
@@ -124,7 +122,7 @@ function ProposeVendorForm({ eventId }: { eventId: string }) {
       <CardHeader>
         <CardTitle>Propose a vendor</CardTitle>
         <CardDescription>
-          Payout details cannot be edited after you save them. Only the Finance Controller and Approver can see them again.
+          Payout details cannot be edited after you save them. Only the Finance Controller and Approver can see them, and the contact phone, again.
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-0">

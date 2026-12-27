@@ -23,6 +23,7 @@ import { auditService } from "../../audit/services/audit.service";
 import {
   assertNoDirectPaymentCloseBlockers,
   countPossibleDuplicateReceipts,
+  countVoidedConfirmedPayments,
   getDirectPaymentCloseBlockers,
 } from "../../direct-payments/close-blockers";
 import { dhakaDate } from "../../direct-payments/direct-payment-rules";
@@ -355,6 +356,17 @@ async function buildReconciliationPayload(
       severity: "warning",
       message: "Some receipts share a merchant, amount and date with another receipt.",
       count: duplicateReceiptCount,
+    });
+  }
+
+  const voidedConfirmedPaymentCount = await countVoidedConfirmedPayments(event, db);
+
+  if (voidedConfirmedPaymentCount > 0) {
+    warnings.push({
+      code: "CONFIRMED_PAYMENT_VOIDED",
+      severity: "warning",
+      message: "Some payments were confirmed against the statement and later voided.",
+      count: voidedConfirmedPaymentCount,
     });
   }
 

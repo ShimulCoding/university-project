@@ -70,3 +70,12 @@ export async function countPossibleDuplicateReceipts(event: ControlledEvent, db:
 
   return own.filter((line) => (counts.get(key(line)) ?? 0) > 1).length;
 }
+
+// Counts payments the approver confirmed against the statement that were voided afterwards, so the
+// reversal stays visible in reconciliation even though the voided record no longer counts as spending.
+export async function countVoidedConfirmedPayments(event: ControlledEvent, db: DbClient): Promise<number> {
+  if (!event.directPaymentRequired) return 0;
+  return db.expenseRecord.count({
+    where: { eventId: event.id, state: ExpenseRecordState.VOIDED, paymentMethod: { not: null }, confirmedAt: { not: null } },
+  });
+}

@@ -1,4 +1,4 @@
-import { AlertTriangle, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ShieldAlert, Store } from "lucide-react";
 
 import { getCurrentUser } from "@/lib/api/student";
 import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
@@ -37,6 +37,17 @@ export default async function EventVendorsPage({ params }: { params: Promise<{ s
         tone="warning"
         title="Access restricted"
         description="Only the Event Admin, Event Manager, Finance Controller and Approver assigned to this event can see its vendors."
+      />
+    );
+  }
+
+  if (!event.directPaymentRequired) {
+    return (
+      <StatePanel
+        icon={Store}
+        tone="empty"
+        title="This event does not use direct vendor payment"
+        description="Finance does not pay vendors directly for this event, so it has no vendor list."
       />
     );
   }

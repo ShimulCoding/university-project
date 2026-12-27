@@ -14,11 +14,6 @@ import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { FeedbackMessage, useActionState } from "@/components/internal/action-utils";
 
-// Cash advance receipts are settled by the advance itself, so only a transfer paid by finance waits for confirmation.
-export function isPaymentAwaitingConfirmation(record: Pick<ExpenseRecord, "state" | "paymentMethod">) {
-  return record.state === "RECORDED" && record.paymentMethod !== null && record.paymentMethod !== "CASH_ADVANCE";
-}
-
 function DocumentLink({ label, document }: { label: string; document: { originalName: string; viewPath: string } | undefined }) {
   if (!document) return null;
   return (

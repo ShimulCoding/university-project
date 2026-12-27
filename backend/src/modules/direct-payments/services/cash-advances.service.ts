@@ -34,6 +34,7 @@ import {
   dhakaDate,
   fitsWithinLimit,
   isAdvanceBalanced,
+  maxReceiptLinesPerAdvance,
   normalizePhone,
   normalizeReference,
   pickReceiptSample,
@@ -196,6 +197,7 @@ export const cashAdvancesService = {
       if (request.state !== RequestState.APPROVED || request.route !== ExpenseRoute.CASH_ADVANCE) {
         throw new AppError(409, "Only an approved cash request can fund an advance.");
       }
+      if (request.closedOutAt) throw new AppError(409, "This cash request was closed out, so it can no longer fund an advance.");
       if (await tx.cashAdvance.count({ where: { expenseRequestId: request.id } }) > 0) {
         throw new AppError(409, "This request already has a cash advance.");
       }
@@ -265,6 +267,9 @@ export const cashAdvancesService = {
         assertBooksOpen(advance.event);
         assertOpenForReceipts(advance);
         assertReceiptDate(input.receiptDate, advance, new Date());
+        if (advance.lines.length >= maxReceiptLinesPerAdvance) {
+          throw new AppError(409, `An advance can hold at most ${maxReceiptLinesPerAdvance} receipts.`);
+        }
 
         // Duplicate receipts and files are refused by the database indexes these writes touch.
         const line = await tx.cashAdvanceLine.create({

@@ -15,7 +15,7 @@ import { auditService } from "../../audit/services/audit.service";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { assertControlledEvent } from "../direct-payments.access";
 import { eventVendorInclude, mapEventVendor } from "../direct-payments.mappers";
-import { normalizeName, normalizePhone } from "../direct-payment-rules";
+import { normalizeName, normalizePayoutAccount, normalizePhone } from "../direct-payment-rules";
 
 const proposerRoles: RoleCode[] = [RoleCode.EVENT_ADMIN, RoleCode.EVENT_MANAGEMENT_USER, RoleCode.FINANCIAL_CONTROLLER];
 
@@ -70,10 +70,11 @@ export const vendorsService = {
       if (!event) throw new AppError(404, "Event not found.");
       assertControlledEvent(event);
 
-      // One payout account belongs to one vendor; payout details are never edited in place.
+      // One payout account belongs to one vendor, however it is spelled; payout details are never edited in place.
       const accountNumber = input.payoutAccountNumber.trim();
+      const normalizedPayoutAccount = normalizePayoutAccount(input.payoutMethod, accountNumber);
       let vendor = await tx.vendor.findUnique({
-        where: { payoutMethod_payoutAccountNumber: { payoutMethod: input.payoutMethod, payoutAccountNumber: accountNumber } },
+        where: { payoutMethod_normalizedPayoutAccount: { payoutMethod: input.payoutMethod, normalizedPayoutAccount } },
       });
       if (vendor && normalizeName(vendor.legalName) !== normalizeName(input.legalName)) {
         throw new AppError(409, "This payout account already belongs to a vendor with a different legal name.");
@@ -84,6 +85,7 @@ export const vendorsService = {
           contactPhone: normalizePhone(input.contactPhone),
           payoutMethod: input.payoutMethod,
           payoutAccountNumber: accountNumber,
+          normalizedPayoutAccount,
           payoutAccountName: input.payoutAccountName.trim(),
           bankName: input.bankName ?? null,
           bankBranch: input.bankBranch ?? null,

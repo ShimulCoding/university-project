@@ -753,6 +753,8 @@ model Vendor {
   contactPhone        String
   payoutMethod        VendorPayoutMethod
   payoutAccountNumber String
+  // The account with spaces and hyphens removed and upper-cased; bKash and Nagad also fold +880 into the local form.
+  normalizedPayoutAccount String
   payoutAccountName   String
   bankName            String?
   bankBranch          String?
@@ -762,7 +764,7 @@ model Vendor {
   eventVendors        EventVendor[]
   invoices            VendorInvoice[]
 
-  @@unique([payoutMethod, payoutAccountNumber])
+  @@unique([payoutMethod, normalizedPayoutAccount])
 }
 
 model EventVendor {

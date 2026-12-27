@@ -232,11 +232,22 @@ export type ComplaintRoutingSummary = {
   } | null;
 };
 
+// The published expense line a concern is about. Never carries payout accounts, references, phones or custodians.
+export type ComplaintExpenseLine = {
+  description: string;
+  category: string;
+  amount: string;
+  vendorName: string | null;
+  paidOn: string | null;
+};
+
 export type ComplaintRecord = {
   id: string;
   subject: string;
   description: string;
   state: ComplaintState;
+  expenseRecordId: string | null;
+  expenseLine: ComplaintExpenseLine | null;
   createdAt: string;
   updatedAt: string;
   event: {
@@ -389,6 +400,9 @@ export type ExpenseRequestRecord = {
   state: RequestState;
   route: ExpenseRoute | null;
   lowestQuoteJustification: string | null;
+  closedOutAt: string | null;
+  // State only; present once finance has issued an advance for a cash request.
+  cashAdvance: { state: CashAdvanceState } | null;
   eventVendor: { id: string; state: VendorState; vendor: { legalName: string } } | null;
   quotations: QuotationRecord[];
   createdAt: string;
@@ -426,7 +440,8 @@ export type EventVendorRecord = {
   vendor: {
     id: string;
     legalName: string;
-    contactPhone: string;
+    // Null unless the viewer is the Finance Controller or Approver: for bKash and Nagad it is usually the payout account.
+    contactPhone: string | null;
     payoutMethod: VendorPayoutMethod;
     payoutAccountName: string | null;
     payoutAccountNumber: string | null;
@@ -540,6 +555,8 @@ export type ComplaintQueueItem = {
   updatedAt: string;
   event: EventSummary | null;
   submittedBy: ActorSummary | null;
+  expenseRecordId: string | null;
+  expenseLine: ComplaintExpenseLine | null;
   evidenceCount: number;
   lastRouting: ComplaintRoutingSummary | null;
   isEscalated: boolean;

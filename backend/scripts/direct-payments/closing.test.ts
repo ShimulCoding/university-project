@@ -39,6 +39,8 @@ const line = (cashAdvanceId: string, merchant: string, amount: string, receiptDa
   } });
 
 const generate = (team: Team) => api(team.finance, "POST", "/reconciliation/generate", { eventId: team.eventId });
+const closeOut = (team: Team, id: string) =>
+  api(team.finance, "POST", `/direct-payments/expense-requests/${id}/close-out`, { reason: "The activity was cancelled" });
 const close = (team: Team) => api(team.manager, "PATCH", `/events/${team.eventId}`, { status: "CLOSED" });
 
 async function finalize(team: Team) {
@@ -193,4 +195,76 @@ test("uncontrolled events are not gated", async () => {
   assert.equal(res.status, 200, JSON.stringify(res.body));
   const closed = await close(team);
   assert.equal(closed.status, 200, JSON.stringify(closed.body));
+});
+
+test("an approved cash request with no advance can be closed out", async () => {
+  const team = await completed();
+  const { id } = await request(team, { route: "CASH_ADVANCE" });
+  const blocked = await finalize(team);
+  assert.equal(blocked.status, 409, "an unfunded cash approval holds the event open");
+  assert.match(JSON.stringify(blocked.body), /APPROVED_REQUEST_UNRESOLVED/);
+  const closed = await closeOut(team, id);
+  assert.equal(closed.status, 200, JSON.stringify(closed.body));
+  assert.equal(closed.body.expenseRequest.closedOutReason, "The activity was cancelled");
+  const view = (await api(team.manager, "GET", `/requests/expense-requests/${id}`)).body.expenseRequest;
+  assert.ok(view.closedOutAt, "the request response says it was closed out");
+  assert.equal(view.cashAdvance, null, "and that no advance was issued");
+  const issued = await api(team.finance, "POST", "/direct-payments/cash-advances", { expenseRequestId: id, custodianId: team.manager.id, issueReference: `ISS-${randomUUID()}` });
+  assert.equal(issued.status, 409, "a closed-out cash request funds no advance");
+  const res = await finalize(team);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+});
+
+test("a cash request cannot be closed out once an advance exists", async () => {
+  const team = await completed();
+  const open = await request(team, { route: "CASH_ADVANCE" });
+  await advance(team, open.id, "ISSUED");
+  const settled = await request(team, { route: "CASH_ADVANCE" });
+  await advance(team, settled.id, "SETTLED");
+  const view = (await api(team.manager, "GET", `/requests/expense-requests/${open.id}`)).body.expenseRequest;
+  assert.deepEqual([view.closedOutAt, view.cashAdvance], [null, { state: "ISSUED" }], "the request response names the advance state only");
+  for (const { id } of [open, settled]) {
+    const res = await closeOut(team, id);
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.equal((await prisma.expenseRequest.findUniqueOrThrow({ where: { id } })).closedOutAt, null);
+  }
+});
+
+test("close-out needs open books and marks reports stale", async () => {
+  const team = await completed();
+  const { id } = await request(team, { route: "CASH_ADVANCE" });
+  const generated = await generate(team);
+  assert.equal(generated.status, 201, JSON.stringify(generated.body));
+  assert.equal((await closeOut(team, id)).status, 200);
+  const report = await prisma.reconciliationReport.findUniqueOrThrow({ where: { id: generated.body.report.id } });
+  assert.equal(report.isStale, true, "close-out changes what the report must show");
+
+  const closedBooks = await completed();
+  const unpaid = await request(closedBooks);
+  await prisma.event.update({ where: { id: closedBooks.eventId }, data: { status: "CLOSED" } });
+  const refused = await closeOut(closedBooks, unpaid.id);
+  assert.equal(refused.status, 409, JSON.stringify(refused.body));
+  assert.equal((await prisma.expenseRequest.findUniqueOrThrow({ where: { id: unpaid.id } })).closedOutAt, null);
+});
+
+test("a confirmed payment that was voided raises a warning without blocking", async () => {
+  const team = await completed();
+  const { id } = await request(team);
+  const confirmedThenVoided = await payment(team, id, "SETTLED");
+  await prisma.expenseRecord.update({ where: { id: confirmedThenVoided.id }, data: { state: "VOIDED", confirmedAt: new Date(), confirmedById: team.approver.id, voidReason: "Bank reversed it" } });
+  const neverConfirmed = await payment(team, id, "RECORDED");
+  await prisma.expenseRecord.update({ where: { id: neverConfirmed.id }, data: { state: "VOIDED", voidReason: "Wrong account" } });
+  await payment(team, id, "SETTLED");
+  const generated = await generate(team);
+  const voided = warnings(generated).find((w) => w.code === "CONFIRMED_PAYMENT_VOIDED");
+  assert.deepEqual([voided?.severity, voided?.count], ["warning", 1]);
+  const res = await finalize(team);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+
+  const uncontrolled = await completed();
+  await prisma.event.update({ where: { id: uncontrolled.eventId }, data: { directPaymentRequired: false } });
+  const legacy = await request(uncontrolled);
+  const old = await payment(uncontrolled, legacy.id, "SETTLED");
+  await prisma.expenseRecord.update({ where: { id: old.id }, data: { state: "VOIDED", confirmedAt: new Date() } });
+  assert.equal(warnings(await generate(uncontrolled)).some((w) => w.code === "CONFIRMED_PAYMENT_VOIDED"), false, "only controlled events");
 });

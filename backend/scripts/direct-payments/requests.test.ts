@@ -131,11 +131,14 @@ test("splitting across requests still needs three quotes", async () => {
 test("the selected quotation must come from the vendor being paid", async () => {
   const team = await createControlledEvent();
   const id = await vendorDraft(team, "1000.00", await vendor(team));
-  await quote(team, id, "Alpha", "1000.00", true);
+  const stranger = await quote(team, id, "Alpha", "1000.00", true);
   const res = await submit(team, id);
   assert.equal(res.status, 409);
   assert.match(res.body.message, /vendor being paid/);
-  await prisma.expenseQuotation.deleteMany({ where: { expenseRequestId: id } });
+  // Removed through the API, so the stored file goes with the quotation.
+  const before = storedFileCount();
+  assert.equal((await api(team.manager, "DELETE", `/direct-payments/quotations/${stranger.body.quotation.id}`)).status, 200);
+  assert.equal(storedFileCount(), before - 1, "no quotation file is left behind");
   await quote(team, id, "SELF", "1000.00", true);
   assert.equal((await submit(team, id)).status, 200);
 });

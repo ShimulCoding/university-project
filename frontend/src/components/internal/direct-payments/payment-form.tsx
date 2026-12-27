@@ -147,7 +147,8 @@ export function PaymentForm({ requests }: { requests: PayableRequest[] }) {
   );
 }
 
-// For an approved request that will never be paid in full, such as a cancelled purchase.
+// For an approved request that will never be spent in full, such as a cancelled purchase or a cash request
+// whose advance was never issued. The page passes only the requests the backend will still close out.
 export function CloseOutForm({ requests }: { requests: PayableRequest[] }) {
   const [requestId, setRequestId] = useState(requests[0]?.id ?? "");
   const [reason, setReason] = useState("");
@@ -160,7 +161,7 @@ export function CloseOutForm({ requests }: { requests: PayableRequest[] }) {
       <CardHeader>
         <CardTitle className="text-xl">Close out a request</CardTitle>
         <CardDescription>
-          Use this when an approved request will not be paid in full. The event cannot be finalized while an approved request is still open.
+          Use this when an approved request will not be paid in full, or a cash request will not be funded. The event cannot be finalized while an approved request is still open.
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-0">

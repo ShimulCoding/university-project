@@ -1,4 +1,4 @@
-import { AccountStatus, EventStatus, RoleCode } from "@prisma/client";
+import { AccountStatus, CashAdvanceState, EventStatus, RoleCode } from "@prisma/client";
 
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
@@ -561,6 +561,14 @@ export const eventsService = {
 
       if (!existingMember || existingMember.eventId !== event.id || existingMember.revokedAt) {
         throw new AppError(404, "Active event team member not found.");
+      }
+
+      // Removing a custodian would strand the cash they hold: settle their advance first.
+      const heldAdvances = await tx.cashAdvance.count({
+        where: { eventId: event.id, custodianId: existingMember.userId, state: { not: CashAdvanceState.SETTLED } },
+      });
+      if (heldAdvances > 0) {
+        throw new AppError(409, "This person holds an open cash advance on this event. Settle the advance before removing them.");
       }
 
       if (requiredEventTeamRoles.includes(existingMember.roleCode)) {

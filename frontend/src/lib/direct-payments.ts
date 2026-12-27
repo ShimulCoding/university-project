@@ -1,5 +1,5 @@
-import { sumExactMoney } from "./format";
-import type { PublicFinancialSummaryBreakdownLine } from "../types";
+import { formatMoney, sumExactMoney } from "./format";
+import type { ComplaintExpenseLine, ExpenseRecord, ExpenseRequestRecord, PublicFinancialSummaryBreakdownLine } from "../types";
 
 const vendorStateLabels: Record<string, string> = {
   PROPOSED: "Waiting for finance check",
@@ -78,4 +78,45 @@ export function expenseLineDetails(line: PublicFinancialSummaryBreakdownLine, ev
       ? `/complaints/new?eventId=${encodeURIComponent(eventId)}&expenseRecordId=${encodeURIComponent(line.expenseRecordId)}`
       : null,
   };
+}
+
+// Plain helpers live here, not in a "use client" module, because server pages call them while rendering.
+
+// Cash advance receipts are settled by the advance itself, so only a transfer paid by finance waits for confirmation.
+export function isPaymentAwaitingConfirmation(record: Pick<ExpenseRecord, "state" | "paymentMethod">) {
+  return record.state === "RECORDED" && record.paymentMethod !== null && record.paymentMethod !== "CASH_ADVANCE";
+}
+
+type CloseOutCandidate = Pick<ExpenseRequestRecord, "id" | "state" | "route" | "amount" | "closedOutAt" | "cashAdvance"> & {
+  expenseRecords: ReadonlyArray<Pick<ExpenseRequestRecord["expenseRecords"][number], "state" | "amount">>;
+};
+
+// The approved requests the backend will still close out: no payment waiting for the approver, and either a
+// vendor request not yet paid in full or a cash request whose advance was never issued.
+export function closeOutCandidates<T extends CloseOutCandidate>(requests: readonly T[]): T[] {
+  return requests.filter((request) => {
+    if (request.state !== "APPROVED" || request.closedOutAt) return false;
+    if (request.expenseRecords.some((record) => record.state === "RECORDED")) return false;
+    if (request.route === "CASH_ADVANCE") return request.cashAdvance === null;
+    if (request.route !== "VENDOR") return false;
+    const settled = sumExactMoney(request.expenseRecords.filter((record) => record.state === "SETTLED").map((record) => record.amount));
+    return sumExactMoney([request.amount, `-${settled}`]) !== "0.00";
+  });
+}
+
+// The backend sends the contact phone only to the Finance Controller and Approver, as it often is the wallet number.
+export function vendorContactLine(vendor: { payoutMethod: string; contactPhone: string | null }) {
+  const method = paymentMethodLabel(vendor.payoutMethod);
+  return vendor.contactPhone ? `${method} · ${vendor.contactPhone}` : method;
+}
+
+// What a complaint shows about the published expense line it concerns. Details an older line lacks are left out.
+export function complaintExpenseLineFacts(line: ComplaintExpenseLine): Array<{ label: string; value: string }> {
+  return [
+    { label: "Expense", value: line.description },
+    { label: "Category", value: line.category },
+    { label: "Amount", value: formatMoney(line.amount) },
+    ...(line.vendorName ? [{ label: "Paid to", value: line.vendorName }] : []),
+    ...(line.paidOn ? [{ label: "Paid on", value: line.paidOn }] : []),
+  ];
 }

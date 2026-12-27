@@ -10,6 +10,7 @@ export type EventVendorRow = Prisma.EventVendorGetPayload<{ include: typeof even
 const payoutViewerRoles: RoleCode[] = [RoleCode.FINANCIAL_CONTROLLER, RoleCode.ORGANIZATIONAL_APPROVER];
 
 // Payout details are visible only to the Finance Controller and Organizational Approver of the linked event.
+// The contact phone is hidden the same way, because for bKash and Nagad it is usually the payout account.
 export function mapEventVendor(row: EventVendorRow, viewer: AuthenticatedUser) {
   const canSeePayout = hasEventScopedRole(viewer, row.eventId, payoutViewerRoles);
   const { vendor } = row;
@@ -26,7 +27,7 @@ export function mapEventVendor(row: EventVendorRow, viewer: AuthenticatedUser) {
     vendor: {
       id: vendor.id,
       legalName: vendor.legalName,
-      contactPhone: vendor.contactPhone,
+      contactPhone: canSeePayout ? vendor.contactPhone : null,
       payoutMethod: vendor.payoutMethod,
       payoutAccountName: canSeePayout ? vendor.payoutAccountName : null,
       payoutAccountNumber: canSeePayout ? vendor.payoutAccountNumber : null,

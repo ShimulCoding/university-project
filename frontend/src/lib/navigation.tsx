@@ -164,6 +164,7 @@ export const eventDashboardNavigation: DashboardNavigationItem[] = [
     icon: Store,
     roles: ["EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER", "ORGANIZATIONAL_APPROVER"],
     eventRolesOnly: true,
+    controlledOnly: true,
   },
   {
     href: "/cash-advances",

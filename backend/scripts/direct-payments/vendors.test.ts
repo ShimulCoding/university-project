@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test, { after, before } from "node:test";
 import { RoleCode } from "@prisma/client";
 import { prisma } from "../../src/config/prisma";
-import { api, cleanupFixtures, createControlledEvent, startFixtureServer, stopFixtureServer } from "./fixtures";
+import { api, cleanupFixtures, createActor, createControlledEvent, startFixtureServer, stopFixtureServer } from "./fixtures";
 
 const digits = () => randomUUID().replace(/\D/g, "").padEnd(12, "7").slice(0, 12);
 
@@ -43,10 +43,22 @@ test("an organizer cannot see the payout account", async () => {
   assert.equal(asManager.body.eventVendors.length, 1);
   assert.equal(asManager.body.eventVendors[0].vendor.legalName, "Stage Works Ltd");
   assert.equal(asManager.body.eventVendors[0].vendor.payoutAccountNumber, null);
+  // For bKash and Nagad the contact phone is usually the payout account, so it is hidden the same way.
+  assert.equal(asManager.body.eventVendors[0].vendor.contactPhone, null);
+  assert.equal(asManager.body.eventVendors[0].vendor.payoutMethod, "BANK_TRANSFER");
+  const eventAdmin = await createActor("event-admin", team.eventId, RoleCode.EVENT_ADMIN);
+  const asEventAdmin = await api(eventAdmin, "GET", `/direct-payments/events/${team.eventId}/vendors`);
+  assert.equal(asEventAdmin.body.eventVendors[0].vendor.contactPhone, null);
+  assert.equal(asEventAdmin.body.eventVendors[0].vendor.payoutAccountNumber, null);
+  assert.equal(JSON.stringify(asManager.body).includes(body.contactPhone), false, "the organizer response carries no phone");
   const asFinance = await api(team.finance, "GET", `/direct-payments/events/${team.eventId}/vendors`);
   assert.equal(asFinance.body.eventVendors[0].vendor.payoutAccountNumber, body.payoutAccountNumber);
+  assert.equal(asFinance.body.eventVendors[0].vendor.contactPhone, body.contactPhone);
   const asApprover = await api(team.approver, "GET", `/direct-payments/events/${team.eventId}/vendors`);
   assert.equal(asApprover.body.eventVendors[0].vendor.payoutAccountNumber, body.payoutAccountNumber);
+  assert.equal(asApprover.body.eventVendors[0].vendor.contactPhone, body.contactPhone);
+  const proposed = await api(team.manager, "POST", `/direct-payments/events/${team.eventId}/vendors`, proposal());
+  assert.equal(proposed.body.eventVendor.vendor.contactPhone, null, "the proposal response hides the phone from its organizer");
 });
 
 test("the event workspace response says whether the event is controlled", async () => {
@@ -125,6 +137,37 @@ test("one payout account maps to one vendor", async () => {
   assert.equal(second.body.eventVendor.vendor.id, first.body.eventVendor.vendor.id);
   assert.notEqual(second.body.eventVendor.id, first.body.eventVendor.id);
   assert.equal(await prisma.vendor.count({ where: { payoutAccountNumber: body.payoutAccountNumber } }), 1);
+});
+
+test("one payout account spelled differently is still one vendor", async () => {
+  const a = await createControlledEvent();
+  const b = await createControlledEvent();
+  const propose = (team: typeof a, body: Record<string, unknown>) => api(team.manager, "POST", `/direct-payments/events/${team.eventId}/vendors`, body);
+
+  const number = digits().slice(0, 8);
+  const hyphenated = proposal({ payoutAccountNumber: `${number.slice(0, 4)}-${number.slice(4)}` });
+  const first = await propose(a, hyphenated);
+  assert.equal(first.status, 201, JSON.stringify(first.body));
+  const plain = await propose(b, { ...hyphenated, payoutAccountNumber: number });
+  assert.equal(plain.status, 201, JSON.stringify(plain.body));
+  assert.equal(plain.body.eventVendor.vendor.id, first.body.eventVendor.vendor.id, "0123-4567 and 01234567 are one bank account");
+
+  const lettered = proposal({ payoutAccountNumber: `AB${number}` });
+  const upper = await propose(a, lettered);
+  const lower = await propose(b, { ...lettered, payoutAccountNumber: `ab-${number}` });
+  assert.equal(lower.body.eventVendor.vendor.id, upper.body.eventVendor.vendor.id, "bank accounts ignore case");
+
+  const local = `017${digits().slice(0, 8)}`;
+  const { bankName: _bankName, bankBranch: _bankBranch, ...wallet } = proposal({ payoutMethod: "BKASH", payoutAccountNumber: `+88${local}` });
+  const international = await propose(a, wallet);
+  assert.equal(international.status, 201, JSON.stringify(international.body));
+  const domestic = await propose(b, { ...wallet, payoutAccountNumber: local });
+  assert.equal(domestic.status, 201, JSON.stringify(domestic.body));
+  assert.equal(domestic.body.eventVendor.vendor.id, international.body.eventVendor.vendor.id, "+8801712345678 and 01712345678 are one bKash wallet");
+
+  const renamed = await propose(b, { ...wallet, payoutAccountNumber: local, legalName: "Someone Else" });
+  assert.equal(renamed.status, 409, "a respelled account still belongs to its first vendor");
+  assert.equal((await propose(a, { ...wallet, payoutAccountNumber: `017-WALLET` })).status, 400, "a wallet number has no letters");
 });
 
 test("a different name on a known account is refused", async () => {

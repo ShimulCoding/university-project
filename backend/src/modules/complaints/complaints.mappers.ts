@@ -1,5 +1,7 @@
 import { ComplaintState, Prisma } from "@prisma/client";
 
+import { dhakaDate } from "../direct-payments/direct-payment-rules";
+
 const actorSummarySelect = Prisma.validator<Prisma.UserSelect>()({
   id: true,
   fullName: true,
@@ -32,6 +34,17 @@ export const complaintDetailInclude = Prisma.validator<Prisma.ComplaintInclude>(
   },
   submittedBy: {
     select: actorSummarySelect,
+  },
+  // Only what the published summary already shows: never payout accounts, references, phones or custodians.
+  expenseRecord: {
+    select: {
+      description: true,
+      category: true,
+      amount: true,
+      paidAt: true,
+      vendorInvoice: { select: { vendor: { select: { legalName: true } } } },
+      cashAdvanceLine: { select: { merchantName: true } },
+    },
   },
   documents: {
     select: safeEvidenceSelect,
@@ -77,6 +90,18 @@ function mapSubmitterSummary(submittedBy: ComplaintWithContext["submittedBy"]) {
         email: submittedBy.email,
       }
     : null;
+}
+
+// The expense line a concern is about, as reviewers and the student see it.
+function mapExpenseLine(record: ComplaintWithContext["expenseRecord"]) {
+  if (!record) return null;
+  return {
+    description: record.description,
+    category: record.category,
+    amount: record.amount.toFixed(2),
+    vendorName: record.vendorInvoice?.vendor.legalName ?? record.cashAdvanceLine?.merchantName ?? null,
+    paidOn: record.paidAt ? dhakaDate(record.paidAt) : null,
+  };
 }
 
 function mapEvidence(document: ComplaintWithContext["documents"][number]) {
@@ -128,6 +153,7 @@ function buildSharedComplaintShape(complaint: ComplaintWithContext) {
     description: complaint.description,
     state: complaint.state,
     expenseRecordId: complaint.expenseRecordId ?? null,
+    expenseLine: mapExpenseLine(complaint.expenseRecord),
     createdAt: complaint.createdAt,
     updatedAt: complaint.updatedAt,
     event: mapEventSummary(complaint.event),
@@ -162,6 +188,8 @@ export function mapComplaintQueueItem(complaint: ComplaintWithContext) {
     updatedAt: complaint.updatedAt,
     event: mapEventSummary(complaint.event),
     submittedBy: mapSubmitterSummary(complaint.submittedBy),
+    expenseRecordId: complaint.expenseRecordId ?? null,
+    expenseLine: mapExpenseLine(complaint.expenseRecord),
     evidenceCount: complaint.documents.length,
     lastRouting: lastRouting ? mapRoutingSummary(lastRouting, true) : null,
     isEscalated: complaint.state === ComplaintState.ESCALATED,

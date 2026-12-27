@@ -2,7 +2,7 @@ import { ExpenseRoute, ReceiptCheckOutcome, VendorPayoutMethod } from "@prisma/c
 import { z } from "zod";
 
 import { moneyField } from "../../utils/money-validation";
-import { normalizePhone } from "./direct-payment-rules";
+import { maxReceiptLinesPerAdvance, normalizePhone } from "./direct-payment-rules";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
@@ -19,11 +19,17 @@ export const proposeVendorSchema = z.object({
     legalName: text(160),
     contactPhone: z.string().trim().regex(/^\+?[0-9][0-9\s-]{6,19}$/, "Enter a valid phone number."),
     payoutMethod: z.nativeEnum(VendorPayoutMethod),
-    payoutAccountNumber: z.string().trim().regex(/^[A-Za-z0-9-]{4,40}$/, "Enter a valid account number."),
+    // Spaces, hyphens and a leading + are accepted because the stored key ignores them.
+    payoutAccountNumber: z.string().trim().regex(/^\+?[A-Za-z0-9][A-Za-z0-9 -]{3,39}$/, "Enter a valid account number."),
     payoutAccountName: text(160),
     bankName: text(120).optional(),
     bankBranch: text(120).optional(),
-  }).strict(),
+  }).strict().superRefine((body, context) => {
+    // A wallet number is a phone number; letters would vanish from its key and merge unrelated accounts.
+    if (body.payoutMethod !== VendorPayoutMethod.BANK_TRANSFER && /[A-Za-z]/.test(body.payoutAccountNumber)) {
+      context.addIssue({ code: "custom", path: ["payoutAccountNumber"], message: "A bKash or Nagad account is a phone number." });
+    }
+  }),
 });
 
 export const checkVendorSchema = z.object({
@@ -164,6 +170,6 @@ export const settleCashAdvanceSchema = z.object({
       lineId: z.string().cuid(),
       accepted: z.boolean(),
       note: text(1000).optional(),
-    }).strict()).max(500),
+    }).strict()).max(maxReceiptLinesPerAdvance),
   }).strict(),
 });

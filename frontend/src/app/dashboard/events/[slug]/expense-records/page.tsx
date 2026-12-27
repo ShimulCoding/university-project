@@ -12,6 +12,7 @@ import {
 } from "@/lib/api/internal";
 import { apiFetchServer } from "@/lib/api/server";
 import { buildRelativeHref } from "@/lib/detail-query";
+import { closeOutCandidates, isPaymentAwaitingConfirmation } from "@/lib/direct-payments";
 import { ApiError } from "@/lib/api/shared";
 import {
   formatDate,
@@ -23,7 +24,7 @@ import {
 import type { ManagedEvent } from "@/types";
 import { ExpenseRecordForm, ExpenseRecordStatePanel } from "@/components/internal/requests-actions";
 import { CloseOutForm, PaymentForm } from "@/components/internal/direct-payments/payment-form";
-import { PaymentDecision, PaymentDetails, isPaymentAwaitingConfirmation } from "@/components/internal/direct-payments/payment-review";
+import { PaymentDecision, PaymentDetails } from "@/components/internal/direct-payments/payment-review";
 import { FilterCard } from "@/components/internal/filter-card";
 import { SupportingDocumentList } from "@/components/internal/supporting-document-list";
 import { Badge } from "@/components/ui/badge";
@@ -342,7 +343,7 @@ export default async function EventExpenseRecordsPage({
           controlled ? (
             <>
               <PaymentForm requests={expenseRequests.filter((request) => request.route === "VENDOR")} />
-              <CloseOutForm requests={expenseRequests} />
+              <CloseOutForm requests={closeOutCandidates(expenseRequests)} />
             </>
           ) : (
             <ExpenseRecordForm events={eventsArray} expenseRequests={expenseRequests} budgets={activeBudgets} />

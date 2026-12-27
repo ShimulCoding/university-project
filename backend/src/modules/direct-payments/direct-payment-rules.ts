@@ -15,6 +15,16 @@ export function normalizePhone(value: string): string {
   return digits.length === 13 && digits.startsWith("88") ? digits.slice(2) : digits;
 }
 
+// One spelling per payout account: spaces, hyphens and case never make a second vendor.
+// bKash and Nagad accounts are phone numbers, so their local and +880 forms are one account.
+export function normalizePayoutAccount(method: "BANK_TRANSFER" | "BKASH" | "NAGAD", value: string): string {
+  const compact = value.replace(/[\s-]/g, "").toUpperCase();
+  return method === "BANK_TRANSFER" ? compact : normalizePhone(compact);
+}
+
+// Settlement takes one decision per receipt and accepts at most this many.
+export const maxReceiptLinesPerAdvance = 500;
+
 const dhakaFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Dhaka",
   year: "numeric",

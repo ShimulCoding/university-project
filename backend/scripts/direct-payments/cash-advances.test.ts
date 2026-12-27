@@ -756,3 +756,47 @@ test("the old void route refuses a cash receipt record", async () => {
   assert.match(res.body.message, /cash/i);
   assert.equal((await prisma.expenseRecord.findUniqueOrThrow({ where: { id: record.id } })).state, "RECORDED");
 });
+
+test("an advance holds at most 500 receipts", async () => {
+  const team = await createControlledEvent();
+  const advance = await issued(team, "5000.00");
+  const phone = merchantPhone();
+  await prisma.cashAdvanceLine.createMany({ data: Array.from({ length: 499 }, () => ({
+    cashAdvanceId: advance.id, description: "Tea", merchantName: "Corner Shop", merchantPhone: phone, normalizedMerchantPhone: phone,
+    receiptDate: new Date(`${today()}T00:00:00.000Z`), amount: "1.00",
+  })) });
+  const last = await addLine(team.manager, advance.id, { amount: "1.00" });
+  assert.equal(last.status, 201, JSON.stringify(last.body).slice(0, 300));
+  const before = storedFileCount();
+  const over = await addLine(team.manager, advance.id, { amount: "1.00" });
+  assert.equal(over.status, 409, JSON.stringify(over.body).slice(0, 300));
+  assert.match(over.body.message, /500/);
+  assert.equal(storedFileCount(), before, "a refused receipt leaves no stored file");
+  assert.equal(await prisma.cashAdvanceLine.count({ where: { cashAdvanceId: advance.id } }), 500);
+});
+
+test("a custodian holding an open advance cannot be removed from the event", async () => {
+  const team = await createControlledEvent();
+  await createActor("event-admin", team.eventId, RoleCode.EVENT_ADMIN); // completes the team, so only the advance can refuse
+  const custodian = await createActor("custodian", team.eventId, RoleCode.EVENT_MANAGEMENT_USER);
+  const advance = await issued(team, "1000.00", custodian);
+  const membership = await prisma.eventTeamMember.findFirstOrThrow({ where: { eventId: team.eventId, userId: custodian.id } });
+  const revoke = () => api(team.admin, "DELETE", `/events/${team.eventId}/team-members/${membership.id}`);
+
+  const refused = await revoke();
+  assert.equal(refused.status, 409, JSON.stringify(refused.body));
+  assert.match(refused.body.message, /cash advance/i);
+  assert.equal((await prisma.eventTeamMember.findUniqueOrThrow({ where: { id: membership.id } })).revokedAt, null);
+  assert.equal(await prisma.auditLog.count({ where: { action: "events.team.revoke", entityId: membership.id } }), 0);
+
+  const other = await createControlledEvent();
+  await prisma.eventTeamMember.create({ data: { eventId: other.eventId, userId: custodian.id, roleCode: RoleCode.EVENT_MANAGEMENT_USER } });
+  await createActor("other-event-admin", other.eventId, RoleCode.EVENT_ADMIN);
+  const elsewhere = await prisma.eventTeamMember.findFirstOrThrow({ where: { eventId: other.eventId, userId: custodian.id } });
+  const unrelated = await api(other.admin, "DELETE", `/events/${other.eventId}/team-members/${elsewhere.id}`);
+  assert.equal(unrelated.status, 200, `only the advance's own event is held: ${JSON.stringify(unrelated.body)}`);
+
+  await prisma.cashAdvance.update({ where: { id: advance.id }, data: { state: "SETTLED" } });
+  const allowed = await revoke();
+  assert.equal(allowed.status, 200, JSON.stringify(allowed.body));
+});

@@ -10,8 +10,9 @@ import { governanceTransaction } from "../../../utils/governance-transaction";
 import { cleanupStoredUploads, storeValidatedUpload } from "../../../utils/upload-utils";
 import { auditService } from "../../audit/services/audit.service";
 import type { AuditMetadata } from "../../audit/types/audit.types";
+import { reconciliationRepository } from "../../reconciliation/repositories/reconciliation.repository";
 import { assertEditableRequestState, assertRequestOwnership } from "../../requests/services/requests.service";
-import { assertControlledEvent } from "../direct-payments.access";
+import { assertBooksOpen, assertControlledEvent } from "../direct-payments.access";
 import { fitsWithinLimit, normalizeName, requiresThreeQuotes } from "../direct-payment-rules";
 
 type Client = Prisma.TransactionClient;
@@ -264,39 +265,51 @@ export const expenseRoutesService = {
     await cleanupStoredUploads(removed);
   },
 
-  // Ends an approved vendor request that will not be paid in full, so it no longer holds the event open.
+  // Ends an approved request that will not be spent in full, so it no longer holds the event open:
+  // a vendor request that will not be paid in full, or a cash request whose advance was never issued.
   async closeOut(actor: AuthenticatedUser, expenseRequestId: string, reason: string, metadata: AuditMetadata) {
     return governanceTransaction(async (tx) => {
       const request = await tx.expenseRequest.findUnique({
         where: { id: expenseRequestId },
-        include: { event: { select: { directPaymentRequired: true } } },
+        include: { event: { select: { directPaymentRequired: true, status: true } }, cashAdvance: { select: { id: true } } },
       });
       if (!request || !hasEventScopedRole(actor, request.eventId, [...eventScopedInternalRoles])) {
         throw new AppError(404, "Expense request not found.");
       }
       assertEventScopedOperationalAccess(actor, request.eventId, [RoleCode.FINANCIAL_CONTROLLER]);
       assertControlledEvent(request.event);
-      if (request.state !== RequestState.APPROVED || request.route !== ExpenseRoute.VENDOR) {
-        throw new AppError(409, "Only an approved vendor request can be closed out.");
+      assertBooksOpen(request.event);
+      if (request.state !== RequestState.APPROVED || !request.route) {
+        throw new AppError(409, "Only an approved vendor or cash request can be closed out.");
       }
       if (request.closedOutAt) throw new AppError(409, "This request is already closed out.");
+      // An issued advance is resolved by settling it, never by closing out its request.
+      if (request.route === ExpenseRoute.CASH_ADVANCE && request.cashAdvance) {
+        throw new AppError(409, "This cash request already has an advance; settle the advance instead.");
+      }
       if (await tx.expenseRecord.count({ where: { expenseRequestId, state: ExpenseRecordState.RECORDED } }) > 0) {
         throw new AppError(409, "A payment on this request is awaiting confirmation.");
       }
 
+      const closedOutAt = new Date();
       const updated = await tx.expenseRequest.update({
         where: { id: expenseRequestId },
-        data: { closedOutAt: new Date(), closedOutById: actor.id, closedOutReason: reason },
+        data: { closedOutAt, closedOutById: actor.id, closedOutReason: reason },
         select: { id: true, closedOutAt: true, closedOutById: true, closedOutReason: true },
       });
+      const stale = await reconciliationRepository.markReportsStaleForEvent({
+        eventId: request.eventId,
+        reason: `Expense request ${expenseRequestId} was closed out; reconciliation must be regenerated.`,
+        staledAt: closedOutAt,
+      }, tx);
       await auditService.record({
         actorId: actor.id,
         eventId: request.eventId,
         action: "expense_requests.close_out",
         entityType: "ExpenseRequest",
         entityId: expenseRequestId,
-        summary: "Closed out an approved vendor request",
-        context: { reason, approvedAmount: request.amount.toFixed(2) },
+        summary: request.route === ExpenseRoute.CASH_ADVANCE ? "Closed out an approved cash request" : "Closed out an approved vendor request",
+        context: { reason, route: request.route, approvedAmount: request.amount.toFixed(2), staleReconciliationReports: stale.count },
         ...metadata,
       }, tx);
       return updated;

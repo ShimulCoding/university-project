@@ -25,7 +25,8 @@ function isUniqueViolation(error: unknown) {
 }
 
 async function newVendor() {
-  const vendor = await prisma.vendor.create({ data: { legalName: `Vendor ${run}`, contactPhone: "01711000000", payoutMethod: "BKASH", payoutAccountNumber: `${randomUUID()}`, payoutAccountName: "Fixture" } });
+  const account = randomUUID();
+  const vendor = await prisma.vendor.create({ data: { legalName: `Vendor ${run}`, contactPhone: "01711000000", payoutMethod: "BKASH", payoutAccountNumber: account, normalizedPayoutAccount: account, payoutAccountName: "Fixture" } });
   vendorIds.push(vendor.id);
   return vendor;
 }

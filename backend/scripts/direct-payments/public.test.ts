@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { after, before } from "node:test";
+import { RoleCode } from "@prisma/client";
 import { prisma } from "../../src/config/prisma";
-import { api, cleanupFixtures, createControlledEvent, startFixtureServer, stopFixtureServer, type Team } from "./fixtures";
+import { api, cleanupFixtures, createActor, createControlledEvent, startFixtureServer, stopFixtureServer, type Team } from "./fixtures";
 
 before(startFixtureServer);
 after(async () => {
@@ -25,9 +26,10 @@ async function request(team: Team, route: "VENDOR" | "CASH_ADVANCE", amount: str
 
 async function vendorPayment(team: Team, paymentMethod: "BANK_TRANSFER" | "BKASH" | "NAGAD", paidAt: Date) {
   const req = await request(team, "VENDOR", "1000.00");
+  const account = `${ACCOUNT}${randomUUID().replace(/\D/g, "").slice(0, 6)}`;
   const vendor = await prisma.vendor.create({ data: {
     legalName: `Acme Staging ${randomUUID().slice(0, 6)}`, contactPhone: VENDOR_PHONE, payoutMethod: paymentMethod,
-    payoutAccountNumber: `${ACCOUNT}${randomUUID().replace(/-/g, "").slice(0, 6)}`, payoutAccountName: ACCOUNT_NAME, createdById: team.admin.id,
+    payoutAccountNumber: account, normalizedPayoutAccount: account, payoutAccountName: ACCOUNT_NAME, createdById: team.admin.id,
   } });
   const invoice = await prisma.vendorInvoice.create({ data: {
     eventId: team.eventId, expenseRequestId: req.id, vendorId: vendor.id, invoiceNumber: "INV-1", normalizedInvoiceNumber: `INV-${randomUUID()}`,
@@ -182,4 +184,40 @@ test("reviewers see the linked expense", async () => {
   const reviewer = await api(team.admin, "GET", `/complaints/${id}`);
   assert.equal(reviewer.status, 200, JSON.stringify(reviewer.body));
   assert.equal((reviewer.body.complaint ?? reviewer.body).expenseRecordId, record.id);
+});
+
+test("every complaint view describes the linked line without private payment details", async () => {
+  const { team, record, cash } = await publishedTeam();
+  const vendor = await prisma.vendor.findFirstOrThrow({ where: { invoices: { some: { expenseRecords: { some: { id: record.id } } } } } });
+  const reviewer = await createActor("reviewer", team.eventId, RoleCode.COMPLAINT_REVIEW_AUTHORITY);
+  const vendorConcern = await concern(team, { eventId: team.eventId, expenseRecordId: record.id });
+  const cashConcern = await concern(team, { eventId: team.eventId, expenseRecordId: cash.id, subject: "Question about tea" });
+  assert.equal(vendorConcern.status, 201, JSON.stringify(vendorConcern.body));
+  assert.equal(cashConcern.status, 201, JSON.stringify(cashConcern.body));
+  const vendorId = (vendorConcern.body.complaint ?? vendorConcern.body).id as string;
+  const cashId = (cashConcern.body.complaint ?? cashConcern.body).id as string;
+
+  const expectedVendorLine = { description: "Stage hire", category: "Stage", amount: "1000.00", vendorName: vendor.legalName, paidOn: "2026-03-05" };
+  const expectedCashLine = { description: "Tea", category: "Refreshments", amount: "120.00", vendorName: "Corner Shop", paidOn: "2026-03-06" };
+  const views = {
+    reviewerDetail: (await api(reviewer, "GET", `/complaints/${vendorId}`)).body.complaint,
+    adminDetail: (await api(team.admin, "GET", `/complaints/${vendorId}`)).body.complaint,
+    studentDetail: (await api(team.student, "GET", `/complaints/${vendorId}`)).body.complaint,
+    queue: ((await api(reviewer, "GET", `/complaints/review-queue?eventId=${team.eventId}`)).body.complaints as any[]).find((c) => c.id === vendorId),
+    mine: ((await api(team.student, "GET", "/complaints/mine")).body.complaints as any[]).find((c) => c.id === vendorId),
+  };
+  for (const [name, view] of Object.entries(views)) {
+    assert.ok(view, `${name} returned the complaint`);
+    assert.deepEqual(view.expenseLine, expectedVendorLine, name);
+  }
+  assert.deepEqual((await api(reviewer, "GET", `/complaints/${cashId}`)).body.complaint.expenseLine, expectedCashLine);
+
+  const unlinked = await concern(team, { eventId: team.eventId });
+  assert.equal((unlinked.body.complaint ?? unlinked.body).expenseLine, null, "a complaint with no line carries null");
+
+  const text = JSON.stringify([views, (await api(reviewer, "GET", `/complaints/review-queue?eventId=${team.eventId}`)).body]);
+  const custodian = await prisma.user.findUniqueOrThrow({ where: { id: team.manager.id } });
+  for (const secret of [ACCOUNT, ACCOUNT_NAME, REFERENCE, VENDOR_PHONE, MERCHANT_PHONE, custodian.fullName]) {
+    assert.equal(text.includes(secret), false, `complaint output leaked ${secret}`);
+  }
 });

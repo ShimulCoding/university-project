@@ -63,7 +63,7 @@ export default async function EventCashAdvancesPage({ params }: { params: Promis
 
     const advanced = new Set(advances.map((advance) => advance.expenseRequestId));
     const issuable = requests
-      .filter((request) => request.route === "CASH_ADVANCE" && !advanced.has(request.id))
+      .filter((request) => request.route === "CASH_ADVANCE" && !request.closedOutAt && !advanced.has(request.id))
       .map(({ id, purpose, amount }) => ({ id, purpose, amount }));
     const custodians = event.teamMembers
       .filter((member) => member.user.status === "ACTIVE")

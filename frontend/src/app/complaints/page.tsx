@@ -17,6 +17,7 @@ import { ApiError, buildApiUrl } from "@/lib/api/shared";
 import { formatDateTime, formatEnumLabel, getComplaintStateTone } from "@/lib/format";
 import { StudentAccessPanel } from "@/components/student/student-access-panel";
 import { StudentSessionCard } from "@/components/student/student-session-card";
+import { ComplaintExpenseLine } from "@/components/public/complaint-expense-line";
 import { PublicPageShell } from "@/components/shell/public-page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -263,6 +264,7 @@ export default async function MyComplaintsPage({
                         <CardDescription>{complaint.description}</CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-4">
+                        <ComplaintExpenseLine line={complaint.expenseLine} />
                         <div className="grid gap-3 md:grid-cols-3">
                           <div className="rounded-lg border border-border bg-panel-muted px-4 py-4 text-sm text-muted-foreground">
                             Submitted {formatDateTime(complaint.createdAt)}

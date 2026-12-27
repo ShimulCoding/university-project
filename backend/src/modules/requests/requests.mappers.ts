@@ -106,6 +106,8 @@ export const expenseRequestDetailInclude = Prisma.validator<Prisma.ExpenseReques
     },
     orderBy: { createdAt: "asc" },
   },
+  // State only, so finance can tell whether a cash request can still be closed out; no custodian details.
+  cashAdvance: { select: { state: true } },
 });
 
 export const expenseRecordDetailInclude = Prisma.validator<Prisma.ExpenseRecordInclude>()({
@@ -245,6 +247,8 @@ export function mapExpenseRequest(request: ExpenseRequestWithContext) {
     state: request.state,
     route: request.route,
     lowestQuoteJustification: request.lowestQuoteJustification,
+    closedOutAt: request.closedOutAt,
+    cashAdvance: request.cashAdvance ? { state: request.cashAdvance.state } : null,
     eventVendor: request.eventVendor
       ? { id: request.eventVendor.id, state: request.eventVendor.state, vendor: { legalName: request.eventVendor.vendor.legalName } }
       : null,

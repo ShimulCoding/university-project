@@ -18,6 +18,7 @@ import { ComplaintWorkflowPanel } from "@/components/internal/complaints-actions
 import { ComplaintRoutingCard } from "@/components/internal/complaint-routing-card";
 import { FilterCard } from "@/components/internal/filter-card";
 import { SupportingDocumentList } from "@/components/internal/supporting-document-list";
+import { ComplaintExpenseLine, ComplaintExpenseLineHint } from "@/components/public/complaint-expense-line";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -201,6 +202,7 @@ export default async function EventComplaintsPage({
                             <div className="mt-1 flex items-center gap-1 text-xs font-mono text-muted-foreground">
                               <ShieldCheck className="w-3 h-3" /> {complaint.evidenceCount} attached item(s)
                             </div>
+                            <ComplaintExpenseLineHint line={complaint.expenseLine} />
                           </TableCell>
                           <TableCell className="text-sm">{complaint.submittedBy?.fullName ?? "Unknown Submitter"}</TableCell>
                           <TableCell className="text-center">
@@ -249,6 +251,8 @@ export default async function EventComplaintsPage({
                         {selectedComplaint.description}
                       </div>
                     </div>
+
+                    <ComplaintExpenseLine line={selectedComplaint.expenseLine} />
 
                     {/* REPORTER INFO */}
                     <div className="grid gap-3 sm:grid-cols-2">

@@ -12,7 +12,7 @@ PORT=${FIXTURE_DB_PORT:-15499}
 PG=mu-fixture-pg
 DB="mu_scale_web$(date +%s)"
 MIG=$(openssl rand -hex 24); RT=$(openssl rand -hex 24)
-cleanup() { docker rm -f "$PG" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -f -v "$PG" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 cleanup
 

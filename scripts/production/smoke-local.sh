@@ -99,11 +99,32 @@ clam_reload_fits() {
   [ "$i" -lt 60 ] && [ "$peak" -gt 0 ] && [ "$peak" -lt $((1300 * 1048576)) ] && [ "$kills" = 0 ]
 }
 check "ClamAV reloads signatures well inside its memory limit" clam_reload_fits
-$COMPOSE up -d >/dev/null 2>&1   # backend waits for clamav; start anything still pending
+# The backend waits for clamav and Caddy for the backend, so the first start can leave some of
+# them out. Try again a few times, and say why if a service still does not start.
+all_started() {
+  n=1
+  while [ "$n" -le 3 ]; do
+    if $COMPOSE up -d >"$WORK/up.log" 2>&1 && [ -n "$($COMPOSE ps -q --status running caddy)" ]; then return 0; fi
+    reason=$(tail -1 "$WORK/up.log" | tr -d '\r')
+    echo "     start $n was not complete: $reason" >&3
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then echo "::warning title=Full stack::start $n was not complete: $reason" >&3; fi
+    sleep 10; n=$((n + 1))
+  done
+  return 1
+}
+check "every service starts" all_started
 check "backend becomes healthy" wait_healthy backend 180
 # Give the frontend Caddy's local root certificate (created on Caddy's first start), then restart it.
-$COMPOSE exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$SMOKE_CA_FILE"
-check "caddy local certificate exported" grep -q "BEGIN CERTIFICATE" "$SMOKE_CA_FILE"
+certificate_exported() {
+  i=0
+  while [ "$i" -lt 60 ]; do
+    $COMPOSE exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$SMOKE_CA_FILE" 2>/dev/null
+    grep -q "BEGIN CERTIFICATE" "$SMOKE_CA_FILE" && return 0
+    sleep 2; i=$((i + 2))
+  done
+  return 1
+}
+check "caddy local certificate exported" certificate_exported
 $COMPOSE restart frontend >/dev/null 2>&1
 check "frontend becomes healthy" wait_healthy frontend 120
 

@@ -57,6 +57,7 @@ jobs:
       - run: npm run build --workspace frontend
       - run: npm run verify:framework-security-patch --workspace frontend
       - run: npm run verify:security-policy --workspace frontend
+      - run: npm run verify:dev-glob --workspace frontend
       - run: npm run verify:client --workspace frontend
       - run: npm run verify:pdf --workspace frontend
       - run: npm run verify:ui --workspace frontend

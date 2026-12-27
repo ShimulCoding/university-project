@@ -88,20 +88,15 @@ async function ensureDemoEvent(createdById: string) {
 }
 
 async function ensureDemoRegistration(eventId: string, participantId: string, participantEmail: string, participantName: string) {
-  return prisma.registration.upsert({
-    where: {
-      eventId_studentId: {
-        eventId,
-        studentId: "DEMO-STU-001",
-      },
-    },
-    update: {
-      participantId,
-      participantName,
-      email: participantEmail,
-      paymentState: RegistrationPaymentState.PENDING_VERIFICATION,
-    },
-    create: {
+  const existing = await prisma.registration.findFirst({ where: { eventId, studentId: "DEMO-STU-001", cancelledAt: null }, select: { id: true } });
+  if (existing) {
+    return prisma.registration.update({
+      where: { id: existing.id },
+      data: { participantId, participantName, email: participantEmail, paymentState: RegistrationPaymentState.PENDING_VERIFICATION },
+    });
+  }
+  return prisma.registration.create({
+    data: {
       eventId,
       participantId,
       participantName,

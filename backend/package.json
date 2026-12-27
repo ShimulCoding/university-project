@@ -16,6 +16,7 @@
     "verify:concurrent-refresh": "tsx scripts/verify-concurrent-refresh.ts",
     "verify:registration-authority": "tsx scripts/verify-registration-authority.ts",
     "verify:student-roster": "tsx scripts/verify-student-roster.ts",
+    "verify:student-tools": "tsx scripts/verify-student-tools.ts",
     "verify:security-logging": "tsx scripts/verify-security-logging.ts",
     "verify:security-cors": "tsx scripts/verify-security-cors.ts",
     "verify:security-seed": "tsx scripts/verify-security-seed.ts",

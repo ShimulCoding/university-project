@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { downloadBlob } from "@/lib/download";
 import {
   createPdf,
-  downloadPdf,
   pdfText as unicodeText,
   type PdfCommand,
 } from "@/lib/pdf";
@@ -550,7 +550,7 @@ export function SummaryPdfDownloadButton({
           setPending(true);
           setError(null);
           try {
-            downloadPdf(
+            downloadBlob(
               await createSummaryPdf(summary),
               buildFileName(summary),
             );

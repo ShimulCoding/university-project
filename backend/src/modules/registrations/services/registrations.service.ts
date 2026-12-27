@@ -5,6 +5,7 @@ import { randomBytes } from "crypto";
 import { EventStatus, RoleCode } from "@prisma/client";
 
 import { AppError } from "../../../utils/app-error";
+import { csvDate, csvIdentifier, csvMoney, exportFileName, exportRowLimit, toCsv } from "../../../utils/csv";
 import { sanitizeOptionalText } from "../../../utils/text-utils";
 import { buildPaginationResult, getPaginationOptions } from "../../../utils/pagination";
 import {
@@ -15,7 +16,9 @@ import type { AuthenticatedUser } from "../../../types/auth";
 import type { AuditMetadata } from "../../audit/types/audit.types";
 import { auditService } from "../../audit/services/audit.service";
 import { eventsRepository } from "../../events/repositories/events.repository";
+import { notificationsService } from "../../notifications/notifications.service";
 import {
+  cancellationBlocker,
   mapRegistrationForFinance,
   mapRegistrationForInternal,
   mapRegistrationForOwner,
@@ -59,7 +62,7 @@ export const registrationsService = {
     input: CreateRegistrationInput,
     auditMetadata?: AuditMetadata,
   ) {
-    return eventRegistrationTransaction(input.eventId, async (tx) => {
+    const registration = await eventRegistrationTransaction(input.eventId, async (tx) => {
       const event = await eventsRepository.findById(input.eventId, tx);
       if (!event) {
         throw new AppError(404, "Event not found.");
@@ -103,6 +106,33 @@ export const registrationsService = {
         ...auditMetadata,
       }, tx);
       return mapRegistrationForOwner(registration);
+    }, actor);
+    // After the commit, so a retried or refused registration never sends mail.
+    notificationsService.registrationConfirmed(actor.email, registration);
+    return registration;
+  },
+
+  async cancelOwnRegistration(actor: AuthenticatedUser, registrationId: string, auditMetadata?: AuditMetadata) {
+    const owned = await registrationsRepository.findById(registrationId);
+    if (!owned || owned.participantId !== actor.id) throw new AppError(404, "Registration not found.");
+
+    return eventRegistrationTransaction(owned.eventId, async (tx) => {
+      await registrationsRepository.lockById(registrationId, tx);
+      const registration = await registrationsRepository.findById(registrationId, tx);
+      if (!registration || registration.participantId !== actor.id) throw new AppError(404, "Registration not found.");
+      const blocker = cancellationBlocker(registration);
+      if (blocker) throw new AppError(409, blocker);
+      await registrationsRepository.markCancelled(registrationId, tx);
+      await auditService.record({
+        actorId: actor.id,
+        action: "registrations.cancel",
+        entityType: "Registration",
+        entityId: registration.id,
+        summary: `Cancelled registration ${registration.registrationCode} for ${registration.event.title}`,
+        context: { eventId: registration.event.id, registrationCode: registration.registrationCode },
+        ...auditMetadata,
+      }, tx);
+      return { id: registration.id, eventSlug: registration.event.slug };
     }, actor);
   },
 
@@ -179,5 +209,31 @@ export const registrationsService = {
       ),
       pagination: buildPaginationResult(paginationOptions, totalItems),
     };
+  },
+
+  async exportEventRegistrations(viewer: AuthenticatedUser, eventId: string, auditMetadata?: AuditMetadata) {
+    const event = await eventsRepository.findById(eventId);
+    if (!event) throw new AppError(404, "Event not found.");
+    assertSystemAdminOrEventRole(viewer, event.id, registrationInternalReadRoles, "You are not allowed to export event registrations.");
+
+    const rows = await registrationsRepository.listForExport(event.id, exportRowLimit + 1);
+    if (rows.length > exportRowLimit) throw new AppError(409, "This event has too many registrations for one file.");
+    // The same rule as on screen: only finance sees amounts and payment references.
+    const financeView = hasEventScopedRole(viewer, event.id, registrationFinanceRoles);
+    const csv = toCsv(
+      ["Registration code", "Name", "Student ID", "Email", "Phone", "Batch", "Department", "Section", "Payment status", "Registered at (Dhaka)",
+        ...(financeView ? ["Verified amount (BDT)", "Transaction reference"] : [])],
+      rows.map((row) => [
+        row.registrationCode, row.participantName, csvIdentifier(row.studentId), row.email, csvIdentifier(row.phone),
+        csvIdentifier(row.participant?.batch), row.participant?.department, row.participant?.section,
+        row.paymentState, csvDate(row.createdAt),
+        ...(financeView ? [csvMoney(row.paymentProofs[0]?.amount), csvIdentifier(row.paymentProofs[0]?.transactionReference)] : []),
+      ]),
+    );
+    await auditService.record({
+      actorId: viewer.id, eventId: event.id, action: "registrations.export", entityType: "Event", entityId: event.id,
+      summary: `Downloaded ${rows.length} registrations for ${event.title}`, context: { eventId: event.id, rows: rows.length }, ...auditMetadata,
+    });
+    return { csv, fileName: exportFileName("registrations", event.slug) };
   },
 };

@@ -37,6 +37,7 @@ done
 matches "$(value MFA_ENCRYPTION_KEY)" '[A-Za-z0-9+/]{43}=' || bad MFA_ENCRYPTION_KEY "must be 32 random bytes in base64: openssl rand -base64 32"
 matches "$(value BACKUP_AGE_RECIPIENT)" 'age1[a-z0-9]{50,}' || bad BACKUP_AGE_RECIPIENT "must be the age public key (age1...) from age-keygen"
 matches "$(value ALERT_URL)" 'https://[^ ]+' || bad ALERT_URL "must be an https:// URL"
+case "$(value EMAIL_NOTIFICATIONS)" in ""|off|payments|all) ;; *) bad EMAIL_NOTIFICATIONS "must be off, payments or all";; esac
 matches "$(value SMTP_PORT)" '587|465' || bad SMTP_PORT "must be 587 (STARTTLS) or 465 (TLS)"
 
 if [ "$PROBLEMS" -gt 0 ]; then echo "Settings check failed: $PROBLEMS problem(s) in $ENV_FILE"; exit 1; fi

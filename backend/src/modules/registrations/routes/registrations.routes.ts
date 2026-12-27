@@ -9,6 +9,7 @@ import { asyncHandler } from "../../../utils/async-handler";
 import { registrationsController } from "../controllers/registrations.controller";
 import {
   createRegistrationSchema,
+  eventExportParamSchema,
   eventRegistrationsParamSchema,
   listRegistrationsSchema,
   registrationIdParamSchema,
@@ -38,6 +39,22 @@ router.get(
   ]),
   validateRequest(eventRegistrationsParamSchema),
   asyncHandler(registrationsController.listEventRegistrations),
+);
+router.get(
+  "/event/:eventId/export",
+  authorizeEventScoped([
+    RoleCode.SYSTEM_ADMIN,
+    RoleCode.EVENT_ADMIN,
+    RoleCode.EVENT_MANAGEMENT_USER,
+    RoleCode.FINANCIAL_CONTROLLER,
+  ]),
+  validateRequest(eventExportParamSchema),
+  asyncHandler(registrationsController.exportEventRegistrations),
+);
+router.post(
+  "/:registrationId/cancel",
+  validateRequest(registrationIdParamSchema),
+  asyncHandler(registrationsController.cancelOwnRegistration),
 );
 router.get(
   "/:registrationId",

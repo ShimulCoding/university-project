@@ -190,14 +190,11 @@ async function ensureRegistration(input: {
   registrationCode: string;
   paymentState: "PAYMENT_PENDING" | "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED";
 }) {
-  return prisma.registration.upsert({
-    where: {
-      eventId_studentId: {
-        eventId: input.eventId,
-        studentId: input.studentId,
-      },
-    },
-    update: {
+  const existing = await prisma.registration.findFirst({ where: { eventId: input.eventId, studentId: input.studentId, cancelledAt: null }, select: { id: true } });
+  if (!existing) return prisma.registration.create({ data: input });
+  return prisma.registration.update({
+    where: { id: existing.id },
+    data: {
       participantId: input.participantId,
       participantName: input.participantName,
       email: input.email,
@@ -205,7 +202,6 @@ async function ensureRegistration(input: {
       registrationCode: input.registrationCode,
       paymentState: input.paymentState,
     },
-    create: input,
   });
 }
 

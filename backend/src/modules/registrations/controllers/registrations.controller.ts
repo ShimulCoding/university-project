@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 
+import { sendCsv } from "../../../utils/csv";
 import { getRequestMetadata } from "../../../utils/request-metadata";
 import { registrationsService } from "../services/registrations.service";
 
@@ -12,6 +13,24 @@ export const registrationsController = {
     );
 
     response.status(201).json({ registration });
+  },
+
+  async cancelOwnRegistration(request: Request, response: Response) {
+    const cancelled = await registrationsService.cancelOwnRegistration(
+      request.auth!.user,
+      String(request.params.registrationId),
+      getRequestMetadata(request),
+    );
+    response.status(200).json({ cancelled });
+  },
+
+  async exportEventRegistrations(request: Request, response: Response) {
+    const file = await registrationsService.exportEventRegistrations(
+      request.auth!.user,
+      String(request.params.eventId),
+      getRequestMetadata(request),
+    );
+    sendCsv(response, file);
   },
 
   async listMyRegistrations(request: Request, response: Response) {

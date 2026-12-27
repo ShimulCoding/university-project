@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 
+import { sendCsv } from "../../../utils/csv";
 import { getRequestMetadata } from "../../../utils/request-metadata";
 import { getFinancialRequestKey } from "../../../utils/financial-idempotency";
 import { paymentsService } from "../services/payments.service";
@@ -26,6 +27,14 @@ export const paymentsController = {
     );
 
     response.status(201).json({ paymentProof });
+  },
+
+  async exportEventLedger(request: Request, response: Response) {
+    sendCsv(response, await paymentsService.exportEventLedger(
+      request.auth!.user,
+      String(request.params.eventId),
+      getRequestMetadata(request),
+    ));
   },
 
   async listVerificationQueue(request: Request, response: Response) {

@@ -107,6 +107,20 @@ export async function apiFetchClient<T>(
   }
 }
 
+/** Fetches a file as the signed-in user, renewing an expired session once. */
+export async function fetchFile(path: string): Promise<Blob> {
+  const load = () => fetch(buildApiUrl(path), { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(60_000) });
+  try {
+    let response = await load();
+    if (response.status === 401 && (await recoverClientSession())) response = await load();
+    if (!response.ok) await parseApiResponse(response);
+    return await response.blob();
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError("The file could not be downloaded. Please try again.", 503);
+  }
+}
+
 export function postJson<T>(path: string, body: unknown) {
   return apiFetchClient<T>(path, {
     method: "POST",

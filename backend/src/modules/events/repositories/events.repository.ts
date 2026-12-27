@@ -206,7 +206,7 @@ export const eventsRepository = {
 
   countRegistrations(eventId: string, db: DbClient = prisma) {
     return db.registration.count({
-      where: { eventId },
+      where: { eventId, cancelledAt: null },
     });
   },
 

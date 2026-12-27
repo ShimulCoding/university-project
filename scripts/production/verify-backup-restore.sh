@@ -30,8 +30,7 @@ mkdir "$WORK/offsite"
 chmod 600 "$ENV_FILE"
 
 for target in runtime:mu-backend migrator:mu-migrator; do
-  docker image inspect "${target#*:}:launch" >/dev/null 2>&1 \
-    || docker build -q -f infra/production/backend.Dockerfile --target "${target%%:*}" -t "${target#*:}:launch" . >/dev/null
+  docker build -q -f infra/production/backend.Dockerfile --target "${target%%:*}" -t "${target#*:}:launch" . >/dev/null
 done
 db_healthy() { for _ in $(seq 1 60); do [ "$($COMPOSE ps --format '{{.Health}}' db 2>/dev/null)" = healthy ] && return 0; sleep 1; done; return 1; }
 admin() { $COMPOSE exec -T db psql -X -q -tA -v ON_ERROR_STOP=1 -U mu_admin -d mu -c "$1" 2>&1 | tr -d '\r'; }

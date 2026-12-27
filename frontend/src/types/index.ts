@@ -210,6 +210,7 @@ export type RegistrationRecord = {
   updatedAt: string;
   event: RegistrationEventSummary;
   paymentProofs: RegistrationPaymentProof[];
+  canCancel?: boolean;
 };
 
 export type ComplaintRoutingSummary = {

@@ -2,3 +2,4 @@
 infra/production/** text eol=lf
 scripts/production/** text eol=lf
 *.sh text eol=lf
+.github/** text eol=lf

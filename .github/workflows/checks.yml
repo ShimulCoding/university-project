@@ -1,0 +1,106 @@
+# Runs on every pull request and on main. No secrets, no deployment: only
+# throwaway databases, fake data and read access to the code.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 1 * * 1" # weekly: catches new security advisories without a code change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  CHECKPOINT_DISABLE: "1"
+  PRISMA_HIDE_UPDATE_MESSAGE: "true"
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "24.22.1", cache: npm }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run db:generate
+      - run: npm run build --workspace backend
+      - run: npm run verify:types --workspace backend
+      - run: npm run verify:first-admin-input --workspace backend
+      - run: npm run verify:roster-parser --workspace backend
+      - name: Permission list matches the database schema
+        run: node scripts/scalability/verify-cutover-grant-contracts.mjs
+      - name: Production, backup and audit contracts
+        run: node --test "scripts/*.test.mjs" "scripts/production/*.test.mjs" "infra/production/backup/*.test.mjs"
+      - name: No unreviewed vulnerability in the live app
+        run: node scripts/audit-production.mjs
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "24.22.1", cache: npm }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint --workspace frontend
+      - run: npm run build --workspace frontend
+      - run: npm run verify:framework-security-patch --workspace frontend
+      - run: npm run verify:security-policy --workspace frontend
+      - run: npm run verify:client --workspace frontend
+      - run: npm run verify:pdf --workspace frontend
+      - run: npm run verify:ui --workspace frontend
+
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends age rclone
+      - name: Backend suites on throwaway databases
+        run: bash scripts/production/verify-backend-suites.sh
+      - name: Database permissions survive updates
+        run: bash scripts/production/verify-db-roles.sh
+      - name: Backup and restore failure cases
+        run: bash scripts/production/verify-backup-restore.sh
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VERIFY_BROWSER_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "24.22.1", cache: npm }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run db:generate
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/verify-browser.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: { name: browser-logs, path: .cache/browser-logs, include-hidden-files: true, retention-days: 7 }
+
+  # The complete stack, including the first download of the virus signatures.
+  # Heavier, so it runs on main, weekly and on demand instead of on every push.
+  full-stack:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends age rclone
+      - run: sh scripts/production/smoke-local.sh

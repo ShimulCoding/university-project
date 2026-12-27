@@ -17,7 +17,7 @@ COPY backend/package.json ./backend/package.json
 COPY frontend/package.json ./frontend/package.json
 RUN npm ci --workspace frontend --include-workspace-root=false --include=dev \
       --ignore-scripts --no-fund --audit=false --registry=https://registry.npmjs.org; \
-    test "$(node -p 'require("next/package.json").version')" = 16.5.1
+    test "$(node -p 'require("next/package.json").version')" = 16.5.3
 COPY frontend ./frontend
 RUN cd frontend && node ../node_modules/next/dist/bin/next build; \
     test -s .next/standalone/frontend/server.js; \

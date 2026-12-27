@@ -14,12 +14,12 @@ let checks = 0;
 function check(action) { action(); checks++; }
 // 16.5.1 fixes the 2026-11 advisories (GHSA-pc58-hwjq-p385, GHSA-f3mh-rxg3-f5g2 and five more).
 function fixedNext(version) { return /^16\.(?:5\.(?:[1-9]\d*)|(?:[6-9]|[1-9]\d+)\.\d+)$/.test(version); }
-check(() => assert.equal(manifest.dependencies.next, "16.5.1"));
-check(() => assert.equal(manifest.devDependencies["eslint-config-next"], "16.5.1"));
+check(() => assert.equal(manifest.dependencies.next, "16.5.3"));
+check(() => assert.equal(manifest.devDependencies["eslint-config-next"], "16.5.3"));
 check(() => assert(fixedNext(require("next/package.json").version)));
 for (const version of ["16.4.0", "16.4.1", "16.4.4", "16.5.0", "16.3.9", "16.5.1-canary.0", "^16.5.1"])
   check(() => assert.equal(fixedNext(version), false));
-check(() => assert.equal(lock.packages["node_modules/next"].version, "16.5.1"));
+check(() => assert.equal(lock.packages["node_modules/next"].version, "16.5.3"));
 check(() => assert.equal(require("next/package.json").optionalDependencies.sharp, "^0.35.6"));
 const sharp = require("sharp");
 check(() => assert.equal(sharp.versions.sharp, "0.35.6"));

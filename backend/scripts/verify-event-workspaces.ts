@@ -231,7 +231,7 @@ async function main() {
       const accountsHtml = await (await fetch(`${frontend}/dashboard/users`, { headers: { Cookie: adminCookie } })).text();
       assert(accountsHtml.includes("Platform accounts") && accountsHtml.includes("Create account"), "System account administration did not render");
       const platformHtml = await (await fetch(`${frontend}/dashboard/complaints?search=Scope+platform+complaint&complaintId=${platformComplaint.id}`, { headers: { Cookie: adminCookie } })).text();
-      assert(platformHtml.includes("Scope platform complaint") && platformHtml.includes("Start review") && !platformHtml.includes("Complaint workflow controls are disabled"), "System platform complaint workflow was unavailable");
+      assert(platformHtml.includes("Scope platform complaint") && platformHtml.includes("Message to the student") && !platformHtml.includes("Start review") && !platformHtml.includes("Complaint workflow controls are disabled"), "System platform complaint workflow was unavailable");
       checks += 8;
       if (process.env.VERIFY_BROWSER === "1") {
         const browserStudentId = `B${runId.slice(0, 20)}`;

@@ -37,6 +37,7 @@ function enqueue(message: NotificationEmail) {
 const registrationLink = (registrationId: string) => new URL(`/registrations/${registrationId}`, env.corsOrigins[0]).toString();
 
 type RegistrationSummary = { id: string; registrationCode: string; event: { title: string } };
+type ComplaintSummary = { id: string; reference: string };
 /** A null fee means the organizers have not stated one. */
 type FeeSummary = { registrationFee?: string | null };
 
@@ -74,6 +75,35 @@ export const notificationsService = {
       link: new URL("/my", env.corsOrigins[0]).toString(),
       linkLabel: "Open my page",
     });
+  },
+
+  /** Says only that there is an answer: the text stays on the site, behind the sign-in. */
+  complaintAnswered(to: string, complaint: ComplaintSummary) {
+    if (env.EMAIL_NOTIFICATIONS === "off") return;
+    enqueue({
+      to,
+      subject: `An answer to your complaint ${complaint.reference}`,
+      heading: "There is an answer to your complaint",
+      paragraphs: [`Somebody answered your complaint ${complaint.reference}. Sign in to read the answer and to write back.`],
+      link: new URL(`/complaints/${complaint.id}`, env.corsOrigins[0]).toString(),
+      linkLabel: "Read the answer",
+    });
+  },
+
+  /** Tells reviewers that a complaint is new or was passed to them. No details. */
+  complaintWaiting(recipients: string[], complaint: ComplaintSummary, eventSlug?: string | undefined) {
+    if (env.EMAIL_NOTIFICATIONS === "off") return;
+    const page = eventSlug ? `/dashboard/events/${eventSlug}/complaints` : "/dashboard/complaints";
+    for (const to of recipients) {
+      enqueue({
+        to,
+        subject: `Complaint ${complaint.reference} is waiting for you`,
+        heading: "A complaint is waiting for you",
+        paragraphs: [`Complaint ${complaint.reference} needs an answer. Sign in to read it.`],
+        link: new URL(`${page}?complaintId=${complaint.id}`, env.corsOrigins[0]).toString(),
+        linkLabel: "Open the complaint",
+      });
+    }
   },
 
   paymentReviewed(to: string, registration: RegistrationSummary, accepted: boolean, remark?: string | null) {

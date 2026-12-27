@@ -2,6 +2,14 @@
 
 ## Active Architecture
 
+- 2026-12-27 review of every screen, part 2: complaints are a conversation (on `main`).
+  - **Two-way:** `ComplaintMessage` holds what the student and the reviewer write to each other (`POST /api/complaints/:id/messages`). Solving a complaint needs an answer (`reply`). The student can write back; writing on an answered complaint opens it again. A closed complaint takes no messages.
+  - **Who decides:** the event's Complaint Reviewer, Approver or Event Admin. The System Admin decides complaints without an event, complaints about the event team (`aboutEventTeam`) and the ones handed over (`withSystemAdmin`, set by `escalate` with a note, cleared by `route`). The other side can read but not act. Nobody reviews their own complaint.
+  - **Privacy:** a complaint about the event team is invisible to that team in lists, by direct id and through its documents. The student sees roles, not the reviewers' names or internal notes.
+  - **Emails:** `EMAIL_NOTIFICATIONS` `payments` or `all` also tells the student about an answer and the reviewers about a complaint that waits for them. The message holds a link, never the text.
+  - Reviewers' notes from before this change were internal, so they are not shown to students.
+  - **Verification (local, fake data):** type checks and lint clean; grant contracts pass. Database suites: complaints 46, event workspaces 96, project audit 81, governance closure, sign-up 15, refresh 7, registration authority 4, roster 29, student tools 62 and event operations 37 checks pass. Browser suites (Edge, production build): policy 15, MFA 74, reset 91, public design 298 and event workspaces 1112 checks pass. A student and an Approver wrote to each other in a real browser, on a computer screen and at phone width. No real email was sent and nothing was deployed.
+
 - 2026-12-27 review of every screen as each kind of user, part 1: events, registrations, payments (on `main`). The problem list per user is in `docs/USER_REVIEW.md`.
   - **Event details:** `Event.venue`, `registrationFee` (null = not stated, 0 = free), `paymentInstructions`, `contactInfo`. A fee needs instructions before students can see the event. Instructions are shown only to the event team and registered students, never publicly. The fee is locked once a payment proof exists.
   - **Editing and steps:** the assigned Event Admin or Manager edits details after publication; the System Admin only while it is a draft. Closed registration can be reopened. The seat limit cannot fall below the registered students.

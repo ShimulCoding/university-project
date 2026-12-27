@@ -246,6 +246,15 @@ export type RegistrationRecord = {
   canCancel?: boolean;
 };
 
+/** authorRole is null when the student wrote it. */
+export type ComplaintMessage = {
+  id: string;
+  body: string;
+  createdAt: string;
+  authorRole: AppRole | null;
+  author: ActorSummary | null;
+};
+
 export type ComplaintRoutingSummary = {
   id: string;
   state: ComplaintState;
@@ -270,24 +279,35 @@ export type ComplaintRoutingSummary = {
 
 export type ComplaintRecord = {
   id: string;
+  /** Short number people can say on the phone, such as CMP-1A2B3C4D. */
+  reference: string;
   subject: string;
   description: string;
   state: ComplaintState;
   createdAt: string;
   updatedAt: string;
-  event: {
-    id: string;
-    title: string;
-    slug: string;
-    status: EventStatus;
-  } | null;
+  aboutEventTeam: boolean;
+  withSystemAdmin: boolean;
+  event: EventSummary | null;
+  submittedBy: ActorSummary | null;
   evidence: SupportingDocumentSummary[];
-  submittedBy: {
-    id: string;
-    fullName: string;
-    email: string;
-  } | null;
+  messages: ComplaintMessage[];
   routingHistory: ComplaintRoutingSummary[];
+  /** Only for reviewers: what this person may do now. */
+  review?: { canAct: boolean; passTo: AppRole[] };
+};
+
+export type ComplaintListItem = {
+  id: string;
+  reference: string;
+  subject: string;
+  state: ComplaintState;
+  createdAt: string;
+  updatedAt: string;
+  event: EventSummary | null;
+  messageCount: number;
+  evidenceCount: number;
+  lastMessage: { fromReviewer: boolean; createdAt: string } | null;
 };
 
 export type ApiValidationIssues = {
@@ -480,17 +500,10 @@ export type ApprovalQueueItem = {
       };
 };
 
-export type ComplaintQueueItem = {
-  id: string;
-  subject: string;
-  state: ComplaintState;
-  createdAt: string;
-  updatedAt: string;
-  event: EventSummary | null;
+export type ComplaintQueueItem = ComplaintListItem & {
   submittedBy: ActorSummary | null;
-  evidenceCount: number;
-  lastRouting: ComplaintRoutingSummary | null;
-  isEscalated: boolean;
+  aboutEventTeam: boolean;
+  withSystemAdmin: boolean;
 };
 
 export type ReconciliationBreakdown = {

@@ -84,7 +84,8 @@ function assertDocumentAccess(
   // Resolve which event this document belongs to
   const eventId = resolveDocumentEventId(document);
 
-  if (eventId) {
+  // A complaint about the event's own team is not for that team.
+  if (eventId && !document.complaint?.aboutEventTeam) {
     // Event-scoped check: actor must hold an allowed role for THIS event
     const allowedRoles = documentCategoryRoles[document.category];
     if (hasEventScopedRole(actor, eventId, allowedRoles)) {

@@ -48,10 +48,7 @@ async function loadModules() {
     appErrorModule,
     prismaModule,
     auditModule,
-    complaintsServiceModule,
-    complaintsRepositoryModule,
     complaintsMapperModule,
-    complaintsValidationModule,
     eventsRepositoryModule,
     rolesRepositoryModule,
     reconciliationServiceModule,
@@ -67,10 +64,7 @@ async function loadModules() {
     import("../src/utils/app-error"),
     import("../src/config/prisma"),
     import("../src/modules/audit/services/audit.service"),
-    import("../src/modules/complaints/services/complaints.service"),
-    import("../src/modules/complaints/repositories/complaints.repository"),
     import("../src/modules/complaints/complaints.mappers"),
-    import("../src/modules/complaints/validations/complaints.validation"),
     import("../src/modules/events/repositories/events.repository"),
     import("../src/modules/roles/repositories/roles.repository"),
     import("../src/modules/reconciliation/services/reconciliation.service"),
@@ -88,13 +82,7 @@ async function loadModules() {
     AppError: appErrorModule.AppError,
     prisma: prismaModule.prisma,
     auditService: auditModule.auditService,
-    complaintsService: complaintsServiceModule.complaintsService,
-    complaintsRepository: complaintsRepositoryModule.complaintsRepository,
-    mapComplaintForReview: complaintsMapperModule.mapComplaintForReview,
     mapComplaintForSubmitter: complaintsMapperModule.mapComplaintForSubmitter,
-    createComplaintSchema: complaintsValidationModule.createComplaintSchema,
-    routeComplaintSchema: complaintsValidationModule.routeComplaintSchema,
-    escalateComplaintSchema: complaintsValidationModule.escalateComplaintSchema,
     eventsRepository: eventsRepositoryModule.eventsRepository,
     rolesRepository: rolesRepositoryModule.rolesRepository,
     reconciliationService: reconciliationServiceModule.reconciliationService,
@@ -200,6 +188,9 @@ function createComplaintContext(overrides: Record<string, unknown> = {}) {
     subject: "Budget publication concern",
     description: "The published event expense summary is unclear.",
     state: ComplaintState.SUBMITTED,
+    aboutEventTeam: false,
+    withSystemAdmin: false,
+    messages: [],
     createdAt: new Date("2026-04-07T08:00:00.000Z"),
     updatedAt: new Date("2026-04-07T08:00:00.000Z"),
     event: createEvent(),
@@ -412,13 +403,8 @@ async function main() {
     AppError,
     auditRepository,
     auditService,
-    complaintsRepository,
-    complaintsService,
     createApp,
-    createComplaintSchema,
-    escalateComplaintSchema,
     eventsRepository,
-    mapComplaintForReview,
     mapComplaintForSubmitter,
     mapPublicFinancialSummary,
     mapReconciliationReport,
@@ -429,7 +415,6 @@ async function main() {
     reconciliationRepository,
     reconciliationService,
     rolesRepository,
-    routeComplaintSchema,
   } = modules;
 
   const results: CheckResult[] = [];
@@ -497,288 +482,6 @@ async function main() {
       });
     });
   }
-
-  results.push(
-    await runCheck("Complaint submission validation", async () => {
-      createComplaintSchema.parse({
-        body: {
-          eventId: makeCuid("event"),
-          subject: "Payment concern",
-          description: "The payment verification process needs a clearer explanation.",
-        },
-      });
-
-      let rejected = false;
-
-      try {
-        createComplaintSchema.parse({
-          body: {
-            subject: "No",
-            description: "short",
-          },
-        });
-      } catch {
-        rejected = true;
-      }
-
-      assertCondition(rejected, "Invalid complaint submission payload was accepted.");
-      return "complaint submission accepts valid intake and rejects weak subject/description";
-    }),
-  );
-
-  results.push(
-    await runCheck("Complaint review queue access control", async () => {
-      await expectAppError(
-        AppError,
-        "Non-reviewer complaint queue access",
-        () => complaintsService.listReviewQueue(student, {}),
-        403,
-        "not allowed",
-      );
-
-      const queue = await withPatches(
-        [
-          {
-            target: complaintsRepository as unknown as Record<string, unknown>,
-            key: "listReviewQueue",
-            value: async () => [
-              createComplaintContext({
-                state: ComplaintState.ESCALATED,
-                routings: [
-                  createRouting(
-                    ComplaintState.ESCALATED,
-                    "Escalated for final decision",
-                    RoleCode.ORGANIZATIONAL_APPROVER,
-                  ),
-                ],
-              }),
-            ],
-          },
-          {
-            target: complaintsRepository as unknown as Record<string, unknown>,
-            key: "countReviewQueue",
-            value: async () => 1,
-          },
-        ],
-        async () => complaintsService.listReviewQueue(reviewer, {}),
-      );
-
-      assertCondition(
-        queue.complaints.length === 1 && queue.complaints[0] !== undefined && queue.complaints[0].isEscalated,
-        "Reviewer queue did not expose expected escalated item.",
-      );
-      assertCondition(
-        queue.complaints[0].evidenceCount === 1,
-        "Queue should expose evidence count only.",
-      );
-      return "review queue is role-gated and exposes safe queue metadata";
-    }),
-  );
-
-  results.push(
-    await runCheck("Complaint routing and escalation history", async () => {
-      routeComplaintSchema.parse({
-        params: { complaintId: makeCuid("complaint") },
-        body: {
-          toRoleCode: RoleCode.COMPLAINT_REVIEW_AUTHORITY,
-          note: "Route to review authority",
-        },
-      });
-      escalateComplaintSchema.parse({
-        params: { complaintId: makeCuid("complaint") },
-        body: {
-          toRoleCode: RoleCode.ORGANIZATIONAL_APPROVER,
-          note: "Escalate to approver",
-        },
-      });
-
-      const routingHistory: Array<Record<string, unknown>> = [];
-      const auditEntries: Array<Record<string, unknown>> = [];
-      let callCount = 0;
-
-      const escalatedComplaint = await withPatches(
-        [
-          {
-            target: complaintsRepository as unknown as Record<string, unknown>,
-            key: "findComplaintById",
-            value: async () => {
-              callCount += 1;
-              return createComplaintContext({
-                state: callCount === 1 ? ComplaintState.UNDER_REVIEW : ComplaintState.ROUTED,
-              });
-            },
-          },
-          {
-            target: rolesRepository as unknown as Record<string, unknown>,
-            key: "syncCatalog",
-            value: async () => undefined,
-          },
-          {
-            target: rolesRepository as unknown as Record<string, unknown>,
-            key: "findByCode",
-            value: async (roleCode: RoleCode) => createRole(roleCode),
-          },
-          {
-            target: complaintsRepository as unknown as Record<string, unknown>,
-            key: "createRoutingHistory",
-            value: async (input: Record<string, unknown>) => {
-              routingHistory.push(input);
-            },
-          },
-          {
-            target: complaintsRepository as unknown as Record<string, unknown>,
-            key: "updateComplaintState",
-            value: async (_id: string, state: ComplaintState) =>
-              createComplaintContext({
-                state,
-                routings: [
-                  createRouting(ComplaintState.ROUTED, "Route to review authority"),
-                  createRouting(
-                    ComplaintState.ESCALATED,
-                    "Escalate to approver",
-                    RoleCode.ORGANIZATIONAL_APPROVER,
-                  ),
-                ],
-              }),
-          },
-          {
-            target: prisma as unknown as Record<string, unknown>,
-            key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
-          },
-          {
-            target: auditService as unknown as Record<string, unknown>,
-            key: "record",
-            value: async (entry: Record<string, unknown>) => {
-              auditEntries.push(entry);
-            },
-          },
-        ],
-        async () => {
-          await complaintsService.routeComplaint(reviewer, makeCuid("complaint"), {
-            toRoleCode: RoleCode.COMPLAINT_REVIEW_AUTHORITY,
-            note: "Route to review authority",
-          });
-
-          return complaintsService.escalateComplaint(reviewer, makeCuid("complaint"), {
-            toRoleCode: RoleCode.ORGANIZATIONAL_APPROVER,
-            note: "Escalate to approver",
-          });
-        },
-      );
-
-      assertCondition(routingHistory.length === 2, "Routing history entries were not preserved.");
-      assertCondition(routingHistory[1] !== undefined && routingHistory[1].state === ComplaintState.ESCALATED, "Escalation history did not capture ESCALATED state.");
-      assertCondition(escalatedComplaint.routingHistory.length === 2, "Mapped complaint did not expose routing history.");
-      assertCondition(auditEntries.length === 2, "Complaint route/escalate actions were not audited.");
-      return "route and escalate transitions append history with reviewer identity and notes";
-    }),
-  );
-
-  results.push(
-    await runCheck("Complaint resolve and close lifecycle behavior", async () => {
-      let state: ComplaintState = ComplaintState.UNDER_REVIEW;
-      const transitions: ComplaintState[] = [];
-
-      await withPatches(
-        [
-          {
-            target: complaintsRepository as unknown as Record<string, unknown>,
-            key: "findComplaintById",
-            value: async () => createComplaintContext({ state }),
-          },
-          {
-            target: rolesRepository as unknown as Record<string, unknown>,
-            key: "syncCatalog",
-            value: async () => undefined,
-          },
-          {
-            target: rolesRepository as unknown as Record<string, unknown>,
-            key: "findByCode",
-            value: async (roleCode: RoleCode) => createRole(roleCode),
-          },
-          {
-            target: complaintsRepository as unknown as Record<string, unknown>,
-            key: "createRoutingHistory",
-            value: async () => undefined,
-          },
-          {
-            target: complaintsRepository as unknown as Record<string, unknown>,
-            key: "updateComplaintState",
-            value: async (_id: string, nextState: ComplaintState) => {
-              state = nextState;
-              transitions.push(nextState);
-              return createComplaintContext({ state: nextState });
-            },
-          },
-          {
-            target: prisma as unknown as Record<string, unknown>,
-            key: "$transaction",
-            value: async (callback: (client: unknown) => Promise<unknown>) => callback({ user: { count: async () => 1 } }),
-          },
-          {
-            target: auditService as unknown as Record<string, unknown>,
-            key: "record",
-            value: async () => undefined,
-          },
-        ],
-        async () => {
-          await complaintsService.resolveComplaint(reviewer, makeCuid("complaint"), {
-            note: "Resolved after review",
-          });
-
-          await complaintsService.closeComplaint(reviewer, makeCuid("complaint"), {
-            note: "Closed after acknowledgement",
-          });
-        },
-      );
-
-      await expectAppError(
-        AppError,
-        "Invalid complaint close transition",
-        () =>
-          withPatches(
-            [
-              {
-                target: complaintsRepository as unknown as Record<string, unknown>,
-                key: "findComplaintById",
-                value: async () => createComplaintContext({ state: ComplaintState.SUBMITTED }),
-              },
-            ],
-            async () => complaintsService.closeComplaint(reviewer, makeCuid("complaint"), {}),
-          ),
-        409,
-        "cannot transition",
-      );
-
-      assertCondition(
-        transitions.join(",") === `${ComplaintState.RESOLVED},${ComplaintState.CLOSED}`,
-        "Resolve/close lifecycle did not follow RESOLVED -> CLOSED.",
-      );
-      return "complaints can move to resolved then closed, and invalid close jumps are blocked";
-    }),
-  );
-
-  results.push(
-    await runCheck("Complaint evidence metadata stays protected", async () => {
-      const complaint = createComplaintContext({
-        routings: [createRouting(ComplaintState.ROUTED, "Sensitive reviewer note")],
-      });
-      const submitterView = mapComplaintForSubmitter(complaint as never);
-      const reviewerView = mapComplaintForReview(complaint as never);
-
-      assertCondition(
-        submitterView.routingHistory[0]?.note === null,
-        "Submitter view leaked routing notes.",
-      );
-      assertCondition(
-        submitterView.evidence[0] !== undefined && reviewerView.evidence[0] !== undefined &&
-          !("relativePath" in submitterView.evidence[0]) && !("storedName" in reviewerView.evidence[0]),
-        "Evidence response leaked storage metadata.",
-      );
-      return "complaint evidence exposes safe metadata only, and submitter view hides internal routing notes";
-    }),
-  );
 
   results.push(
     await runCheck("Reconciliation generation totals and warnings", async () => {

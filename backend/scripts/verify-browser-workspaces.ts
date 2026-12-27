@@ -453,8 +453,27 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
     await page
       .getByRole("button", { name: "Submit complaint", exact: true })
       .click();
-    await bodyIncludes(complaintSubject.slice(0, 140));
-    await reviewDesign("/complaints?submitted");
+    await page.waitForURL(/\/complaints\/[^/?]+\?submitted=1$/);
+    await bodyIncludes("Complaint received: CMP-");
+    await reviewDesign("/complaints/submitted");
+    // The student and a reviewer write to each other.
+    const complaintPath = new URL(page.url()).pathname;
+    const studentCookies = await context.cookies();
+    await setSession(context, fixture.approverCookie);
+    await visit(`/dashboard/events/${fixture.eventSlug}/complaints?complaintId=${complaintPath.split("/").at(-1)}`, complaintSubject.slice(0, 140));
+    await page.getByLabel("Message to the student").fill("Browser reviewer answer");
+    await page.getByRole("button", { name: "Send message", exact: true }).click();
+    await bodyIncludes("Your message was sent.");
+    await page.getByText("Pass it to somebody else").click();
+    await reviewDesign("/dashboard/events/complaints?answered");
+    await context.clearCookies();
+    await context.addCookies(studentCookies);
+    await visit(complaintPath, "Browser reviewer answer");
+    await page.getByLabel("Your message").fill("Browser student reply");
+    await page.getByRole("button", { name: "Send message", exact: true }).click();
+    await bodyIncludes("Browser student reply");
+    checks += 3;
+    await visit("/complaints", complaintSubject.slice(0, 140));
     await page
       .getByRole("button", { name: "Sign out", exact: true })
       .first()

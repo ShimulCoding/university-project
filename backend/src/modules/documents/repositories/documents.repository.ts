@@ -33,6 +33,7 @@ export const documentsRepository = {
           select: {
             eventId: true,
             submittedById: true,
+            aboutEventTeam: true,
           },
         },
       },

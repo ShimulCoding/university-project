@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Eye } from "lucide-react";
 
 import type { ComplaintRecord, PublicEvent } from "@/types";
 import { getApiErrorMessage } from "@/lib/api/shared";
 import { postFormData } from "@/lib/api/client";
+import { checkEvidence, evidenceAccept, evidenceLimitMb } from "@/lib/evidence";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -13,77 +15,59 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
-type ComplaintFieldErrors = Partial<Record<"eventId" | "subject" | "description" | "evidence", string>>;
+type FieldErrors = Partial<Record<"subject" | "description" | "evidence", string>>;
+const maxFiles = 15;
 
-export function ComplaintForm({ events }: { events: PublicEvent[] }) {
+export function ComplaintForm({ events, initialEventId = "" }: { events: PublicEvent[]; initialEventId?: string | undefined }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const formRef = useRef<HTMLFormElement | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<ComplaintFieldErrors>({});
+  const [eventId, setEventId] = useState(events.some((event) => event.id === initialEventId) ? initialEventId : "");
+  const [aboutTeam, setAboutTeam] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRoutingPending, startTransition] = useTransition();
   const isBusy = isSubmitting || isRoutingPending;
 
-  const initialEventId = searchParams.get("eventId") ?? "";
-
-  const clearFieldError = (field: keyof ComplaintFieldErrors) => {
+  const clear = (field: keyof FieldErrors) => {
     setErrorMessage(null);
-    setSuccessMessage(null);
-    setFieldErrors((current) => ({
-      ...current,
-      [field]: undefined,
-    }));
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
   };
 
   const handleSubmit = async (submitEvent: React.FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
-
     const formData = new FormData(submitEvent.currentTarget);
-    const selectedEventId = formData.get("eventId")?.toString().trim() ?? "";
-    const subject = formData.get("subject")?.toString().trim() ?? "";
-    const description = formData.get("description")?.toString().trim() ?? "";
-    const nextFieldErrors: ComplaintFieldErrors = {};
-
-    if (subject.length < 3) {
-      nextFieldErrors.subject = "Subject must be at least 3 characters long.";
-    }
-
-    if (description.length < 10) {
-      nextFieldErrors.description = "Description must be at least 10 characters long.";
-    }
-
-    if (Object.keys(nextFieldErrors).length > 0) {
-      setFieldErrors(nextFieldErrors);
-      setErrorMessage("Please correct the highlighted complaint details.");
+    const subject = String(formData.get("subject") ?? "").trim();
+    const description = String(formData.get("description") ?? "").trim();
+    const files = formData.getAll("evidence").filter((file): file is File => file instanceof File && file.size > 0);
+    const evidence = checkEvidence(files, maxFiles);
+    const errors: FieldErrors = {
+      ...(subject.length < 3 ? { subject: "Write at least 3 characters." } : {}),
+      ...(description.length < 10 ? { description: "Write at least 10 characters, so the reviewer understands what happened." } : {}),
+      ...(evidence ? { evidence } : {}),
+    };
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setErrorMessage("Please correct the marked fields.");
       return;
     }
 
-    if (!selectedEventId) {
-      formData.delete("eventId");
-    } else {
-      formData.set("eventId", selectedEventId);
-    }
-
+    const body = new FormData();
+    if (eventId) body.set("eventId", eventId);
+    if (eventId && aboutTeam) body.set("aboutEventTeam", "true");
+    body.set("subject", subject);
+    body.set("description", description);
+    for (const file of files) body.append("evidence", file);
     try {
       setIsSubmitting(true);
       setErrorMessage(null);
-      setSuccessMessage(null);
-      setFieldErrors({});
-      formData.set("subject", subject);
-      formData.set("description", description);
-      const response = await postFormData<{ complaint: ComplaintRecord }>("/complaints", formData);
-
-      formRef.current?.reset();
-      setSuccessMessage("Complaint received. Opening your tracking page...");
-      setIsSubmitting(false);
+      const { complaint } = await postFormData<{ complaint: ComplaintRecord }>("/complaints", body);
       startTransition(() => {
-        router.push(`/complaints?submittedComplaintId=${response.complaint.id}`);
+        router.push(`/complaints/${complaint.id}?submitted=1`);
         router.refresh();
       });
     } catch (error) {
-      setErrorMessage(getApiErrorMessage(error, "Unable to submit the complaint."));
+      setErrorMessage(getApiErrorMessage(error, "Your complaint could not be sent. Nothing was saved, so please try again."));
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -92,94 +76,63 @@ export function ComplaintForm({ events }: { events: PublicEvent[] }) {
     <Card>
       <CardHeader>
         <CardTitle className="text-2xl">Submit a complaint</CardTitle>
-        <CardDescription>
-          Complaints stay private, evidence stays protected, and the routing history is
-          preserved internally after submission.
-        </CardDescription>
+        <CardDescription>You get a reference number, and the answer appears on this site under My complaints.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form ref={formRef} className="grid gap-5" onSubmit={handleSubmit}>
-          <Field
-            label="Related event"
-            description="Optional. Choose an event if your complaint is tied to a specific activity."
-            error={fieldErrors.eventId}
-          >
+        <form className="grid gap-5" onSubmit={handleSubmit}>
+          <Field label="What is it about?" description="Choose the event if it happened at one.">
             <Select
               name="eventId"
-              defaultValue={initialEventId}
-              onChange={() => clearFieldError("eventId")}
-              aria-invalid={Boolean(fieldErrors.eventId)}
-              options={[
-                { value: "", label: "No specific event selected" },
-                ...events.map((event) => ({
-                  value: event.id,
-                  label: event.title,
-                })),
-              ]}
+              value={eventId}
+              onChange={(event) => {
+                setEventId(event.target.value);
+                setErrorMessage(null);
+              }}
+              options={[{ value: "", label: "Something else, not one event" }, ...events.map((event) => ({ value: event.id, label: event.title }))]}
             />
           </Field>
-          <Field
-            label="Subject"
-            description="Keep the title concise and specific."
-            error={fieldErrors.subject}
-          >
-            <Input
-              name="subject"
-              placeholder="Summarize the issue"
-              minLength={3}
-              maxLength={200}
-              onChange={() => clearFieldError("subject")}
-              aria-invalid={Boolean(fieldErrors.subject)}
-              required
-            />
+          {eventId ? (
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border bg-panel p-4 text-sm leading-6">
+              <input
+                type="checkbox"
+                name="aboutEventTeam"
+                checked={aboutTeam}
+                onChange={(event) => setAboutTeam(event.target.checked)}
+                className="focus-ring mt-1 h-4 w-4 shrink-0 accent-current"
+              />
+              <span>
+                <span className="font-medium">My complaint is about somebody in this event&apos;s team</span>
+                <span className="block text-muted-foreground">The team will not see it. It goes straight to the System Admin.</span>
+              </span>
+            </label>
+          ) : null}
+          <p role="status" className="flex items-start gap-3 rounded-xl border border-primary/15 bg-primary/5 p-4 text-sm leading-6">
+            <Eye className="mt-1 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              <span className="font-medium">Who can read it: </span>
+              {!eventId || aboutTeam
+                ? "only you and the System Admin."
+                : "you, this event's Event Admin, Approver and Complaint Reviewer, and the System Admin. They see your name."}
+            </span>
+          </p>
+          <Field label="Subject" description="One line, for example: Refund not received." error={fieldErrors.subject}>
+            <Input name="subject" minLength={3} maxLength={200} onChange={() => clear("subject")} required />
+          </Field>
+          <Field label="What happened?" description="When and where it happened, who was involved, and what you would like us to do." error={fieldErrors.description}>
+            <Textarea name="description" rows={7} minLength={10} maxLength={5000} onChange={() => clear("description")} required />
           </Field>
           <Field
-            label="Description"
-            description="Explain what happened, why it matters, and any details the reviewer should consider."
-            error={fieldErrors.description}
-          >
-            <Textarea
-              name="description"
-              rows={6}
-              placeholder="Describe the issue clearly and factually."
-              minLength={10}
-              maxLength={5000}
-              onChange={() => clearFieldError("description")}
-              aria-invalid={Boolean(fieldErrors.description)}
-              required
-            />
-          </Field>
-          <Field
-            label="Evidence file"
-            description="Optional. Supported files are handled privately and not exposed in public pages."
+            label="Photos or documents"
+            description={`Optional. JPG, PNG or PDF, up to ${maxFiles} files of ${evidenceLimitMb} MB each. You can add more later.`}
             error={fieldErrors.evidence}
           >
-            <Input
-              name="evidence"
-              type="file"
-              accept="image/jpeg,image/png,application/pdf"
-              multiple
-              onChange={() => clearFieldError("evidence")}
-              aria-invalid={Boolean(fieldErrors.evidence)}
-            />
+            <Input name="evidence" type="file" accept={evidenceAccept} multiple onChange={() => clear("evidence")} />
           </Field>
           {errorMessage ? (
-            <div role="alert" className="rounded-[1rem] border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-              {errorMessage}
-            </div>
+            <div role="alert" className="rounded-[1rem] border border-destructive/15 bg-destructive/5 px-4 py-3 text-sm text-destructive">{errorMessage}</div>
           ) : null}
-          {successMessage ? (
-            <div role="status" className="rounded-[1rem] border border-success/15 bg-success-muted px-4 py-3 text-sm text-success">
-              {successMessage}
-            </div>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={isBusy}>
-              {isBusy ? "Submitting complaint..." : "Submit complaint"}
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              Complaint evidence and routing notes remain protected after submission.
-            </span>
+          <div>
+            <Button type="submit" disabled={isBusy}>{isBusy ? "Sending…" : "Submit complaint"}</Button>
           </div>
         </form>
       </CardContent>

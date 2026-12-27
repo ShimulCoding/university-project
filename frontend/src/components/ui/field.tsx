@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 type FieldProps = {
   label: string;
-  description?: string;
+  description?: string | undefined;
   error?: string | null | undefined;
   className?: string;
   children: React.ReactNode;

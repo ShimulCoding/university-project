@@ -1,86 +1,56 @@
-import { AlertTriangle, FileWarning } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 
 import { apiOptions } from "@/lib/api/list";
-import type { PublicEvent } from "@/types";
-import { getCurrentUser, listMyComplaints } from "@/lib/api/student";
 import { ApiError } from "@/lib/api/shared";
-import { ComplaintForm } from "@/components/student/complaint-form";
-import { ComplaintUpdateSummary } from "@/components/student/complaint-update-summary";
-import { StudentAccessPanel } from "@/components/student/student-access-panel";
-import { StudentSessionCard } from "@/components/student/student-session-card";
+import { getCurrentUser, listMyComplaints } from "@/lib/api/student";
+import type { PublicEvent } from "@/types";
 import { PublicPageShell } from "@/components/shell/public-page-shell";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ComplaintForm } from "@/components/student/complaint-form";
+import { StudentAccessPanel } from "@/components/student/student-access-panel";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatePanel } from "@/components/ui/state-panel";
 
+export const metadata = { title: "Submit a complaint" };
 export const dynamic = "force-dynamic";
 
-export default async function ComplaintSubmissionPage() {
+const steps = [
+  "You send it and get a reference number.",
+  "A reviewer reads it and answers here. You can write back as often as you need.",
+  "When it is solved, it is closed. You can always read it again.",
+];
+
+export default async function ComplaintSubmissionPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   try {
-    const [user, events] = await Promise.all([getCurrentUser(), apiOptions<PublicEvent>("/events", "events")]);
-    const complaints = user ? await listMyComplaints() : [];
+    const [params, user] = await Promise.all([searchParams, getCurrentUser()]);
+    const [events, complaints] = user ? await Promise.all([apiOptions<PublicEvent>("/events", "events"), listMyComplaints()]) : [[], null];
 
     return (
       <PublicPageShell>
         <main id="main-content" tabIndex={-1} className="section-shell py-12 sm:py-16">
-          <PageHeader
-            eyebrow="Complaint submission"
-            title="Submit a private complaint"
-            description="Tell us what happened and attach any supporting evidence. Your complaint is private and visible to authorized review personnel."
-          />
-
-          {user && complaints.length > 0 ? (
-            <details className="mt-6 rounded-2xl border border-border bg-panel p-5">
-              <summary className="focus-ring cursor-pointer rounded-lg text-sm font-semibold">Review your previous complaints ({complaints.length} on this page)</summary>
-              <div className="mt-5">
-              <ComplaintUpdateSummary complaints={complaints} />
-              </div>
-            </details>
-          ) : null}
-
-          <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_360px]">
-            <div className="space-y-6">
-              {!user ? (
-                <StudentAccessPanel
-                  title="Sign in to submit a complaint"
-                  description="Complaint submission requires a private session because evidence, routing history, and complaint details are protected."
-                />
-              ) : (
-                <ComplaintForm events={events} />
-              )}
-            </div>
-
-            <div className="space-y-6">
-              {user ? (
-                <StudentSessionCard user={user} />
-              ) : (
-                <Card tone="muted">
-                  <CardHeader>
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/10 bg-primary/5 text-primary">
-                      <FileWarning className="h-5 w-5" />
-                    </div>
-                    <CardTitle className="mt-4 text-xl">Protected complaint workflow</CardTitle>
-                    <CardDescription>
-                      Complaint submission is not public. Routing history and attached evidence remain protected after you submit.
-                    </CardDescription>
-                  </CardHeader>
-                </Card>
-              )}
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-xl">What stays private</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3 pt-0">
-                  <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
-                    Complaint subject, description, evidence metadata, and routing history.
-                  </div>
-                  <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-4 text-sm leading-6 text-muted-foreground">
-                    Reviewer-side actions such as routing, escalation, and closure notes.
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+          <PageHeader title="Report a problem" description="Tell us what went wrong. It stays private between you and the people who review it." />
+          <div className="mt-8 grid items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_360px]">
+            {user ? (
+              <ComplaintForm events={events} initialEventId={typeof params.eventId === "string" ? params.eventId : undefined} />
+            ) : (
+              <StudentAccessPanel title="Sign in to submit a complaint" description="We need to know whom to answer. Nobody else sees that you wrote." />
+            )}
+            <Card tone="muted">
+              <CardHeader>
+                <CardTitle className="text-xl">What happens next</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-0 text-sm leading-6 text-muted-foreground">
+                <ol className="list-decimal space-y-2 pl-5">
+                  {steps.map((step) => <li key={step}>{step}</li>)}
+                </ol>
+                {complaints?.length ? (
+                  <Link href="/complaints" className="focus-ring inline-block rounded font-medium text-success hover:underline">
+                    My earlier complaints ({complaints.pagination.totalItems})
+                  </Link>
+                ) : null}
+              </CardContent>
+            </Card>
           </div>
         </main>
       </PublicPageShell>
@@ -89,23 +59,7 @@ export default async function ComplaintSubmissionPage() {
     return (
       <PublicPageShell>
         <main id="main-content" tabIndex={-1} className="section-shell py-12 sm:py-16">
-          <PageHeader
-            eyebrow="Complaint submission"
-            title="Complaint submission is temporarily unavailable"
-            description="We could not prepare the complaint form. Please try again shortly."
-          />
-          <div className="mt-10">
-            <StatePanel
-              icon={AlertTriangle}
-              tone="error"
-              title="Complaint submission could not be loaded"
-              description={
-                error instanceof ApiError
-                  ? error.message
-                  : "An unexpected error prevented the complaint form from loading."
-              }
-            />
-          </div>
+          <StatePanel icon={AlertTriangle} tone="error" title="The complaint form could not be loaded" description={error instanceof ApiError ? error.message : "Please try again in a moment."} />
         </main>
       </PublicPageShell>
     );

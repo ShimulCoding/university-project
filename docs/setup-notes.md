@@ -53,7 +53,7 @@ Copy:
 | `SMTP_HOST`, `SMTP_FROM` | Yes for production recovery | Real email transport host and sender |
 | `SMTP_PORT`, `SMTP_SECURE` | For SMTP | Default 587 requires verified STARTTLS; 465 defaults to implicit TLS. Other ports must use verified TLS too. |
 | `SMTP_USER`, `SMTP_PASS` | For authenticated SMTP | Transport credentials |
-| `EMAIL_NOTIFICATIONS` | No | Courtesy emails to students: `off` (default), `payments`, or `all` (also one per registration) |
+| `EMAIL_NOTIFICATIONS` | No | Courtesy emails: `off` (default), `payments` (payment decisions and complaint answers; also tells reviewers that a complaint waits), or `all` (also one per registration) |
 
 Environment files do not overwrite values already supplied by the shell or deployment. Relative `UPLOADS_ROOT` resolves from the backend directory in both source and compiled runtime. SMTP is used when configured in development; otherwise development can use Ethereal. Mail errors do not reveal matching recovery details. Connection/greeting timeouts are 5 seconds and socket timeout is 10 seconds; real delivery is an integration check separate from local privacy tests.
 

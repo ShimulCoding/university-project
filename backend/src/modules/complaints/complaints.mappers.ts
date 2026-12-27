@@ -1,168 +1,131 @@
-import { ComplaintState, Prisma } from "@prisma/client";
+import { Prisma, type RoleCode } from "@prisma/client";
 
-const actorSummarySelect = Prisma.validator<Prisma.UserSelect>()({
-  id: true,
-  fullName: true,
-  email: true,
-});
-
-const roleSummarySelect = Prisma.validator<Prisma.RoleSelect>()({
-  id: true,
-  code: true,
-  name: true,
-});
-
-const safeEvidenceSelect = Prisma.validator<Prisma.SupportingDocumentSelect>()({
-  id: true,
-  category: true,
-  originalName: true,
-  mimeType: true,
-  sizeBytes: true,
-  createdAt: true,
-});
+const actorSummarySelect = Prisma.validator<Prisma.UserSelect>()({ id: true, fullName: true, email: true });
+const roleSummarySelect = Prisma.validator<Prisma.RoleSelect>()({ id: true, code: true, name: true });
+const eventSummarySelect = Prisma.validator<Prisma.EventSelect>()({ id: true, title: true, slug: true, status: true });
 
 export const complaintDetailInclude = Prisma.validator<Prisma.ComplaintInclude>()({
-  event: {
-    select: {
-      id: true,
-      title: true,
-      slug: true,
-      status: true,
-    },
-  },
-  submittedBy: {
-    select: actorSummarySelect,
-  },
+  event: { select: eventSummarySelect },
+  submittedBy: { select: actorSummarySelect },
   documents: {
-    select: safeEvidenceSelect,
+    select: { id: true, category: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
   },
+  messages: { include: { author: { select: actorSummarySelect } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
   routings: {
-    include: {
-      fromRole: {
-        select: roleSummarySelect,
-      },
-      toRole: {
-        select: roleSummarySelect,
-      },
-      routedBy: {
-        select: actorSummarySelect,
-      },
-    },
-    orderBy: {
-      createdAt: "asc",
-    },
+    include: { fromRole: { select: roleSummarySelect }, toRole: { select: roleSummarySelect }, routedBy: { select: actorSummarySelect } },
+    orderBy: { createdAt: "asc" },
   },
 });
 
-export type ComplaintWithContext = Prisma.ComplaintGetPayload<{
-  include: typeof complaintDetailInclude;
-}>;
+/** Lists need only who spoke last, never the whole conversation. */
+export const complaintListInclude = Prisma.validator<Prisma.ComplaintInclude>()({
+  event: { select: eventSummarySelect },
+  submittedBy: { select: actorSummarySelect },
+  messages: { select: { authorRole: true, createdAt: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1 },
+  _count: { select: { documents: true, messages: true } },
+});
 
-function mapEventSummary(event: ComplaintWithContext["event"]) {
-  return event
-    ? {
-        id: event.id,
-        title: event.title,
-        slug: event.slug,
-        status: event.status,
-      }
-    : null;
-}
+export type ComplaintWithContext = Prisma.ComplaintGetPayload<{ include: typeof complaintDetailInclude }>;
+export type ComplaintListRow = Prisma.ComplaintGetPayload<{ include: typeof complaintListInclude }>;
 
-function mapSubmitterSummary(submittedBy: ComplaintWithContext["submittedBy"]) {
-  return submittedBy
-    ? {
-        id: submittedBy.id,
-        fullName: submittedBy.fullName,
-        email: submittedBy.email,
-      }
-    : null;
-}
+/** Short enough to say on the phone. The same everywhere, and searchable. */
+export const complaintReference = (complaintId: string) => `CMP-${complaintId.slice(-8).toUpperCase()}`;
 
-function mapEvidence(document: ComplaintWithContext["documents"][number]) {
-  return {
-    id: document.id,
-    category: document.category,
-    originalName: document.originalName,
-    mimeType: document.mimeType,
-    sizeBytes: Number(document.sizeBytes),
-    createdAt: document.createdAt,
-    viewPath: `/documents/${document.id}/open`,
-  };
-}
-
-function mapRoutingSummary(routing: ComplaintWithContext["routings"][number], includeNote: boolean) {
-  return {
-    id: routing.id,
-    state: routing.state,
-    createdAt: routing.createdAt,
-    note: includeNote ? routing.note ?? null : null,
-    fromRole: routing.fromRole
-      ? {
-          id: routing.fromRole.id,
-          code: routing.fromRole.code,
-          name: routing.fromRole.name,
-        }
-      : null,
-    toRole: routing.toRole
-      ? {
-          id: routing.toRole.id,
-          code: routing.toRole.code,
-          name: routing.toRole.name,
-        }
-      : null,
-    routedBy: routing.routedBy
-      ? {
-          id: routing.routedBy.id,
-          fullName: routing.routedBy.fullName,
-          email: routing.routedBy.email,
-        }
-      : null,
-  };
-}
-
-function buildSharedComplaintShape(complaint: ComplaintWithContext) {
+function mapListRow(complaint: ComplaintListRow) {
+  const last = complaint.messages[0];
   return {
     id: complaint.id,
+    reference: complaintReference(complaint.id),
+    subject: complaint.subject,
+    state: complaint.state,
+    createdAt: complaint.createdAt,
+    updatedAt: complaint.updatedAt,
+    event: complaint.event,
+    messageCount: complaint._count.messages,
+    evidenceCount: complaint._count.documents,
+    /** Who wrote last. Null: nobody has answered yet. */
+    lastMessage: last ? { fromReviewer: last.authorRole !== null, createdAt: last.createdAt } : null,
+  };
+}
+
+export const mapComplaintForSubmitterList = mapListRow;
+
+export function mapComplaintQueueItem(complaint: ComplaintListRow) {
+  return {
+    ...mapListRow(complaint),
+    submittedBy: complaint.submittedBy,
+    aboutEventTeam: complaint.aboutEventTeam,
+    withSystemAdmin: complaint.withSystemAdmin,
+  };
+}
+
+function mapShared(complaint: ComplaintWithContext) {
+  return {
+    id: complaint.id,
+    reference: complaintReference(complaint.id),
     subject: complaint.subject,
     description: complaint.description,
     state: complaint.state,
     createdAt: complaint.createdAt,
     updatedAt: complaint.updatedAt,
-    event: mapEventSummary(complaint.event),
-    evidence: complaint.documents.map(mapEvidence),
+    aboutEventTeam: complaint.aboutEventTeam,
+    withSystemAdmin: complaint.withSystemAdmin,
+    event: complaint.event,
+    submittedBy: complaint.submittedBy,
+    evidence: complaint.documents.map((document) => ({
+      ...document,
+      sizeBytes: Number(document.sizeBytes),
+      viewPath: `/documents/${document.id}/open`,
+    })),
   };
 }
 
+/**
+ * The submitter reads every reply and every step, but not the internal notes
+ * and not which colleague handled it: a role is enough to answer for the team.
+ */
 export function mapComplaintForSubmitter(complaint: ComplaintWithContext) {
   return {
-    ...buildSharedComplaintShape(complaint),
-    submittedBy: mapSubmitterSummary(complaint.submittedBy),
-    routingHistory: complaint.routings.map((routing) => mapRoutingSummary(routing, false)),
+    ...mapShared(complaint),
+    messages: complaint.messages.map((message) => ({
+      id: message.id,
+      body: message.body,
+      createdAt: message.createdAt,
+      authorRole: message.authorRole,
+      author: message.authorRole === null ? message.author : null,
+    })),
+    routingHistory: complaint.routings.map((routing) => ({
+      id: routing.id,
+      state: routing.state,
+      createdAt: routing.createdAt,
+      note: null,
+      fromRole: null,
+      toRole: routing.toRole,
+      routedBy: null,
+    })),
   };
 }
 
-export function mapComplaintForReview(complaint: ComplaintWithContext) {
+export function mapComplaintForReview(complaint: ComplaintWithContext, review: { canAct: boolean; passTo: RoleCode[] }) {
   return {
-    ...buildSharedComplaintShape(complaint),
-    submittedBy: mapSubmitterSummary(complaint.submittedBy),
-    routingHistory: complaint.routings.map((routing) => mapRoutingSummary(routing, true)),
-  };
-}
-
-export function mapComplaintQueueItem(complaint: ComplaintWithContext) {
-  const lastRouting = complaint.routings.at(-1);
-
-  return {
-    id: complaint.id,
-    subject: complaint.subject,
-    state: complaint.state,
-    createdAt: complaint.createdAt,
-    updatedAt: complaint.updatedAt,
-    event: mapEventSummary(complaint.event),
-    submittedBy: mapSubmitterSummary(complaint.submittedBy),
-    evidenceCount: complaint.documents.length,
-    lastRouting: lastRouting ? mapRoutingSummary(lastRouting, true) : null,
-    isEscalated: complaint.state === ComplaintState.ESCALATED,
+    ...mapShared(complaint),
+    messages: complaint.messages.map((message) => ({
+      id: message.id,
+      body: message.body,
+      createdAt: message.createdAt,
+      authorRole: message.authorRole,
+      author: message.author,
+    })),
+    routingHistory: complaint.routings.map((routing) => ({
+      id: routing.id,
+      state: routing.state,
+      createdAt: routing.createdAt,
+      note: routing.note,
+      fromRole: routing.fromRole,
+      toRole: routing.toRole,
+      routedBy: routing.routedBy,
+    })),
+    review,
   };
 }

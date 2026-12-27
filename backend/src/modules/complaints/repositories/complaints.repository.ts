@@ -1,28 +1,19 @@
-import { ComplaintState, Prisma, type DocumentCategory } from "@prisma/client";
+import { ComplaintState, Prisma, type DocumentCategory, type RoleCode } from "@prisma/client";
 
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
 import type { PaginationOptions } from "../../../utils/pagination";
-import { complaintDetailInclude } from "../complaints.mappers";
-import type { ComplaintQueueFilters } from "../types/complaints.types";
+import { complaintDetailInclude, complaintListInclude } from "../complaints.mappers";
+import type { ComplaintQueueFilters, ComplaintStateFilter } from "../types/complaints.types";
 
-type CreateComplaintData = {
-  subject: string;
-  description: string;
-  submittedById: string;
-  eventId?: string | undefined;
-};
+export const openComplaintStates: ComplaintState[] = [
+  ComplaintState.SUBMITTED,
+  ComplaintState.UNDER_REVIEW,
+  ComplaintState.ROUTED,
+  ComplaintState.ESCALATED,
+];
 
-type CreateComplaintRoutingData = {
-  complaintId: string;
-  state: ComplaintState;
-  fromRoleId?: string | undefined;
-  toRoleId?: string | undefined;
-  routedById?: string | undefined;
-  note?: string | undefined;
-};
-
-type CreateSupportingDocumentData = {
+type SupportingDocumentData = {
   category: DocumentCategory;
   originalName: string;
   mimeType: string;
@@ -33,226 +24,115 @@ type CreateSupportingDocumentData = {
   complaintId: string;
 };
 
-const defaultReviewStates = [
-  ComplaintState.SUBMITTED,
-  ComplaintState.UNDER_REVIEW,
-  ComplaintState.ROUTED,
-  ComplaintState.ESCALATED,
-] as const;
-
-function buildQueueWhere(filters: ComplaintQueueFilters): Prisma.ComplaintWhereInput {
-  const where: Prisma.ComplaintWhereInput = {
-    state: filters.state
-      ? filters.state
-      : {
-          in: [...defaultReviewStates],
-        },
-  };
-
-  if (filters.eventId) {
-    where.eventId = filters.eventId;
-  } else if (filters.eventIds) {
-    where.eventId = {
-      in: filters.eventIds,
-    };
-  }
-
-  const trimmedSearch = filters.search?.trim();
-
-  if (trimmedSearch) {
-    where.OR = [
-      {
-        subject: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
-      },
-      {
-        description: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
-      },
-      {
-        event: {
-          title: {
-            contains: trimmedSearch,
-            mode: "insensitive",
-          },
-        },
-      },
-      {
-        submittedBy: {
-          fullName: {
-            contains: trimmedSearch,
-            mode: "insensitive",
-          },
-        },
-      },
-      {
-        submittedBy: {
-          email: {
-            contains: trimmedSearch,
-            mode: "insensitive",
-          },
-        },
-      },
-    ];
-  }
-
-  return where;
+function stateFilter(state: ComplaintStateFilter): Prisma.ComplaintWhereInput {
+  if (state === "ALL") return {};
+  return { state: state === "OPEN" ? { in: openComplaintStates } : state };
 }
 
-function buildSubmitterWhere(
-  submittedById: string,
-  filters: ComplaintQueueFilters,
-): Prisma.ComplaintWhereInput {
-  const where: Prisma.ComplaintWhereInput = {
+function searchFilter(search: string | undefined, includeSubmitter: boolean): Prisma.ComplaintWhereInput {
+  const text = search?.trim();
+  if (!text) return {};
+  const contains = { contains: text, mode: "insensitive" as const };
+  // CMP-1A2B3C4D is the end of the stored id.
+  const reference = /^(?:CMP-?)?([a-z0-9]{8})$/i.exec(text)?.[1];
+  return {
+    OR: [
+      { subject: contains },
+      { description: contains },
+      { event: { title: contains } },
+      ...(reference ? [{ id: { endsWith: reference.toLowerCase() } }] : []),
+      ...(includeSubmitter ? [{ submittedBy: { fullName: contains } }, { submittedBy: { email: contains } }] : []),
+    ],
+  };
+}
+
+function buildSubmitterWhere(submittedById: string, filters: ComplaintQueueFilters): Prisma.ComplaintWhereInput {
+  return {
     submittedById,
+    ...(filters.eventId ? { eventId: filters.eventId } : {}),
+    ...stateFilter(filters.state ?? "ALL"),
+    ...searchFilter(filters.search, false),
   };
-
-  if (filters.eventId) {
-    where.eventId = filters.eventId;
-  } else if (filters.eventIds) {
-    where.eventId = {
-      in: filters.eventIds,
-    };
-  }
-
-  if (filters.state) {
-    where.state = filters.state;
-  }
-
-  const trimmedSearch = filters.search?.trim();
-
-  if (trimmedSearch) {
-    where.OR = [
-      {
-        subject: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
-      },
-      {
-        description: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
-      },
-      {
-        event: {
-          title: {
-            contains: trimmedSearch,
-            mode: "insensitive",
-          },
-        },
-      },
-    ];
-  }
-
-  return where;
 }
+
+/** `eventTeam`: the reader belongs to the event, so complaints about that team stay invisible. */
+function buildQueueWhere(filters: ComplaintQueueFilters, eventTeam: boolean): Prisma.ComplaintWhereInput {
+  return {
+    ...(filters.eventId ? { eventId: filters.eventId } : filters.eventIds ? { eventId: { in: filters.eventIds } } : {}),
+    ...(eventTeam ? { aboutEventTeam: false } : {}),
+    ...stateFilter(filters.state ?? "OPEN"),
+    ...searchFilter(filters.search, true),
+  };
+}
+
+const latestFirst = [{ updatedAt: "desc" }, { id: "desc" }] satisfies Prisma.ComplaintOrderByWithRelationInput[];
 
 export const complaintsRepository = {
   findComplaintById(complaintId: string, db: DbClient = prisma) {
-    return db.complaint.findUnique({
-      where: { id: complaintId },
-      include: complaintDetailInclude,
-    });
+    return db.complaint.findUnique({ where: { id: complaintId }, include: complaintDetailInclude });
   },
 
-  listComplaintsBySubmitter(
-    submittedById: string,
-    filters: ComplaintQueueFilters,
-    pagination?: PaginationOptions,
-    db: DbClient = prisma,
-  ) {
+  listComplaintsBySubmitter(submittedById: string, filters: ComplaintQueueFilters, pagination: PaginationOptions, db: DbClient = prisma) {
     return db.complaint.findMany({
       where: buildSubmitterWhere(submittedById, filters),
-      include: complaintDetailInclude,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      ...(pagination ? { skip: pagination.skip, take: pagination.take } : {}),
+      include: complaintListInclude,
+      orderBy: latestFirst,
+      skip: pagination.skip,
+      take: pagination.take,
     });
   },
 
-  countComplaintsBySubmitter(
-    submittedById: string,
-    filters: ComplaintQueueFilters,
-    db: DbClient = prisma,
-  ) {
-    return db.complaint.count({
-      where: buildSubmitterWhere(submittedById, filters),
-    });
+  countComplaintsBySubmitter(submittedById: string, filters: ComplaintQueueFilters, db: DbClient = prisma) {
+    return db.complaint.count({ where: buildSubmitterWhere(submittedById, filters) });
   },
 
-  listReviewQueue(
-    filters: ComplaintQueueFilters,
-    pagination?: PaginationOptions,
-    db: DbClient = prisma,
-  ) {
+  listReviewQueue(filters: ComplaintQueueFilters, eventTeam: boolean, pagination: PaginationOptions, db: DbClient = prisma) {
     return db.complaint.findMany({
-      where: buildQueueWhere(filters),
-      include: complaintDetailInclude,
-      orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-      ...(pagination ? { skip: pagination.skip, take: pagination.take } : {}),
+      where: buildQueueWhere(filters, eventTeam),
+      include: complaintListInclude,
+      orderBy: latestFirst,
+      skip: pagination.skip,
+      take: pagination.take,
     });
   },
 
-  countReviewQueue(filters: ComplaintQueueFilters, db: DbClient = prisma) {
-    return db.complaint.count({
-      where: buildQueueWhere(filters),
+  countReviewQueue(filters: ComplaintQueueFilters, eventTeam: boolean, db: DbClient = prisma) {
+    return db.complaint.count({ where: buildQueueWhere(filters, eventTeam) });
+  },
+
+  createComplaint(data: Prisma.ComplaintUncheckedCreateInput, db: DbClient = prisma) {
+    return db.complaint.create({ data, select: { id: true } });
+  },
+
+  /** Also moves the complaint to the top of the queue through updatedAt. */
+  updateComplaint(complaintId: string, data: { state?: ComplaintState; withSystemAdmin?: boolean }, db: DbClient = prisma) {
+    return db.complaint.update({ where: { id: complaintId }, data: { ...data, updatedAt: new Date() }, select: { id: true } });
+  },
+
+  createMessage(data: { complaintId: string; authorId: string; authorRole: RoleCode | null; body: string }, db: DbClient = prisma) {
+    return db.complaintMessage.create({ data, select: { id: true } });
+  },
+
+  createRoutingHistory(data: Prisma.ComplaintRoutingUncheckedCreateInput, db: DbClient = prisma) {
+    return db.complaintRouting.create({ data, select: { id: true } });
+  },
+
+  createSupportingDocuments(data: SupportingDocumentData[], db: DbClient = prisma) {
+    return db.supportingDocument.createMany({ data });
+  },
+
+  /** Event roles somebody active holds right now, with their addresses. */
+  listEventReviewers(eventId: string, roles: RoleCode[], db: DbClient = prisma) {
+    return db.eventTeamMember.findMany({
+      where: { eventId, roleCode: { in: roles }, revokedAt: null, user: { status: "ACTIVE" } },
+      select: { roleCode: true, userId: true, user: { select: { email: true } } },
     });
   },
 
-  createComplaint(data: CreateComplaintData, db: DbClient = prisma) {
-    return db.complaint.create({
-      data: {
-        subject: data.subject.trim(),
-        description: data.description.trim(),
-        submittedById: data.submittedById,
-        ...(data.eventId ? { eventId: data.eventId } : {}),
-      },
-      include: complaintDetailInclude,
-    });
-  },
-
-  updateComplaintState(
-    complaintId: string,
-    state: ComplaintState,
-    db: DbClient = prisma,
-  ) {
-    return db.complaint.update({
-      where: { id: complaintId },
-      data: { state },
-      include: complaintDetailInclude,
-    });
-  },
-
-  createRoutingHistory(data: CreateComplaintRoutingData, db: DbClient = prisma) {
-    return db.complaintRouting.create({
-      data: {
-        complaintId: data.complaintId,
-        state: data.state,
-        ...(data.fromRoleId ? { fromRoleId: data.fromRoleId } : {}),
-        ...(data.toRoleId ? { toRoleId: data.toRoleId } : {}),
-        ...(data.routedById ? { routedById: data.routedById } : {}),
-        ...(data.note ? { note: data.note } : {}),
-      },
-    });
-  },
-
-  createSupportingDocument(data: CreateSupportingDocumentData, db: DbClient = prisma) {
-    return db.supportingDocument.create({
-      data: {
-        category: data.category,
-        originalName: data.originalName,
-        mimeType: data.mimeType,
-        storedName: data.storedName,
-        relativePath: data.relativePath,
-        sizeBytes: data.sizeBytes,
-        uploadedById: data.uploadedById,
-        complaintId: data.complaintId,
-      },
+  listSystemAdmins(db: DbClient = prisma) {
+    return db.user.findMany({
+      where: { status: "ACTIVE", roles: { some: { revokedAt: null, role: { code: "SYSTEM_ADMIN" } } } },
+      select: { id: true, email: true },
     });
   },
 };

@@ -10,14 +10,15 @@ import { validateRequest } from "../../../middlewares/validate-request";
 import { asyncHandler } from "../../../utils/async-handler";
 import { complaintsController } from "../controllers/complaints.controller";
 import { uploadAdmission, uploadRateLimiter } from "../../../middlewares/upload-guard";
+import { complaintsService } from "../services/complaints.service";
 import {
-  closeComplaintSchema,
   complaintIdParamSchema,
+  complaintMessageSchema,
+  complaintNoteSchema,
   createComplaintSchema,
   escalateComplaintSchema,
   listComplaintQueueSchema,
   resolveComplaintSchema,
-  reviewComplaintSchema,
   routeComplaintSchema,
 } from "../validations/complaints.validation";
 
@@ -69,9 +70,22 @@ router.get(
   asyncHandler(complaintsController.getComplaintById),
 );
 router.post(
+  "/:complaintId/messages",
+  validateRequest(complaintIdParamSchema),
+  uploadRateLimiter,
+  asyncHandler(async (request, _response, next) => {
+    await complaintsService.assertMessageAccess(request.auth!.user, String(request.params.complaintId));
+    next();
+  }),
+  uploadAdmission,
+  upload.array("evidence", 5),
+  validateRequest(complaintMessageSchema),
+  asyncHandler(complaintsController.addMessage),
+);
+router.post(
   "/:complaintId/review",
   requireComplaintReviewer,
-  validateRequest(reviewComplaintSchema),
+  validateRequest(complaintNoteSchema),
   asyncHandler(complaintsController.startReview),
 );
 router.post(
@@ -95,7 +109,7 @@ router.post(
 router.post(
   "/:complaintId/close",
   requireComplaintReviewer,
-  validateRequest(closeComplaintSchema),
+  validateRequest(complaintNoteSchema),
   asyncHandler(complaintsController.closeComplaint),
 );
 

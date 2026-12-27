@@ -5,7 +5,6 @@ import type {
   BudgetRecord,
   BudgetRequestRecord,
   ComplaintQueueItem,
-  ComplaintRecord,
   EventRegistration,
   ExpenseRecord,
   ExpenseRequestRecord,
@@ -150,14 +149,6 @@ export async function listComplaintReviewQueue(query?: { page?: string;
   search?: QueryValue;
 }) {
   return apiList<ComplaintQueueItem>("/complaints/review-queue", "complaints", query);
-}
-
-export async function getComplaint(complaintId: string) {
-  const response = await apiFetchServer<{ complaint: ComplaintRecord }>(
-    `/complaints/${complaintId}`,
-  );
-
-  return response.complaint;
 }
 
 export async function listReconciliationReports(query?: { page?: string;

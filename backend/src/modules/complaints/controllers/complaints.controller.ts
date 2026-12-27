@@ -29,6 +29,18 @@ export const complaintsController = {
     response.status(201).json({ complaint });
   },
 
+  async addMessage(request: Request, response: Response) {
+    const complaint = await complaintsService.addMessage(
+      request.auth!.user,
+      String(request.params.complaintId),
+      request.body,
+      request.files as Express.Multer.File[] | undefined,
+      getRequestMetadata(request),
+    );
+
+    response.status(201).json({ complaint });
+  },
+
   async listReviewQueue(request: Request, response: Response) {
     const result = await complaintsService.listReviewQueue(
       request.auth!.user,

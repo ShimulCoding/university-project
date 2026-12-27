@@ -42,7 +42,7 @@ Fill in every value in `infra/production/.env`:
 - Database passwords and JWT secrets: `openssl rand -hex 32`. Use letters and digits only: database passwords go inside connection URLs, and `/` or `@` would break them.
 - `MFA_ENCRYPTION_KEY`: `openssl rand -base64 32`.
 - The `SMTP_*` settings come from the email provider.
-- `EMAIL_NOTIFICATIONS`: `payments` emails students when finance accepts or refuses a payment. `all` also emails every registration. Check your plan's daily limit first: if a busy day uses it up, password-reset emails stop too.
+- `EMAIL_NOTIFICATIONS`: `payments` emails students when finance accepts or refuses a payment and when a complaint is answered, and tells reviewers about a waiting complaint. `all` also emails every registration. Check your plan's daily limit first: if a busy day uses it up, password-reset emails stop too.
 - `BACKUP_*`: see `restore-runbook.md`.
 - `ALERT_URL`: see `alerts.md`.
 

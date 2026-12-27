@@ -91,6 +91,9 @@ const stateLabels: Record<string, string> = {
   PENDING_VERIFICATION: "Payment being checked",
   PUBLISHED: "Open to students",
   REGISTRATION_CLOSED: "Registration closed",
+  ROUTED: "Passed to a colleague",
+  ESCALATED: "With the System Admin",
+  RESOLVED: "Answered",
 };
 
 const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;

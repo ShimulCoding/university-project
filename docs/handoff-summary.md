@@ -36,6 +36,7 @@
 - `/registrations/[registrationId]/payment-proof`
 - `/complaints/new`
 - `/complaints`
+- `/complaints/[complaintId]`
 
 ### Internal
 - `/dashboard`

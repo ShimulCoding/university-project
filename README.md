@@ -11,7 +11,7 @@ MU CSE Financial Transparency Platform is a full-stack academic project for even
 - Budget requests and expense requests
 - Expense records for settled spending
 - Approval queue with approve, reject, and return decisions
-- Complaint submission, routing, escalation, resolve, and close flow
+- Complaints as a conversation between the student and the reviewer, with hand-over to a colleague or the System Admin
 - Reconciliation generation, review, finalization, and warning display
 - Public financial summary publication based on finalized reconciliation
 - Protected audit log views
@@ -169,6 +169,7 @@ npm run verify:demo:runtime --workspace backend
 - `/registrations/[registrationId]/payment-proof`
 - `/complaints/new`
 - `/complaints`
+- `/complaints/[complaintId]`
 
 ### Internal
 - `/dashboard`
@@ -252,7 +253,7 @@ The runtime demo generator creates a new local dataset and refuses to overwrite 
 - The production setup targets one server. Running several backend servers at once is not supported.
 - Public summary history is intentionally internal; public pages show only the latest published version per event.
 - The dedicated `COMPLAINT_REVIEW_AUTHORITY` role exists in the system, but the default demo seed does not create a separate standalone complaint-review demo account.
-- Besides password reset links, the site sends only optional payment and registration emails (`EMAIL_NOTIFICATIONS`). They are sent once: a server restart or a mail failure loses that message.
+- Besides password reset links, the site sends only optional payment, complaint and registration emails (`EMAIL_NOTIFICATIONS`). They are sent once: a server restart or a mail failure loses that message.
 - Returning money for a cancelled place is handled by the event team outside the site.
 
 ## Checks

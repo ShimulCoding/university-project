@@ -2,137 +2,135 @@
 
 import { useState } from "react";
 
-import type { AppRole } from "@/types";
+import type { AppRole, ComplaintState } from "@/types";
 import { postJson } from "@/lib/api/client";
 import { formatEnumLabel } from "@/lib/format";
+import { FeedbackMessage, useActionState } from "@/components/internal/action-utils";
+import { ConfirmButton } from "@/components/internal/confirm-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { FeedbackMessage, useActionState } from "@/components/internal/action-utils";
 
-type ComplaintAction = "review" | "route" | "escalate" | "resolve" | "close";
+type Props = { complaintId: string; state: ComplaintState };
 
-export function ComplaintWorkflowPanel({
-  complaintId,
-  canManage = true,
-}: {
-  complaintId: string;
-  canManage?: boolean;
-}) {
-  const [action, setAction] = useState<ComplaintAction>("review");
-  const [note, setNote] = useState("");
-  const [toRoleCode, setToRoleCode] = useState<AppRole>("COMPLAINT_REVIEW_AUTHORITY");
+/** Answering, and the steps that are possible right now. Nothing else is shown. */
+export function ComplaintAnswerCard({ complaintId, state }: Props) {
+  const [message, setMessage] = useState("");
+  const [tooShort, setTooShort] = useState(false);
   const { feedback, isPending, clearFeedback, runAction } = useActionState();
-
-  const roleOptions = [
-    "SYSTEM_ADMIN",
-    "COMPLAINT_REVIEW_AUTHORITY",
-    "ORGANIZATIONAL_APPROVER",
-  ].map((role) => ({
-    value: role,
-    label: formatEnumLabel(role),
-  }));
-
-  const actionMeta: Record<ComplaintAction, { endpoint: string; successMessage: string }> = {
-    review: {
-      endpoint: `/complaints/${complaintId}/review`,
-      successMessage: "Complaint moved into review.",
-    },
-    route: {
-      endpoint: `/complaints/${complaintId}/route`,
-      successMessage: "Complaint routed successfully.",
-    },
-    escalate: {
-      endpoint: `/complaints/${complaintId}/escalate`,
-      successMessage: "Complaint escalated successfully.",
-    },
-    resolve: {
-      endpoint: `/complaints/${complaintId}/resolve`,
-      successMessage: "Complaint marked as resolved.",
-    },
-    close: {
-      endpoint: `/complaints/${complaintId}/close`,
-      successMessage: "Complaint closed.",
-    },
+  const send = (path: string, body: Record<string, string>, success: string) =>
+    void runAction(async () => {
+      await postJson(`/complaints/${complaintId}/${path}`, body);
+      setMessage("");
+    }, success);
+  const withMessage = (action: (text: string) => void) => {
+    const text = message.trim();
+    setTooShort(text.length < 3);
+    if (text.length >= 3) action(text);
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Complaint workflow actions</CardTitle>
+        <CardTitle className="text-xl">Answer the student</CardTitle>
         <CardDescription>
-          {canManage
-            ? "Review, routing, escalation, resolution, and closure remain protected and auditable."
-            : "This complaint is visible for governance oversight. Workflow actions belong to the assigned event review team."}
+          {state === "SUBMITTED" ? "Nobody has answered yet. Start the review to tell the student that somebody is looking into it." : "The student reads your message on their complaint page and can write back."}
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4 pt-0">
-        {!canManage ? (
-          <div className="rounded-[1rem] border border-border/70 bg-panel-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
-            Complaint workflow controls are disabled for this session.
-          </div>
+      <CardContent className="space-y-4 pt-0">
+        {state === "SUBMITTED" ? (
+          <Button type="button" variant="outline" disabled={isPending} onClick={() => send("review", {}, "The student can see that the review has started.")}>
+            Start review
+          </Button>
         ) : null}
-        <Field label="Action">
-          <Select
-            disabled={!canManage}
-            value={action}
-            onChange={(event) => {
-              clearFeedback();
-              setAction(event.target.value as ComplaintAction);
-            }}
-            options={[
-              { value: "review", label: "Start review" },
-              { value: "route", label: "Route complaint" },
-              { value: "escalate", label: "Escalate complaint" },
-              { value: "resolve", label: "Resolve complaint" },
-              { value: "close", label: "Close complaint" },
-            ]}
-          />
-        </Field>
-        {action === "route" || action === "escalate" ? (
-          <Field label="Target role">
-            <Select
-              disabled={!canManage}
-              value={toRoleCode}
-              onChange={(event) => {
-                clearFeedback();
-                setToRoleCode(event.target.value as AppRole);
-              }}
-              options={roleOptions}
-            />
-          </Field>
-        ) : null}
-        <Field label="Protected note">
+        <Field label="Message to the student" error={tooShort ? "Write your answer first." : undefined}>
           <Textarea
-            disabled={!canManage}
-            rows={4}
-            value={note}
+            rows={5}
+            maxLength={3000}
+            value={message}
             onChange={(event) => {
+              setMessage(event.target.value);
+              setTooShort(false);
               clearFeedback();
-              setNote(event.target.value);
             }}
-            placeholder="Add protected reviewer context."
           />
         </Field>
         <FeedbackMessage feedback={feedback} />
-        <Button
-          disabled={isPending || !canManage}
-          onClick={() =>
-            void runAction(
-              () =>
-                postJson(actionMeta[action].endpoint, {
-                  ...(action === "route" || action === "escalate" ? { toRoleCode } : {}),
-                  note: note || undefined,
-                }),
-              actionMeta[action].successMessage,
-            )
-          }
-        >
-          {isPending ? "Saving action..." : "Apply complaint action"}
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" disabled={isPending} onClick={() => withMessage((body) => send("messages", { body }, "Your message was sent."))}>
+            {isPending ? "Sending…" : "Send message"}
+          </Button>
+          {state === "RESOLVED" ? null : (
+            <Button type="button" variant="secondary" disabled={isPending} onClick={() => withMessage((reply) => send("resolve", { reply }, "Sent and marked as answered."))}>
+              Send as final answer
+            </Button>
+          )}
+        </div>
+        {state === "RESOLVED" ? (
+          <ConfirmButton
+            variant="outline"
+            isPending={isPending}
+            question="After closing, neither side can write here any more. The student can still read everything."
+            confirmLabel="Close it"
+            onConfirm={() => send("close", {}, "The complaint is closed.")}
+          >
+            Close complaint
+          </ConfirmButton>
+        ) : (
+          <p className="text-xs leading-5 text-muted-foreground">A final answer marks the complaint as answered. If the student writes again, it opens again.</p>
+        )}
       </CardContent>
     </Card>
+  );
+}
+
+export function PassComplaintCard({ complaintId, passTo }: { complaintId: string; passTo: AppRole[] }) {
+  const [toRoleCode, setToRoleCode] = useState<AppRole>(passTo[0]!);
+  const [note, setNote] = useState("");
+  const { feedback, isPending, clearFeedback, runAction } = useActionState();
+  const toAdmin = toRoleCode === "SYSTEM_ADMIN";
+
+  return (
+    <details className="rounded-2xl border border-border bg-panel p-5">
+      <summary className="focus-ring cursor-pointer rounded text-sm font-semibold">Pass it to somebody else</summary>
+      <form
+        className="mt-4 space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void runAction(
+            () => postJson(`/complaints/${complaintId}/${toAdmin ? "escalate" : "route"}`, { ...(toAdmin ? {} : { toRoleCode }), note: note.trim() || undefined }),
+            `Passed to the ${formatEnumLabel(toRoleCode)}.`,
+          );
+        }}
+      >
+        <Field label="To" description={toAdmin ? "The event team can still read it, but only the System Admin can answer until they hand it back." : undefined}>
+          <Select
+            value={toRoleCode}
+            onChange={(event) => {
+              setToRoleCode(event.target.value as AppRole);
+              clearFeedback();
+            }}
+            options={passTo.map((role) => ({ value: role, label: formatEnumLabel(role) }))}
+          />
+        </Field>
+        <Field label="Note for colleagues" description="The student does not see this.">
+          <Textarea
+            rows={3}
+            minLength={toAdmin ? 3 : undefined}
+            maxLength={1000}
+            required={toAdmin}
+            value={note}
+            onChange={(event) => {
+              setNote(event.target.value);
+              clearFeedback();
+            }}
+          />
+        </Field>
+        <FeedbackMessage feedback={feedback} />
+        <Button type="submit" variant="outline" disabled={isPending}>{isPending ? "Saving…" : "Pass it on"}</Button>
+      </form>
+    </details>
   );
 }

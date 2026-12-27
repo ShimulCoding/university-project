@@ -101,7 +101,7 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   { href: "/dashboard", label: "Overview", description: "Platform governance and event handoff", icon: LayoutDashboard, roles: ["SYSTEM_ADMIN"] },
   { href: "/dashboard/events", label: "Events and teams", description: "Create, publish, and assign event teams", icon: CalendarDays, roles: ["SYSTEM_ADMIN"] },
   { href: "/dashboard/users", label: "Accounts and roles", description: "Manage account status and global access", icon: ShieldCheck, roles: ["SYSTEM_ADMIN"] },
-  { href: "/dashboard/complaints", label: "Platform complaints", description: "Handle general complaints and oversee event cases", icon: ShieldEllipsis, roles: ["SYSTEM_ADMIN"] },
+  { href: "/dashboard/complaints", label: "Complaints", description: "Answer general complaints and read the events' ones", icon: ShieldEllipsis, roles: ["SYSTEM_ADMIN"] },
   { href: "/dashboard/audit", label: "Audit", description: "Review protected platform activity", icon: Archive, roles: ["SYSTEM_ADMIN"] },
 ];
 
@@ -183,7 +183,7 @@ export const eventDashboardNavigation: DashboardNavigationItem[] = [
   {
     href: "/complaints",
     label: "Complaints",
-    description: "Event complaints review",
+    description: "Read and answer students' complaints",
     icon: ShieldEllipsis,
     roles: ["EVENT_ADMIN", "ORGANIZATIONAL_APPROVER", "COMPLAINT_REVIEW_AUTHORITY"],
   },

@@ -1,22 +1,33 @@
-import type { AccountStatus, Prisma } from "@prisma/client";
+import { AccountStatus, RoleCode, type Prisma } from "@prisma/client";
 
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
 import type { PaginationOptions } from "../../../utils/pagination";
+import { containsText } from "../../../utils/text-utils";
+import type { AccountKind, UserListFilters } from "../types/users.types";
 import { userWithActiveRolesInclude, type UserWithActiveRoles } from "../users.mappers";
 
-/** Finds accounts by any part of the name, Student ID or email. */
-function matching(search?: string): Prisma.UserWhereInput {
-  const text = search?.trim();
-  if (!text) return {};
-  // Typed text is literal: % and _ are not wildcards.
-  const contains = { contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
-  return { OR: [{ studentId: contains }, { email: contains }, { fullName: contains }] };
+const hasGlobalRole = (code: RoleCode): Prisma.UserWhereInput => ({ roles: { some: { revokedAt: null, role: { code } } } });
+
+const accountKinds: Record<AccountKind, Prisma.UserWhereInput> = {
+  STUDENT: hasGlobalRole(RoleCode.GENERAL_STUDENT),
+  ADMIN: hasGlobalRole(RoleCode.SYSTEM_ADMIN),
+  TEAM: { eventTeamMemberships: { some: { revokedAt: null } } },
+  BLOCKED: { status: { not: AccountStatus.ACTIVE } },
+};
+
+/** Finds accounts by any part of the name, Student ID or email, and by kind. */
+function matching({ search, kind }: UserListFilters): Prisma.UserWhereInput {
+  const contains = search?.trim() ? containsText(search) : null;
+  return {
+    ...(kind ? accountKinds[kind] : {}),
+    ...(contains ? { OR: [{ studentId: contains }, { email: contains }, { fullName: contains }] } : {}),
+  };
 }
 
 export const usersRepository = {
-  countUsers(db: DbClient = prisma, search?: string): Promise<number> {
-    return db.user.count({ where: matching(search) });
+  countUsers(filters: UserListFilters, db: DbClient = prisma): Promise<number> {
+    return db.user.count({ where: matching(filters) });
   },
 
   createUser(
@@ -58,12 +69,13 @@ export const usersRepository = {
     });
   },
 
-  listUsers(pagination?: PaginationOptions, db: DbClient = prisma, search?: string) {
+  listUsers(filters: UserListFilters, pagination: PaginationOptions, db: DbClient = prisma) {
     return db.user.findMany({
-      where: matching(search),
+      where: matching(filters),
       include: userWithActiveRolesInclude,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      ...(pagination ? { skip: pagination.skip, take: pagination.take } : {}),
+      skip: pagination.skip,
+      take: pagination.take,
     });
   },
 

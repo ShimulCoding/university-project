@@ -142,7 +142,6 @@ There are no application Next API route handlers or server-action mutation endpo
 | `/dashboard/budget-requests` | `frontend/src/app/dashboard/(system)/budget-requests/page.tsx:1` |
 | `/dashboard/budgets` | `frontend/src/app/dashboard/(system)/budgets/page.tsx:1` |
 | `/dashboard/complaints` | `frontend/src/app/dashboard/(system)/complaints/page.tsx:1` |
-| `/dashboard/controls` | `frontend/src/app/dashboard/(system)/controls/page.tsx:1` |
 | `/dashboard/events` | `frontend/src/app/dashboard/(system)/events/page.tsx:1` |
 | `/dashboard/expense-records` | `frontend/src/app/dashboard/(system)/expense-records/page.tsx:1` |
 | `/dashboard/expense-requests` | `frontend/src/app/dashboard/(system)/expense-requests/page.tsx:1` |
@@ -595,7 +594,6 @@ React escapes page/component text and attributes. The explicit sinks below consu
 - `frontend/src/app/dashboard/(system)/budget-requests/page.tsx`
 - `frontend/src/app/dashboard/(system)/budgets/page.tsx`
 - `frontend/src/app/dashboard/(system)/complaints/page.tsx`
-- `frontend/src/app/dashboard/(system)/controls/page.tsx`
 - `frontend/src/app/dashboard/(system)/events/page.tsx`
 - `frontend/src/app/dashboard/(system)/expense-records/page.tsx`
 - `frontend/src/app/dashboard/(system)/expense-requests/page.tsx`
@@ -640,7 +638,6 @@ React escapes page/component text and attributes. The explicit sinks below consu
 - `frontend/src/app/registrations/loading.tsx`
 - `frontend/src/app/reset-password/page.tsx`
 - `frontend/src/components/auth/mfa-access-panel.tsx`
-- `frontend/src/components/foundation/controls-showcase.tsx`
 - `frontend/src/components/internal/account-actions.tsx`
 - `frontend/src/components/internal/action-utils.tsx`
 - `frontend/src/components/internal/approvals-actions.tsx`

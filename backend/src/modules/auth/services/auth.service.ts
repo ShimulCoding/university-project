@@ -63,7 +63,7 @@ export const authService = {
       if (bootstrapCompleted) {
         throw new AppError(404, "Not found.");
       }
-      const totalUsers = await usersRepository.countUsers(tx);
+      const totalUsers = await usersRepository.countUsers({}, tx);
       if (totalUsers > 0) {
         bootstrapCompleted = true;
         throw new AppError(404, "Not found.");

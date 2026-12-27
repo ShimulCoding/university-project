@@ -58,7 +58,6 @@
 - `/dashboard/events/[slug]/publications`
 - `/dashboard/complaints`
 - `/dashboard/audit`
-- `/dashboard/controls`
 
 ## Roles In The System
 - `SYSTEM_ADMIN`

@@ -52,7 +52,6 @@ The home page's ledger illustration uses actual published amounts. Event and sum
 | Event `/budgets`, `/budget-requests`, `/funding-requests`, `/expense-requests`, `/approvals` | Itemized budgets, monetary requests, revision/decision history, forms and action hierarchy |
 | Event `/complaints`, `/reconciliation`, `/publications` | Review/history, report state, finalization/publication prerequisites and clear disclosure scope |
 | Legacy global `/payments`, `/income-records`, `/expense-records`, `/budgets`, `/budget-requests`, `/expense-requests`, `/approvals`, `/reconciliation`, `/publications` | Matching presentation and preserved System Admin oversight restrictions |
-| `/dashboard/controls` | Shared form/table/feedback examples, clearly labeled as examples |
 | Loading, recovery, error and not-found states | Readable feedback, navigation/retry choices, main-content targets and motion preferences |
 
 Operational record lists retain pagination, selection, revisions, protected attachments and event authorization. Wide tables and charts have local scrolling; they do not stretch the whole page.

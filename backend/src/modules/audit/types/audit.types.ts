@@ -18,6 +18,11 @@ export type CreateAuditLogInput = AuditMetadata & {
 };
 
 export type AuditFilters = PaginationInput & {
+  /** Part of a person's name or email, of the summary, or a complete record number. */
+  search?: string | undefined;
+  /** First part of the action, such as "payments". */
+  area?: string | undefined;
+  eventId?: string | undefined;
   actorId?: string | undefined;
   entityType?: string | undefined;
   entityId?: string | undefined;

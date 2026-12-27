@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FileCheck2 } from "lucide-react";
+import { ArrowRight, FileCheck2 } from "lucide-react";
 import type { PublicFinancialSummary } from "@/types";
 import { formatDate, formatMoney } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,7 @@ export function PublicSummaryCard({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Badge variant="success">
             <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Published summary
+            Checked and published
           </Badge>
           <span className="text-xs text-muted-foreground">
             {formatDate(summary.publishedAt)}
@@ -30,9 +30,6 @@ export function PublicSummaryCard({
             {summary.event.title}
           </Link>
         </h3>
-        <p className="mt-3 text-sm leading-7 text-muted-foreground">
-          The latest approved report, based on finalized reconciliation.
-        </p>
         <dl className="mt-6 grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
           <div>
             <dt className="text-xs text-muted-foreground">Collected</dt>
@@ -50,7 +47,7 @@ export function PublicSummaryCard({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-success/15 bg-accent px-6 py-5">
         <div>
-          <div className="text-xs text-success">Closing balance</div>
+          <div className="text-xs text-success">Left over</div>
           <div className="mt-1 break-words text-xl font-semibold tabular-nums tracking-tight text-success">
             {formatMoney(summary.totals.closingBalance)}
           </div>
@@ -62,7 +59,7 @@ export function PublicSummaryCard({
           className="border-success/20 bg-panel"
         >
           <Link href={`/financial-summaries/${summary.event.slug}`}>
-            Open details <ArrowUpRight aria-hidden="true" />
+            See the details <ArrowRight aria-hidden="true" />
           </Link>
         </Button>
       </div>

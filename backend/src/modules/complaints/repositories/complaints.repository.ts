@@ -3,6 +3,7 @@ import { ComplaintState, Prisma, type DocumentCategory, type RoleCode } from "@p
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
 import type { PaginationOptions } from "../../../utils/pagination";
+import { containsText } from "../../../utils/text-utils";
 import { complaintDetailInclude, complaintListInclude } from "../complaints.mappers";
 import type { ComplaintQueueFilters, ComplaintStateFilter } from "../types/complaints.types";
 
@@ -32,7 +33,7 @@ function stateFilter(state: ComplaintStateFilter): Prisma.ComplaintWhereInput {
 function searchFilter(search: string | undefined, includeSubmitter: boolean): Prisma.ComplaintWhereInput {
   const text = search?.trim();
   if (!text) return {};
-  const contains = { contains: text, mode: "insensitive" as const };
+  const contains = containsText(text);
   // CMP-1A2B3C4D is the end of the stored id.
   const reference = /^(?:CMP-?)?([a-z0-9]{8})$/i.exec(text)?.[1];
   return {

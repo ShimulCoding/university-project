@@ -61,8 +61,7 @@ export function IncomePieChart({
 
       {items.length === 0 || numericTotal <= 0 ? (
         <div className="mt-5 rounded-[1rem] border border-border/70 bg-panel px-4 py-4 text-sm text-muted-foreground">
-          No public-safe breakdown lines are available for this side of the
-          report yet.
+          Nothing was collected for this event.
         </div>
       ) : (
         <div className="mt-5 flex flex-col items-center gap-6 2xl:flex-row 2xl:items-start">
@@ -128,22 +127,6 @@ export function IncomePieChart({
                 fill="hsl(var(--panel-muted))"
                 className="pointer-events-none"
               />
-              <text
-                x="110"
-                y="105"
-                textAnchor="middle"
-                className="fill-foreground text-[11px] font-semibold"
-              >
-                Total
-              </text>
-              <text
-                x="110"
-                y="122"
-                textAnchor="middle"
-                className="fill-primary text-xs font-semibold"
-              >
-                BDT
-              </text>
             </svg>
           </div>
 

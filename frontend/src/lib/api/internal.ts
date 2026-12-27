@@ -176,10 +176,10 @@ export async function getReconciliationReport(reportId: string) {
 }
 
 export async function listAuditLogs(query?: { page?: string;
+  search?: QueryValue;
+  area?: QueryValue;
+  eventId?: QueryValue;
   actorId?: QueryValue;
-  entityType?: QueryValue;
-  entityId?: QueryValue;
-  limit?: QueryValue;
 }) {
   return apiList<AuditLogRecord>("/audit", "logs", query);
 }

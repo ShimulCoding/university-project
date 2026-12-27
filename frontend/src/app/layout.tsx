@@ -27,11 +27,11 @@ const plexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "MU CSE Financial Transparency Platform",
-    template: "%s | MU CSE Financial Transparency Platform",
+    default: "MU CSE Transparency: society events and finances",
+    template: "%s | MU CSE Transparency",
   },
   description:
-    "A trust-first financial transparency platform for MU CSE Society with public-safe reporting, audit-ready controls, and role-protected internal workflows.",
+    "Events of the MU CSE Society: register, pay, and see what happened to the money.",
 };
 
 export default async function RootLayout({

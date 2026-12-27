@@ -1,17 +1,15 @@
 import Link from "next/link";
-import { AlertTriangle, SearchX, ShieldAlert, UsersRound } from "lucide-react";
+import { SearchX, UsersRound } from "lucide-react";
 
-import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
 import { listEventRegistrations } from "@/lib/api/internal";
 import { queryPage } from "@/lib/api/list";
-import { apiFetchServer } from "@/lib/api/server";
-import { ApiError } from "@/lib/api/shared";
-import { getCurrentUser } from "@/lib/api/student";
+import { getEventWorkspace } from "@/lib/api/workspace";
 import { formatDateTime, formatEnumLabel, formatMoney, getPaymentStateTone } from "@/lib/format";
-import type { ManagedEvent, RegistrationPaymentState } from "@/types";
+import type { RegistrationPaymentState } from "@/types";
 import { EventDownloads } from "@/components/internal/event-downloads";
 import { FilterCard } from "@/components/internal/filter-card";
 import { RemoveRegistrationForm } from "@/components/internal/remove-registration-form";
+import { LoadProblem, NotYourRole, WorkspaceIntro } from "@/components/internal/workspace-page";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -33,28 +31,27 @@ export default async function EventRegistrationsPage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ slug }, query, user] = await Promise.all([params, searchParams, getCurrentUser()]);
-  if (!user) return null;
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const workspace = await getEventWorkspace(slug);
+  if (!workspace) return null;
+  const { event, has, canSee } = workspace;
+  if (!canSee("EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER")) {
+    return <NotYourRole>The Event Admin, Event Manager and Finance Controller can see who registered.</NotYourRole>;
+  }
   const search = typeof query.search === "string" ? query.search.trim() || undefined : undefined;
   const paymentState = paymentStates.find((state) => state === query.paymentState);
-  const basePath = `/dashboard/events/${slug}/registrations`;
+  const basePath = `${workspace.basePath}/registrations`;
 
   try {
-    const { event } = await apiFetchServer<{ event: ManagedEvent }>(`/events/manage/${slug}`);
-    const roles = getEventRolesForEvent(user, event.id);
-    if (!roles.some((role) => ["SYSTEM_ADMIN", "EVENT_ADMIN", "EVENT_MANAGEMENT_USER", "FINANCIAL_CONTROLLER"].includes(role))) {
-      return <StatePanel icon={ShieldAlert} tone="warning" title="Not part of your role" description="The Event Admin, Event Manager and Finance Controller can see who registered." />;
-    }
-    const canRemove = !isSystemAdmin(user) && roles.some((role) => role === "EVENT_ADMIN" || role === "EVENT_MANAGEMENT_USER");
-    const canOpenPayments = roles.some((role) => role !== "EVENT_MANAGEMENT_USER");
+    const canRemove = has("EVENT_ADMIN", "EVENT_MANAGEMENT_USER");
+    const canOpenPayments = canSee("EVENT_ADMIN", "FINANCIAL_CONTROLLER");
     const isFree = event.registrationFee !== null && Number(event.registrationFee) === 0;
     const { registrations, countsByPaymentState, pagination } = await listEventRegistrations(event.id, { page: queryPage(query.page), search, paymentState });
 
     return (
       <div className="flex flex-col gap-6 pb-8">
-        <section className="workspace-intro">
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight lg:text-4xl">Registrations</h1>
-          <p className="mt-3 leading-7 text-muted-foreground">
+        <WorkspaceIntro title="Registrations">
+          <p>
             {event.registeredCount} registered{event.capacity === null ? "" : ` of ${event.capacity} seats`}.
             {isFree ? " This event is free, so everyone listed here is confirmed." : ""}
           </p>
@@ -74,7 +71,7 @@ export default async function EventRegistrationsPage({
               ))}
             </ul>
           ) : null}
-        </section>
+        </WorkspaceIntro>
 
         <FilterCard resetHref={basePath}>
           <Field label="Find a student">
@@ -134,7 +131,7 @@ export default async function EventRegistrationsPage({
                           {canOpenPayments && registration.latestPaymentProof ? (
                             <Link
                               className="focus-ring mt-2 block w-fit rounded text-xs font-medium text-success hover:underline"
-                              href={`/dashboard/events/${slug}/payments?state=ALL&search=${encodeURIComponent(registration.registrationCode)}`}
+                              href={`${workspace.basePath}/payments?state=ALL&search=${encodeURIComponent(registration.registrationCode)}`}
                             >
                               See payment
                             </Link>
@@ -158,13 +155,6 @@ export default async function EventRegistrationsPage({
       </div>
     );
   } catch (error) {
-    return (
-      <StatePanel
-        icon={AlertTriangle}
-        tone="error"
-        title="The registrations could not be loaded"
-        description={error instanceof ApiError ? error.message : "Please try again in a moment."}
-      />
-    );
+    return <LoadProblem what="The registrations" error={error} />;
   }
 }

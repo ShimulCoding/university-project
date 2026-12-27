@@ -2,6 +2,13 @@
 
 ## Active Architecture
 
+- 2026-12-27 review of every screen, part 4: public site, System Admin pages and plain words (on `main`).
+  - **Public pages** live in the `(public)` route group with one layout, so the menu stays while a page loads. Every page has its own title; loading, error and not-found pages are shared.
+  - **System Admin:** `/dashboard/users` finds people by name, email or Student ID and by kind (`lib/accounts.ts`); `/dashboard/audit` filters by text, area and event and shows actions in words (`lib/audit.ts`).
+  - **Form problems** come back as readable sentences with the field name (`backend/src/utils/validation-issues.ts`). Searches treat `%` and `_` as normal characters (`containsText`).
+  - The design showcase `/dashboard/controls` is gone.
+  - **Verification (local, fake data):** type checks and lint clean; `verify:client`, `verify:ui` and `verify:pdf` pass. Database suites: project audit 92 (8 new), sign-up 15, refresh 7, registration authority 4, roster 29, student tools 62, event operations 37, complaints 46, event work 34 and event workspaces 96 checks pass; the governance, finance, events-payments and event-scope slices pass. Browser suites (Edge, production build): policy 15, MFA 74, reset 91, public design 298 and event workspaces 1,049 checks pass (62 fewer than before, because the removed showcase page had 62). The first browser run failed on a real fault, now fixed: a label in the green box of a public summary was too pale. MFA, reset and policy were not run again after that one-word style change. Every changed page was also looked at in screenshots. Nothing was deployed.
+
 - 2026-12-27 review of every screen, part 3: what waits for whom, and the money pages (on `main`).
   - **To-do list:** `GET /api/events/manage/:eventLookupKey/work` returns `tasks` (a code and a count, only for the caller's own roles on that event) and `money` (budget, received, spent, promised). It feeds "Waiting for you", the counts in the menu and "Money so far". The texts and links per code are in `frontend/src/lib/event-work.ts`.
   - **One loader:** event pages start with `getEventWorkspace(slug)` (`frontend/src/lib/api/workspace.ts`). It gives the event, the caller's roles, `has()` for acting and `canSee()` for reading. The backend still decides; this only avoids showing dead ends.

@@ -192,7 +192,6 @@ npm run verify:demo:runtime --workspace backend
 - `/dashboard/events/[slug]/publications`
 - `/dashboard/complaints`
 - `/dashboard/audit`
-- `/dashboard/controls`
 
 ## Roles
 - `SYSTEM_ADMIN`

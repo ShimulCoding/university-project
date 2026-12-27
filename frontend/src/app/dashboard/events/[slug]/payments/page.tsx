@@ -1,18 +1,16 @@
 import Link from "next/link";
-import { AlertTriangle, CheckCheck, SearchX, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCheck, SearchX } from "lucide-react";
 
-import { getCurrentUser } from "@/lib/api/student";
 import { listPaymentVerificationQueue } from "@/lib/api/internal";
 import { queryPage } from "@/lib/api/list";
-import { apiFetchServer } from "@/lib/api/server";
-import { ApiError } from "@/lib/api/shared";
-import { getEventRolesForEvent, isSystemAdmin } from "@/lib/access";
+import { getEventWorkspace } from "@/lib/api/workspace";
 import { buildRelativeHref } from "@/lib/detail-query";
 import { compareWithFee, formatDateTime, formatEnumLabel, formatFee, formatMoney, getPaymentStateTone } from "@/lib/format";
-import type { ManagedEvent, PaymentProofState } from "@/types";
+import type { PaymentProofState } from "@/types";
 import { FilterCard } from "@/components/internal/filter-card";
 import { PaymentDecisionForm, ReopenPaymentCard } from "@/components/internal/payments-actions";
 import { SupportingDocumentList } from "@/components/internal/supporting-document-list";
+import { ListAndDetails, LoadProblem, NotYourRole, WorkspaceIntro } from "@/components/internal/workspace-page";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -33,15 +31,6 @@ const views: Array<{ value: PaymentProofState | "ALL"; label: string }> = [
   { value: "ALL", label: "All payments" },
 ];
 
-async function getEventBySlug(slug: string) {
-  try {
-    const response = await apiFetchServer<{ event: ManagedEvent }>(`/events/manage/${slug}`);
-    return response.event;
-  } catch {
-    return null;
-  }
-}
-
 export default async function EventPaymentsPage({
   params,
   searchParams,
@@ -55,16 +44,15 @@ export default async function EventPaymentsPage({
   const proofId = typeof sParams.proofId === "string" ? sParams.proofId : undefined;
   const view = views.find((item) => item.value === sParams.state)?.value ?? "PENDING_VERIFICATION";
 
-  const [user, event] = await Promise.all([getCurrentUser(), getEventBySlug(slug)]);
-  if (!user || !event) return null;
-
-  const eventRoles = getEventRolesForEvent(user, event.id);
-  const canDecide = eventRoles.includes("FINANCIAL_CONTROLLER");
-  if (!isSystemAdmin(user) && !canDecide && !eventRoles.includes("EVENT_ADMIN")) {
-    return <StatePanel icon={ShieldAlert} tone="warning" title="Not part of your role" description="The Finance Controller and the Event Admin look after student payments." />;
+  const workspace = await getEventWorkspace(slug);
+  if (!workspace) return null;
+  const { event, has, canSee } = workspace;
+  if (!canSee("FINANCIAL_CONTROLLER", "EVENT_ADMIN")) {
+    return <NotYourRole>The Finance Controller and the Event Admin look after student payments.</NotYourRole>;
   }
 
-  const basePath = `/dashboard/events/${slug}/payments`;
+  const canDecide = has("FINANCIAL_CONTROLLER");
+  const basePath = `${workspace.basePath}/payments`;
   const fee = formatFee(event.registrationFee);
 
   try {
@@ -74,13 +62,12 @@ export default async function EventPaymentsPage({
 
     return (
       <div className="flex flex-col gap-6 pb-8">
-        <section className="workspace-intro">
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight lg:text-4xl">Student payments</h1>
-          <p className="mt-3 max-w-3xl leading-7 text-muted-foreground">
+        <WorkspaceIntro title="Student payments">
+          <p>
             Compare each proof with the money that really arrived, then accept it or send it back.
             {fee === null ? " This event has no stated fee, so there is no amount to compare with." : ` The fee is ${fee}.`}
           </p>
-        </section>
+        </WorkspaceIntro>
 
         <FilterCard resetHref={basePath}>
           <Field label="Show">
@@ -91,8 +78,8 @@ export default async function EventPaymentsPage({
           </Field>
         </FilterCard>
 
-        <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_400px]">
-          <Card className="overflow-hidden">
+        <ListAndDetails
+          list={<Card className="overflow-hidden">
             <CardHeader>
               <CardTitle className="text-xl">{views.find((item) => item.value === view)?.label} ({proofs.pagination.totalItems})</CardTitle>
               <CardDescription>
@@ -150,9 +137,8 @@ export default async function EventPaymentsPage({
                 </Table>
               )}
             </CardContent>
-          </Card>
-
-          <div id="details-panel" className="scroll-mt-6 space-y-6">
+          </Card>}
+        >
             {selected ? (
               <div key={selected.id} className="space-y-6">
                 {selected.sameReference.length > 0 ? (
@@ -206,19 +192,11 @@ export default async function EventPaymentsPage({
                 )}
               </div>
             ) : null}
-          </div>
-        </div>
+        </ListAndDetails>
         <ListPagination pagination={proofs.pagination} />
       </div>
     );
   } catch (error) {
-    return (
-      <StatePanel
-        icon={AlertTriangle}
-        tone="error"
-        title="The payments could not be loaded"
-        description={error instanceof ApiError ? error.message : "Please try again in a moment."}
-      />
-    );
+    return <LoadProblem what="The payments" error={error} />;
   }
 }

@@ -28,6 +28,7 @@ import { passwordField } from "../src/utils/password-validation";
 import { approvalsService } from "../src/modules/approvals/services/approvals.service";
 import { documentsService } from "../src/modules/documents/services/documents.service";
 import { usersRepository } from "../src/modules/users/repositories/users.repository";
+import { usersService } from "../src/modules/users/services/users.service";
 
 const run = randomUUID();
 const users: string[] = [], events: string[] = [];
@@ -220,6 +221,9 @@ async function main() {
     await http("/auth/login", 400, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
     await http("/auth/login", 413, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ huge: "a".repeat(2_100_000) }) });
     await http("/events?page=9007199254740992", 400);
+    const unreadable = await (await http("/auth/register", 400, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName: "A", email: "not-an-email" }) })).json() as { issues?: { fieldErrors?: Record<string, string[]> } };
+    const problems = Object.values(unreadable.issues?.fieldErrors ?? {}).flat();
+    check(problems.length > 0 && problems.every((text) => /\.$/.test(text) && !/expected|received|invalid_|string/i.test(text)), `A form problem is not written for people: ${JSON.stringify(problems)}`);
     await http("/events", 403, { headers: { Origin: "https://untrusted.example" } });
     const ownerAccount = accounts.find((account) => account.id === owner.id)!;
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -284,6 +288,17 @@ async function main() {
     await prisma.eventTeamMember.updateMany({ where: { eventId: event.id, userId: finance.id }, data: { revokedAt: new Date() } });
     await assert.rejects(() => paymentsService.createIncomeRecord(finance, { eventId: event.id, amount: "1.00", sourceType: "DONATION", sourceLabel: "Revoked actor", referenceText: "Must be rejected" }, [], randomUUID()), (error: { statusCode?: number }) => error.statusCode === 403); checks++;
     check(await prisma.incomeRecord.count({ where: { eventId: event.id } }) === incomesBeforeRevocation, "An actor revoked after authentication could still write");
+    // What the System Admin's lists can be narrowed down to.
+    const systemAdmin: AuthenticatedUser = { id: owner.id, fullName: "Reader", email: "reader@example.com", status: AccountStatus.ACTIVE, roles: [RoleCode.SYSTEM_ADMIN], eventRoles: [] };
+    const history = await auditService.listAuditLogs(systemAdmin, { eventId: event.id, area: "payments", pageSize: 50 });
+    check(history.logs.length > 0 && history.logs.every((log) => log.action.startsWith("payments.")), "The history of one event and one kind showed something else");
+    check((await auditService.listAuditLogs(systemAdmin, { eventId: event.id, search: "PAYMENTS.PROOF" })).logs.length > 0, "Searching the history ignored what was done");
+    check((await auditService.listAuditLogs(systemAdmin, { eventId: event.id, search: "100%_none" })).logs.length === 0, "Searching the history treated a percent sign as a wildcard");
+    const kinds = async (kind: "STUDENT" | "TEAM" | "ADMIN" | "BLOCKED") => (await usersService.listUsers({ search: run, kind, pageSize: 50 })).users.map((user) => user.id);
+    check((await kinds("TEAM")).includes(actors[4]!.id) && !(await kinds("TEAM")).includes(finance.id), "Team accounts are not the people who are on an event team now");
+    check(!(await kinds("ADMIN")).length, "An event team member was listed as a System Admin");
+    await prisma.user.update({ where: { id: actors[4]!.id }, data: { status: AccountStatus.SUSPENDED } });
+    check((await kinds("BLOCKED")).join() === actors[4]!.id, "Blocked accounts were not found");
     console.log(`Project audit regression verification passed (${checks} checks).`);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((e) => e ? reject(e) : resolve()));

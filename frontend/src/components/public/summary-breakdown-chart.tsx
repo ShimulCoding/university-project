@@ -33,7 +33,7 @@ export function SummaryBreakdownChart({
 
       {items.length === 0 || numericTotal <= 0 ? (
         <div className="mt-5 rounded-[1rem] border border-border/70 bg-panel px-4 py-4 text-sm text-muted-foreground">
-          No public-safe breakdown lines are available for this side of the report yet.
+          Nothing was spent for this event.
         </div>
       ) : (
         <div className="mt-5 space-y-4">
@@ -56,7 +56,7 @@ export function SummaryBreakdownChart({
                     {item.label}
                   </div>
                   <div className="tabular-nums text-muted-foreground">
-                    {formatMoney(item.amount)} | {percentage.toFixed(1)}%
+                    {formatMoney(item.amount)} ({percentage.toFixed(1)}%)
                   </div>
                 </div>
                 <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-panel shadow-inset">
@@ -70,7 +70,7 @@ export function SummaryBreakdownChart({
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {item.segment}
-                  {item.recordCount > 0 ? ` | ${item.recordCount} record(s)` : ""}
+                  {item.recordCount > 1 ? `, ${item.recordCount} payments` : ""}
                 </div>
               </div>
             );

@@ -1,22 +1,13 @@
 import Link from "next/link";
 import { ArrowRight, Banknote, CalendarDays, CheckCircle2, MapPin, UsersRound } from "lucide-react";
+import type { EventCardContext } from "@/lib/api/student";
 import type { PublicEvent } from "@/types";
 import { describeRegistration, formatFee, formatSchedule, isRegistrationOpen } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-type StudentEventContext = {
-  isSignedIn: boolean;
-  registrationByEventId: Record<string, string>;
-};
-export function PublicEventCard({
-  event,
-  studentCtx,
-}: {
-  event: PublicEvent;
-  studentCtx?: StudentEventContext | undefined;
-}) {
-  const registrationId = studentCtx?.registrationByEventId[event.id];
+export function PublicEventCard({ event, context }: { event: PublicEvent; context: EventCardContext }) {
+  const registrationId = context.registrationByEventId[event.id];
   const open = isRegistrationOpen(event);
   const registration = describeRegistration(event);
   const fee = formatFee(event.registrationFee);
@@ -32,7 +23,7 @@ export function PublicEventCard({
         ) : null}
       </div>
       <div className="flex flex-1 flex-col p-6">
-        <h3 className=" text-2xl font-semibold leading-snug tracking-tight">
+        <h3 className="text-2xl font-semibold leading-snug tracking-tight">
           <Link
             className="focus-ring rounded-lg hover:text-success"
             href={`/events/${event.slug}`}
@@ -42,7 +33,7 @@ export function PublicEventCard({
         </h3>
         <p className="mt-3 line-clamp-3 text-sm leading-7 text-muted-foreground">
           {event.description ??
-            "Discover the program and check its registration details."}
+            "The organizers have not written a description yet."}
         </p>
         <div className="mt-auto pt-6">
           <div className="space-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
@@ -83,7 +74,7 @@ export function PublicEventCard({
             ) : open ? (
               <Button asChild size="sm">
                 <Link href={`/events/${event.slug}/register`}>
-                  {studentCtx?.isSignedIn
+                  {context.isSignedIn
                     ? "Register now"
                     : "Sign in to register"}
                 </Link>

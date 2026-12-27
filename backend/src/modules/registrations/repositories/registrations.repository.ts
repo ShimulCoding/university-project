@@ -3,6 +3,7 @@ import { PaymentProofState, Prisma, type RegistrationPaymentState } from "@prism
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
 import type { PaginationOptions } from "../../../utils/pagination";
+import { containsText } from "../../../utils/text-utils";
 import { registrationDetailInclude } from "../registrations.mappers";
 
 type CreateRegistrationData = {
@@ -21,7 +22,7 @@ export const liveRegistration = { cancelledAt: null } as const;
 type EventListFilters = { search?: string | undefined; paymentState?: RegistrationPaymentState | undefined };
 
 function buildEventWhere(eventId: string, { search, paymentState }: EventListFilters = {}): Prisma.RegistrationWhereInput {
-  const contains = search?.trim() ? { contains: search.trim(), mode: Prisma.QueryMode.insensitive } : undefined;
+  const contains = search?.trim() ? containsText(search) : undefined;
   return {
     eventId,
     ...liveRegistration,

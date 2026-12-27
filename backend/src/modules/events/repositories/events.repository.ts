@@ -3,6 +3,7 @@ import { EventStatus, PaymentProofState, Prisma, type RoleCode } from "@prisma/c
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
 import type { PaginationOptions } from "../../../utils/pagination";
+import { containsText } from "../../../utils/text-utils";
 import { eventManageInclude, publicEventStatuses } from "../events.mappers";
 import type { EventListFilters } from "../types/events.types";
 
@@ -22,16 +23,10 @@ function buildSearchWhere(search: string | undefined): Prisma.EventWhereInput | 
   return {
     OR: [
       {
-        title: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
+        title: containsText(trimmedSearch),
       },
       {
-        slug: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
+        slug: containsText(trimmedSearch),
       },
     ],
   };

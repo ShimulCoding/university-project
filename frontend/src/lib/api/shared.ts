@@ -50,6 +50,14 @@ export function buildApiUrl(path: string, query?: Record<string, string | undefi
   return url.toString();
 }
 
+/** For answers that did not come from our own server, such as a proxy's error page. */
+function describeStatus(status: number) {
+  if (status === 413) return "The file is too large.";
+  if (status === 429) return "Too many requests at once. Please wait a few minutes and try again.";
+  if (status >= 502 && status <= 504) return "The site is restarting or very busy. Please try again in a minute.";
+  return "This could not be completed. Please try again.";
+}
+
 export async function parseApiResponse<T>(response: Response): Promise<T> {
   if (response.status === 204) {
     return undefined as T;
@@ -65,22 +73,7 @@ export async function parseApiResponse<T>(response: Response): Promise<T> {
   }
 
   if (!response.ok) {
-    let fallbackMessage = "The request could not be completed.";
-    
-    if (text && !text.trim().startsWith("<")) {
-      // Use plain text response if it's not HTML
-      fallbackMessage = text.length > 100 ? `${text.slice(0, 100)}...` : text;
-    } else if (response.statusText) {
-      fallbackMessage = `HTTP Error ${response.status}: ${response.statusText}`;
-    } else {
-      fallbackMessage = `HTTP Error ${response.status}`;
-    }
-
-    throw new ApiError(
-      payload?.message ?? fallbackMessage,
-      response.status,
-      payload?.issues,
-    );
+    throw new ApiError(payload?.message ?? describeStatus(response.status), response.status, payload?.issues);
   }
 
   return payload as T;

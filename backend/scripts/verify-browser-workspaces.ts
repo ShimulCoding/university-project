@@ -251,17 +251,9 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
     }
     for (const path of [
       "new-event",
-      "controls",
       "my-events",
     ]) {
       await visit(`/dashboard/${path}`, "System");
-    }
-    if (process.env.VERIFY_DESIGN === "1") {
-      await visit("/dashboard/controls", "Controls & patterns");
-      for (const example of ["Data Grids", "System Feedback"]) {
-        await page.getByRole("button", { name: new RegExp(example) }).click();
-        await reviewDesign(`/dashboard/controls?example=${example}`);
-      }
     }
     await visit(
       `/dashboard/users?userId=${fixture.studentUserId}`,
@@ -408,7 +400,7 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
     await page.waitForURL(`${fixture.frontend}/events/${fixture.eventSlug}`);
     // The page streams behind a loading screen, so its own status is 200; check what the student sees.
     await page.goto(cancelledUrl);
-    await page.getByRole("heading", { name: "This page or record could not be found" }).waitFor({ state: "visible" });
+    await page.getByRole("heading", { name: "This page could not be found" }).waitFor({ state: "visible" });
     await visit(`/events/${fixture.eventSlug}/register`, "Create your registration");
     await register();
     assert.notEqual(page.url(), cancelledUrl, "Registering again must open a new registration");

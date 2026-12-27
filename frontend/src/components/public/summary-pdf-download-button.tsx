@@ -169,33 +169,32 @@ export function createSummaryPdf(
   /* ===== Page 1: Header + Totals + Summary Table ===== */
   addPage();
 
-  addText("Public Financial Summary", M, 20, "F2");
+  addText("Financial summary", M, 20, "F2");
   y -= 26;
-  addText("MU CSE Financial Transparency Platform", M, 10);
+  addText("MU CSE Transparency", M, 10);
   y -= 20;
   page.cmds.push(line(M, y, RIGHT, y));
   y -= 24;
 
   kv("Event", summary.event.title);
-  kv("Status", summary.event.status);
   kv(
     "Published",
     summary.publishedAt ? formatDate(summary.publishedAt) : "Not published",
   );
-  kv("Reconciliation", summary.reconciliation.status);
+  kv("Checked", "Prepared by the Finance Controller, confirmed by an Approver");
 
   y -= 12;
   ensureSpace(30);
-  addText("Financial Totals", M, 14, "F2");
+  addText("In short", M, 14, "F2");
   y -= 22;
   page.cmds.push(line(M, y, RIGHT, y));
   y -= 16;
 
   /* Totals table */
   const totals: [string, string][] = [
-    ["Total Collected", money(summary.totals.collected)],
-    ["Total Spent", money(summary.totals.spent)],
-    ["Closing Balance", money(summary.totals.closingBalance)],
+    ["Collected", money(summary.totals.collected)],
+    ["Spent", money(summary.totals.spent)],
+    ["Left over", money(summary.totals.closingBalance)],
   ];
   totals.forEach((row) => {
     ensureSpace(18);
@@ -211,19 +210,19 @@ export function createSummaryPdf(
   /* Breakdown table */
   if (summary.payload) {
     ensureSpace(30);
-    addText("Summary Breakdown", M, 14, "F2");
+    addText("Where it came from and went", M, 14, "F2");
     y -= 22;
     page.cmds.push(line(M, y, RIGHT, y));
     y -= 16;
 
     const rows: [string, string][] = [
       [
-        "Verified registration income",
+        "Student registration fees",
         money(summary.payload.breakdown.registrationIncome),
       ],
-      ["Manual income records", money(summary.payload.breakdown.manualIncome)],
+      ["Sponsors, donors and other income", money(summary.payload.breakdown.manualIncome)],
       [
-        "Settled expense records",
+        "Paid expenses",
         money(summary.payload.breakdown.settledExpense),
       ],
     ];
@@ -242,7 +241,7 @@ export function createSummaryPdf(
   if (incomeItems.length > 0 && numericTotal > 0) {
     y -= 16;
     ensureSpace(230);
-    addText("Income Source Breakdown (Pie Chart)", M, 14, "F2");
+    addText("Where the money came from", M, 14, "F2");
     y -= 22;
     page.cmds.push(line(M, y, RIGHT, y));
     y -= 10;
@@ -307,16 +306,16 @@ export function createSummaryPdf(
 
     if (y - 260 < M) addPage();
 
-    addText("Expense: Budget vs Actual (Bar Chart)", M, 14, "F2");
+    addText("Planned and spent", M, 14, "F2");
     y -= 22;
     page.cmds.push(line(M, y, RIGHT, y));
     y -= 10;
 
     // Legend
     page.cmds.push(rect(M, y - 6, 10, 8, BUDGET_HEX));
-    page.cmds.push(txt("Budget", M + 14, y, 8));
+    page.cmds.push(txt("Planned", M + 14, y, 8));
     page.cmds.push(rect(M + 80, y - 6, 10, 8, ACTUAL_HEX));
-    page.cmds.push(txt("Actual", M + 94, y, 8));
+    page.cmds.push(txt("Spent", M + 94, y, 8));
     y -= 20;
 
     // Chart area
@@ -394,14 +393,14 @@ export function createSummaryPdf(
 
     // Detail table
     ensureSpace(36);
-    addText("Category Detail:", M, 9, "F2");
+    addText("Each category", M, 9, "F2");
     y -= 14;
     pairs.forEach((pair) => {
       const labelLines = wrapText(pair.category, 210, 8);
       const detailLines: string[] = [];
       if (pair.budget > 0)
-        detailLines.push(`Budget: ${money(pair.budgetExact)}`);
-      detailLines.push(`Actual: ${money(pair.actualExact)}`);
+        detailLines.push(`Planned: ${money(pair.budgetExact)}`);
+      detailLines.push(`Spent: ${money(pair.actualExact)}`);
       const diff = Number(pair.difference);
       if (pair.budget > 0 && diff !== 0) {
         detailLines.push(
@@ -426,10 +425,10 @@ export function createSummaryPdf(
     page.cmds.push(line(M, y, RIGHT, y, 0.3));
     y -= 14;
     if (Number(totalBudget) > 0) {
-      addText(`Total Budget: ${money(totalBudget)}`, M, 9, "F2");
+      addText(`Planned in all: ${money(totalBudget)}`, M, 9, "F2");
       y -= 14;
     }
-    addText(`Total Actual: ${money(totalActual)}`, M, 9, "F2");
+    addText(`Spent in all: ${money(totalActual)}`, M, 9, "F2");
     y -= 14;
   }
 
@@ -437,7 +436,7 @@ export function createSummaryPdf(
   if (incomeItems.length > 0 && numericTotal > 0) {
     y -= 16;
     ensureSpace(40);
-    addText("Income Source Details", M, 14, "F2");
+    addText("Every source of money", M, 14, "F2");
     y -= 22;
     page.cmds.push(line(M, y, RIGHT, y));
     y -= 14;
@@ -472,7 +471,7 @@ export function createSummaryPdf(
     if (expenseTotal > 0) {
       y -= 16;
       ensureSpace(40);
-      addText("Expense Itemized Breakdown", M, 14, "F2");
+      addText("Every paid expense", M, 14, "F2");
       y -= 22;
       page.cmds.push(line(M, y, RIGHT, y));
       y -= 14;

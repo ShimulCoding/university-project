@@ -86,7 +86,7 @@ export function ExpenseBudgetActualChart({
 
       {pairs.length === 0 || (!hasBudgetData && !hasActualData) ? (
         <div className="mt-5 rounded-[1rem] border border-border/70 bg-panel px-4 py-4 text-sm text-muted-foreground">
-          No expense or budget data is available for this report yet.
+          This event had no budget and no expense.
         </div>
       ) : (
         <>
@@ -97,14 +97,14 @@ export function ExpenseBudgetActualChart({
                 className="inline-block h-3.5 w-5 rounded-sm"
                 style={{ backgroundColor: BUDGET_COLOR }}
               />
-              Budget
+              Planned
             </div>
             <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
               <span
                 className="inline-block h-3.5 w-5 rounded-sm"
                 style={{ backgroundColor: ACTUAL_COLOR }}
               />
-              Actual
+              Spent
             </div>
           </div>
 
@@ -120,7 +120,7 @@ export function ExpenseBudgetActualChart({
               className="w-full"
               style={{ minWidth: `${Math.min(SVG_WIDTH, 520)}px` }}
               role="img"
-              aria-label="Budget and actual expense comparison, amounts in BDT"
+              aria-label="Planned and spent money for each category, amounts in taka"
             >
               {/* Y-axis grid lines and labels */}
               {yTicks.map((tick) => {
@@ -275,6 +275,7 @@ export function ExpenseBudgetActualChart({
               const diff = Number(pair.difference);
               const isOverBudget = pair.budget > 0 && diff > 0;
               const isUnderBudget = pair.budget > 0 && diff < 0;
+              const difference = formatMoney(pair.difference.replace("-", ""));
               return (
                 <button
                   type="button"
@@ -298,22 +299,22 @@ export function ExpenseBudgetActualChart({
                     {pair.budget > 0 && (
                       <>
                         <span style={{ color: BUDGET_COLOR }}>
-                          Budget: {formatMoney(pair.budgetExact)}
+                          Planned: {formatMoney(pair.budgetExact)}
                         </span>
                         <span className="mx-1.5 text-border">|</span>
                       </>
                     )}
                     <span style={{ color: ACTUAL_COLOR }}>
-                      Actual: {formatMoney(pair.actualExact)}
+                      Spent: {formatMoney(pair.actualExact)}
                     </span>
                     {isOverBudget && (
                       <span className="ml-1.5 text-xs font-semibold text-destructive">
-                        +{formatMoney(pair.difference)}
+                        {difference} more
                       </span>
                     )}
                     {isUnderBudget && (
                       <span className="ml-1.5 text-xs font-semibold text-success">
-                        {formatMoney(pair.difference)}
+                        {difference} less
                       </span>
                     )}
                   </span>
@@ -326,7 +327,7 @@ export function ExpenseBudgetActualChart({
           <div className="mt-4 flex flex-wrap gap-4 border-t border-border/50 pt-4">
             {hasBudgetData && (
               <div className="text-sm">
-                <span className="text-muted-foreground">Total budget: </span>
+                <span className="text-muted-foreground">Planned in all: </span>
                 <span className="font-semibold tabular-nums text-foreground">
                   {formatMoney(
                     sumExactMoney(pairs.map((pair) => pair.budgetExact)),
@@ -336,7 +337,7 @@ export function ExpenseBudgetActualChart({
             )}
             {hasActualData && (
               <div className="text-sm">
-                <span className="text-muted-foreground">Total actual: </span>
+                <span className="text-muted-foreground">Spent in all: </span>
                 <span className="font-semibold tabular-nums text-foreground">
                   {formatMoney(
                     sumExactMoney(pairs.map((pair) => pair.actualExact)),

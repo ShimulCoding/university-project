@@ -2,6 +2,7 @@ import { Prisma, type AuditLog } from "@prisma/client";
 
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
+import { containsText } from "../../../utils/text-utils";
 import type { PaginationOptions } from "../../../utils/pagination";
 import type { AuditFilters, CreateAuditLogInput } from "../types/audit.types";
 import { sanitizeAuditMetadata } from "../../../utils/audit-metadata";
@@ -19,6 +20,24 @@ function buildAuditWhere(filters: AuditFilters): Prisma.AuditLogWhereInput {
 
   if (filters.entityId) {
     where.entityId = filters.entityId;
+  }
+
+  if (filters.eventId) {
+    where.eventId = filters.eventId;
+  }
+
+  if (filters.area) {
+    where.action = { startsWith: `${filters.area}.` };
+  }
+
+  if (filters.search) {
+    const contains = containsText(filters.search);
+    where.OR = [
+      { entityId: filters.search },
+      { summary: contains },
+      { action: contains },
+      { actor: { is: { OR: [{ fullName: contains }, { email: contains }] } } },
+    ];
   }
 
   return where;

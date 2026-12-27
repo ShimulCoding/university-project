@@ -15,6 +15,7 @@ export const listUsersSchema = z.object({
   query: z.object({
     ...paginationQuerySchema,
     search: z.string().trim().max(100).optional(),
+    kind: z.enum(["", "STUDENT", "TEAM", "ADMIN", "BLOCKED"]).optional(),
   }),
 });
 

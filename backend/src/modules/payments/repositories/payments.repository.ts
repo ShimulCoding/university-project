@@ -3,6 +3,7 @@ import { IncomeState, PaymentProofState, Prisma, type DocumentCategory } from "@
 import { prisma } from "../../../config/prisma";
 import type { DbClient } from "../../../types/database";
 import type { PaginationOptions } from "../../../utils/pagination";
+import { containsText } from "../../../utils/text-utils";
 import {
   incomeRecordDetailInclude,
   paymentProofDetailInclude,
@@ -55,47 +56,29 @@ function buildQueueWhere(filters: PaymentVerificationQueueFilters): Prisma.Payme
     where.OR = [
       {
         registration: {
-          participantName: {
-            contains: trimmedSearch,
-            mode: "insensitive",
-          },
+          participantName: containsText(trimmedSearch),
         },
       },
       {
         registration: {
-          studentId: {
-            contains: trimmedSearch,
-            mode: "insensitive",
-          },
+          studentId: containsText(trimmedSearch),
         },
       },
       {
         registration: {
-          email: {
-            contains: trimmedSearch,
-            mode: "insensitive",
-          },
+          email: containsText(trimmedSearch),
         },
       },
       {
         registration: {
-          registrationCode: {
-            contains: trimmedSearch,
-            mode: "insensitive",
-          },
+          registrationCode: containsText(trimmedSearch),
         },
       },
       {
-        transactionReference: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
+        transactionReference: containsText(trimmedSearch),
       },
       {
-        referenceText: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
+        referenceText: containsText(trimmedSearch),
       },
     ];
   }
@@ -119,16 +102,10 @@ function buildIncomeWhere(filters: { eventId?: string | undefined; eventIds?: st
   if (trimmedSearch) {
     where.OR = [
       {
-        sourceLabel: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
+        sourceLabel: containsText(trimmedSearch),
       },
       {
-        referenceText: {
-          contains: trimmedSearch,
-          mode: "insensitive",
-        },
+        referenceText: containsText(trimmedSearch),
       },
     ];
   }

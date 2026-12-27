@@ -38,7 +38,7 @@ export type DashboardNavigationItem = {
 export const dashboardNavigation: DashboardNavigationItem[] = [
   { href: "/dashboard", label: "Overview", description: "What needs you now", icon: LayoutDashboard, roles: ["SYSTEM_ADMIN"] },
   { href: "/dashboard/events", label: "Events and teams", description: "Create events, choose their teams and publish them", icon: CalendarDays, roles: ["SYSTEM_ADMIN"] },
-  { href: "/dashboard/users", label: "Accounts and roles", description: "Create, find and suspend accounts", icon: ShieldCheck, roles: ["SYSTEM_ADMIN"] },
+  { href: "/dashboard/users", label: "Accounts", description: "Find, create and suspend accounts", icon: ShieldCheck, roles: ["SYSTEM_ADMIN"] },
   { href: "/dashboard/complaints", label: "Complaints", description: "Answer general complaints and read the events' ones", icon: ShieldEllipsis, roles: ["SYSTEM_ADMIN"] },
   { href: "/dashboard/audit", label: "Audit log", description: "Who did what, and when", icon: Archive, roles: ["SYSTEM_ADMIN"] },
 ];

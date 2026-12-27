@@ -2,7 +2,10 @@ import type { AccountStatus, RoleCode } from "@prisma/client";
 
 import type { PaginationInput } from "../../../utils/pagination";
 
-export type UserListFilters = PaginationInput & { search?: string };
+/** STUDENT, TEAM (works on an event), ADMIN, BLOCKED (cannot sign in). */
+export type AccountKind = "STUDENT" | "TEAM" | "ADMIN" | "BLOCKED";
+
+export type UserListFilters = PaginationInput & { search?: string; kind?: AccountKind | "" };
 
 export type CreateUserInput = {
   fullName: string;

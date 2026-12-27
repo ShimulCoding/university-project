@@ -56,6 +56,7 @@ export function RecordList({
   description,
   rows,
   selectedId,
+  amountTitle = "Amount",
   statusTitle = "Status",
   empty,
 }: {
@@ -63,6 +64,7 @@ export function RecordList({
   description?: string;
   rows: RecordRow[];
   selectedId?: string | undefined;
+  amountTitle?: string;
   statusTitle?: string;
   empty: { icon: LucideIcon; title: string; description: string };
 }) {
@@ -82,7 +84,7 @@ export function RecordList({
             <TableHeader>
               <TableRow>
                 <TableHead>What</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
+                <TableHead className="text-right">{amountTitle}</TableHead>
                 <TableHead>{statusTitle}</TableHead>
               </TableRow>
             </TableHeader>

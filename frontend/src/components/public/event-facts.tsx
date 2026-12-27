@@ -4,10 +4,11 @@ import { describeRegistration, formatFee, formatSchedule } from "@/lib/format";
 /** The facts a student needs before deciding: when, where, how much, who to ask. */
 export function EventFacts({ event }: { event: PublicEvent }) {
   const registration = describeRegistration(event);
+  const isOver = event.status === "COMPLETED" || event.status === "CLOSED";
   const facts = [
     ["When", formatSchedule(event.schedule.startsAt, event.schedule.endsAt)],
-    ["Where", event.venue ?? "To be announced"],
-    ["Entry fee", formatFee(event.registrationFee) ?? "Not stated yet. Ask the organizers."],
+    ["Where", event.venue ?? (isOver ? "Not stated" : "To be announced")],
+    ["Entry fee", formatFee(event.registrationFee) ?? (isOver ? "Not stated" : "Not stated yet. Ask the organizers.")],
     ["Registration", [registration.label, registration.detail].filter(Boolean).join(". ")],
     ...(event.contactInfo ? [["Questions", event.contactInfo]] : []),
   ];

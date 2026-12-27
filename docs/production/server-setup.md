@@ -77,7 +77,7 @@ docker volume rm mu-launch_pgdata
 Then repeat from `up -d db`.
 
 ## Before opening to students: the student list
-Without a list, anyone can sign up with any Student ID, and the first person to use an ID keeps it. Ask the department for a list of Student IDs and email addresses, then import it under **Accounts and roles → Student list for sign-up** (CSV, or paste two columns from Excel).
+Without a list, anyone can sign up with any Student ID, and the first person to use an ID keeps it. Ask the department for a list of Student IDs and email addresses, then import it under **Accounts → Student list for sign-up** (CSV, or paste two columns from Excel).
 
 While a list is in use:
 - Sign-up needs a listed Student ID **and** that student's own email address.

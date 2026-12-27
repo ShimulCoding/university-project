@@ -6,6 +6,9 @@ import type { AuditFilters } from "../types/audit.types";
 export const auditController = {
   async listAuditLogs(request: Request, response: Response) {
     const filters: AuditFilters = {
+      search: request.query.search as string | undefined,
+      area: request.query.area as string | undefined,
+      eventId: request.query.eventId as string | undefined,
       actorId: request.query.actorId as string | undefined,
       entityType: request.query.entityType as string | undefined,
       entityId: request.query.entityId as string | undefined,

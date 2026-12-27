@@ -1,6 +1,6 @@
 import { cache } from "react";
 
-import { apiList } from "@/lib/api/list";
+import { apiList, apiOptions } from "@/lib/api/list";
 import type { Pagination } from "@/lib/api/list";
 import type { ComplaintListItem, ComplaintRecord, RegistrationRecord, RemovedRegistration, UserProfile } from "@/types";
 
@@ -27,6 +27,16 @@ export async function getRegistration(registrationId: string) {
   );
 
   return response.registration;
+}
+
+export type EventCardContext = { isSignedIn: boolean; registrationByEventId: Record<string, string> };
+
+/** What an event card needs to know about the visitor: signed in or not, and which events they already joined. */
+export async function getEventCardContext(): Promise<EventCardContext> {
+  const user = await getCurrentUser();
+  if (!user) return { isSignedIn: false, registrationByEventId: {} };
+  const registrations = user.studentId ? await apiOptions<RegistrationRecord>("/registrations/me", "registrations") : [];
+  return { isSignedIn: true, registrationByEventId: Object.fromEntries(registrations.map((registration) => [registration.event.id, registration.id])) };
 }
 
 export async function listMyRegistrations(page?: string, eventId?: string) {

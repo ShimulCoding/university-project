@@ -1,11 +1,11 @@
-# Runs on every pull request and on main. No secrets, no deployment: only
+# Runs on every pull request, on main and on launch branches. No secrets, no deployment: only
 # throwaway databases, fake data and read access to the code.
 name: Checks
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "launch/**"]
   schedule:
     - cron: "17 1 * * 1" # weekly: catches new security advisories without a code change
   workflow_dispatch:

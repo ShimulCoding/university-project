@@ -2,6 +2,21 @@
 
 ## Active Architecture
 
+- 2026-12-27 launch preparation, phases 1 and 2 of `docs/TASK_LIST.md` (branch `launch/single-server`). The task list is the current plan; this entry supersedes the older lines below where they differ.
+  - **Updates on a live server:** `infra/production/update.sh` takes a backup, builds, migrates, repairs the runtime role's grants (`db-roles.sh` can now be re-run) and restarts. Every new table or column must be added to `docs/security-runtime-grants.sql`; `scripts/scalability/verify-cutover-grant-contracts.mjs` fails otherwise.
+  - **Student list:** `StudentRosterEntry` and `/api/student-roster` (System Admin only). While a list exists, self sign-up needs a listed Student ID with that student's email; every mismatch gets the same answer. Without a list, sign-up is unchanged. Rows are marked removed, never deleted.
+  - **Limits:** sign-up 60 per address per 15 minutes; session renewal 30 per account; recovery and similar routes 10 per address; sign-in 10 failures per address.
+  - **Transactions:** session renewal uses `sessionTransaction`. Event registration locks the event `FOR NO KEY UPDATE`, then the user and the live sessions `FOR SHARE`, so a suspension or sign-out can no longer race it.
+  - **Backups** are streamed (no second copy on disk). A failed restore leaves a clear way to run it again. Database passwords are no longer in container environments.
+  - **Checks:** `.github/workflows/checks.yml` runs builds, types, lint, contracts, audit gate, database suites, every browser suite and (outside pull requests) the full stack. The same commands are in the README.
+  - **Verification on 2026-12-27 (local, fake data):**
+    - Backend suites: signup 15, refresh 7, registration authority 4, student list 29, project audit 81, event workspaces 96.
+    - Browser suites against production builds: policy 15, MFA 74, reset 91, design 298, workspaces 1183.
+    - `smoke-local.sh`: 43 checks, ClamAV real memory peak 955 of 1536 MiB.
+    - `verify-db-roles.sh` 12, `verify-backup-restore.sh` 10, lockfile install, lint, client, UI, policy and glob checks pass.
+    - Full `npm audit`: only the accepted Prisma command-line item (GHSA-7589-6fvf-x4pw) is left.
+  - **Still open:** the real server, email delivery, alerts, off-site backup and the 2,000-student run need the owner's accounts.
+
 - 2026-12-12 single-server launch branch `launch/single-server` (from merged `main` `afd51af`, PR #2). Built and verified locally. The real server, email, alert and capacity runs are pending owner accounts.
   - **Production layout:** `infra/production/compose.yaml`.
     - Caddy is the only public service (80/443).

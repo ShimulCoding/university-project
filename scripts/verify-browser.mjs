@@ -93,7 +93,10 @@ async function main() {
     if (only && !only.includes(name)) return;
     const [workspace, script] = suites[name]; const began = Date.now();
     try { const child = await run(`suite-${name}`, node, [tsx, script], { cwd: at(workspace), env: suiteEnv }); console.log(`PASS ${name} (${Math.round((Date.now() - began) / 1000)}s): ${child.lines.filter((line) => /pass/i.test(line)).at(-1) ?? "completed"}`); }
-    catch (error) { failures.push(name); console.log(`FAIL ${name}: ${error.message}`); }
+    catch (error) {
+      failures.push(name); console.log(`FAIL ${name}: ${error.message}`);
+      if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=Browser suites::${name}`);
+    }
   };
   // Signed-in suites share the API's per-address sign-in limits, so they run one
   // after another; the two signed-out suites run beside them.

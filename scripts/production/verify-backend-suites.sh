@@ -75,6 +75,7 @@ for suite in "$@"; do
     echo "PASS $suite: $(grep -E "passed|^[^a-z]*pass [0-9]+$" "$log" | tail -1)"
   else
     status=1; echo "FAIL $suite"
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then echo "::error title=Backend suites::$suite"; fi
     grep -vE '^\{"event":"http.request"|^\s*$' "$log" | tail -${FAIL_LINES:-15}
   fi
 done

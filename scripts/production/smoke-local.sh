@@ -24,8 +24,15 @@ FAILURES=0
 
 exec 3>&1  # results go to fd 3 so a check's own output redirection never hides them
 pass() { echo "PASS $1" >&3; }
-fail() { echo "FAIL $1" >&3; FAILURES=$((FAILURES + 1)); }
-check() { name=$1; shift; if "$@"; then pass "$name"; else fail "$name"; fi; }
+fail() { # name; on GitHub also as an annotation, because job logs are hidden from signed-out visitors
+  echo "FAIL $1" >&3; FAILURES=$((FAILURES + 1))
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then echo "::error title=Full stack::$1" >&3; fi
+  { $COMPOSE ps -a --format '     {{.Service}}: {{.Status}}'; $COMPOSE logs --no-color --tail 8; } >&3 2>&1  # throwaway data only
+}
+check() {
+  name=$1; shift; began=$(date +%s)
+  if "$@"; then pass "$name"; else fail "$name (after $(($(date +%s) - began)) s)"; fi
+}
 secret() { openssl rand -hex 32; }  # same recipe as docs/production/server-setup.md
 wait_healthy() { # service timeout_seconds
   i=0

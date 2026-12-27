@@ -163,6 +163,7 @@ model User {
   roleAssignmentsCreated         UserRole[]              @relation("RoleAssigner")
   eventTeamMemberships           EventTeamMember[]       @relation("EventTeamMemberUser")
   eventTeamAssignmentsCreated    EventTeamMember[]       @relation("EventTeamMemberAssigner")
+  rosterEntriesImported          StudentRosterEntry[]    @relation("RosterImporter")
   passwordResetTokens            PasswordResetToken[]
   financialOperations            FinancialIdempotency[]
   vendorsCreated                 Vendor[]                @relation("VendorCreator")
@@ -170,6 +171,18 @@ model User {
   expenseRequestsClosed          ExpenseRequest[]        @relation("ExpenseRequestCloser")
   expenseRecordsConfirmed        ExpenseRecord[]         @relation("ExpenseRecordConfirmer")
   vendorInvoicesRecorded         VendorInvoice[]         @relation("VendorInvoiceRecorder")
+}
+
+/// The department's student list. While it has active entries, self sign-up must match one.
+model StudentRosterEntry {
+  studentId    String    @id
+  email        String?
+  importedById String?
+  importedAt   DateTime  @default(now())
+  removedAt    DateTime?
+  importedBy   User?     @relation("RosterImporter", fields: [importedById], references: [id])
+
+  @@index([removedAt])
 }
 
 model Role {

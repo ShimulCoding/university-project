@@ -315,6 +315,28 @@ export async function verifyBrowserWorkspaces(fixture: Fixture) {
       "Selecting another account retained the previous profile fields",
     );
     checks++;
+
+    // Find one account among many, then import and stop using a student list.
+    await page.getByLabel("Find an account").fill(fixture.studentId);
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await page.waitForURL((url) => url.searchParams.get("search") === fixture.studentId);
+    await bodyIncludes("1 account, page 1 of 1");
+    const list = page.locator("#student-list");
+    await list.getByText("No list is in use.", { exact: false }).waitFor();
+    await list.getByLabel("Or paste the list").fill("not a student");
+    await list.getByRole("button", { name: "Import student list" }).click();
+    await list.getByRole("alert").getByText("Nothing was imported", { exact: false }).waitFor();
+    await list.getByLabel("List file").setInputFiles({
+      name: "students.csv", mimeType: "text/csv", buffer: Buffer.from("Student ID,Email\r\n231-115-001,listed@example.com\r\n"),
+    });
+    await page.waitForFunction(() => document.querySelector<HTMLTextAreaElement>("#student-list textarea")?.value.includes("231-115-001"));
+    await list.getByRole("button", { name: "Import student list" }).click();
+    await list.getByText("Sign-up is checked against 1 student.", { exact: false }).waitFor();
+    await reviewDesign("/dashboard/users#student-list");
+    await list.getByRole("button", { name: "Stop using the list" }).click();
+    await list.getByRole("button", { name: "Yes, open sign-up to every Student ID" }).click();
+    await list.getByText("No list is in use.", { exact: false }).waitFor();
+    checks += 5;
     await context.clearCookies();
     await visit("/", "Financial");
     await visit("/events", "Public events");

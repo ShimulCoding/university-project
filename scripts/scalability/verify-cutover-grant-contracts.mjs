@@ -12,8 +12,8 @@ export function prismaGrantManifest(source) {
     return [name, values.sort()];
   }));
   const models = [...source.matchAll(/^model (\w+) \{\s*([\s\S]*?)^\}/gm)];
-  assert.equal(models.length, 27, "Current approved grant policy covers exactly 27 application models");
-  assert.equal(Object.keys(enums).length, 18, "Current approved grant policy covers exactly 18 enums");
+  assert.equal(models.length, 34, "Current approved grant policy covers exactly 34 application models");
+  assert.equal(Object.keys(enums).length, 25, "Current approved grant policy covers exactly 25 enums");
   const names = new Set(models.map(([, name]) => name));
   const scalarTypes = { String: "text", Int: "integer", BigInt: "bigint", Boolean: "boolean", DateTime: "timestamp(3) without time zone", Json: "jsonb" };
   const columns = {};
@@ -33,6 +33,7 @@ export function prismaGrantManifest(source) {
       if (typeName === "Decimal") { assert(decimal, "Decimal precision must be explicit"); type = `numeric(${decimal[1]},${decimal[2]})`; }
       const native = attributes.match(/@db\.(\w+)(?:\([^)]*\))?/);
       if (native?.[1] === "Uuid") type = "uuid";
+      else if (native?.[1] === "Date") type = "date";
       else if (native?.[1] === "Char") { const character = attributes.match(/@db\.Char\((\d+)\)/); assert(character); type = `character(${character[1]})`; }
       else assert(!native || native[1] === "Decimal", "Unknown native column type requires explicit grant review");
       assert(type, "Unknown scalar column type requires explicit grant review");

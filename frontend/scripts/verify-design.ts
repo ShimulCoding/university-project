@@ -37,6 +37,7 @@ async function main() {
     "/complaints/new",
     "/dashboard",
     "/reset-password",
+    "/privacy",
     "/reset-password?token=design-preview-only",
     "/design-verification-missing-page",
   ];

@@ -5,6 +5,7 @@ import path from "node:path";
 import test, { after } from "node:test";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../src/config/prisma";
+import { disconnectFixtureDatabase, fixturePrisma } from "../helpers/fixture-database";
 import { cleanupFixtures, createControlledEvent } from "./fixtures";
 
 const run = randomUUID();
@@ -13,9 +14,10 @@ const createdEventIds: string[] = [];
 
 after(async () => {
   await cleanupFixtures();
-  await prisma.supportingDocument.deleteMany({ where: { originalName: { startsWith: `dp-schema-${run}` } } });
-  await prisma.event.deleteMany({ where: { id: { in: createdEventIds } } });
-  await prisma.vendor.deleteMany({ where: { id: { in: vendorIds } } });
+  await fixturePrisma.supportingDocument.deleteMany({ where: { originalName: { startsWith: `dp-schema-${run}` } } });
+  await fixturePrisma.event.deleteMany({ where: { id: { in: createdEventIds } } });
+  await fixturePrisma.vendor.deleteMany({ where: { id: { in: vendorIds } } });
+  await disconnectFixtureDatabase();
   await prisma.$disconnect();
 });
 
@@ -100,6 +102,6 @@ test("an expense request with an invoice cannot be deleted", async () => {
   const vendor = await newVendor();
   const request = await prisma.expenseRequest.create({ data: { eventId: team.eventId, amount: "10.00", category: "Ops", purpose: "evidence" } });
   await prisma.vendorInvoice.create({ data: { eventId: team.eventId, expenseRequestId: request.id, vendorId: vendor.id, invoiceNumber: "KEEP1", normalizedInvoiceNumber: "KEEP1", invoiceDate: new Date("2026-11-01"), totalAmount: "10.00" } });
-  await assert.rejects(() => prisma.expenseRequest.delete({ where: { id: request.id } }), (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003");
+  await assert.rejects(() => fixturePrisma.expenseRequest.delete({ where: { id: request.id } }), (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003");
   assert.equal(await prisma.vendorInvoice.count({ where: { expenseRequestId: request.id } }), 1);
 });

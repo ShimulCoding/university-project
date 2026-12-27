@@ -135,10 +135,10 @@ test("the selected quotation must come from the vendor being paid", async () => 
   const res = await submit(team, id);
   assert.equal(res.status, 409);
   assert.match(res.body.message, /vendor being paid/);
-  // Removed through the API, so the stored file goes with the quotation.
+  // Removed through the API: the quotation no longer counts, but it and its file stay as history.
   const before = storedFileCount();
   assert.equal((await api(team.manager, "DELETE", `/direct-payments/quotations/${stranger.body.quotation.id}`)).status, 200);
-  assert.equal(storedFileCount(), before - 1, "no quotation file is left behind");
+  assert.equal(storedFileCount(), before, "no evidence file is deleted");
   await quote(team, id, "SELF", "1000.00", true);
   assert.equal((await submit(team, id)).status, 200);
 });

@@ -2,6 +2,49 @@
 
 ## Active Architecture
 
+- 2026-12-12 single-server launch branch `launch/single-server` (from merged `main` `afd51af`, PR #2). Built and verified locally. The real server, email, alert and capacity runs are pending owner accounts.
+  - **Production layout:** `infra/production/compose.yaml`.
+    - Caddy is the only public service (80/443).
+    - The rest run privately: Next standalone frontend, Express backend, PostgreSQL 16 and ClamAV, with memory limits, restart policies and rotated logs.
+    - Database roles: `mu_admin` (operator), `mu_migrator` (schema owner, `migrate` profile) and `mu_runtime`, created by `db-roles.sh` from `docs/security-runtime-grants.sql`.
+    - Operator tools: `check-env.sh` settings check, `create-first-admin.sh` (owner-approved: one System Admin plus one 24 h MFA enrollment code, refuses once any account exists), and nightly age-encrypted backups with a failure alert (`infra/production/backup`).
+    - Runbooks are in `docs/production/`.
+  - **Transaction changes (owner-approved after registration-rush dry runs):**
+    - Student self sign-up uses `sessionTransaction`, after syncing the role catalog in its own `governanceTransaction`. `AGENTS.md` records the exception.
+    - Event registration uses `eventRegistrationTransaction`: the event row is locked `FOR UPDATE` first, under READ COMMITTED.
+    - Capacity and duplicate checks stay exact. Administrator role, team and status changes keep `governanceTransaction`.
+  - **Verification on 2026-12-12 (WSL Docker, fake data):**
+    - `scripts/production/smoke-local.sh` passes 37/37. It covers:
+      - HTTPS, server-side rendering, uploads and scanning, fail-closed scanner, forged `X-Forwarded-For`
+      - 20 simultaneous sign-ups plus a same-instant duplicate
+      - 30 simultaneous registrations, with capacity 10 exact
+      - first admin and MFA code, 429 counting, ClamAV reload peak 1172 MB of 1536
+      - restart, and backup → wipe → restore with byte-identical uploads
+    - `scripts/production/verify-backend-suites.sh` runs the DB-backed suites in a throwaway `mu_scale_*` database. The concurrent-signup check, project-audit (81) and event-workspaces (96) all pass; project-audit passed 3/3 repeats.
+    - Contract tests: 27. Rush dry run, 50 students: 0 errors.
+  - **Limits:**
+    - Laptop numbers are not server capacity.
+    - Sign-up p95 is about 1.5 s locally (bcrypt cost 12, an owner decision).
+    - The real reboot, real email/SPF/DKIM, alert delivery, off-site backup and the 2,000-student server run are still to do (see `docs/production/alerts.md` and `rush-test-report.md`).
+    - The multi-server quota work stays parked on `park/shared-quota-multi-server`.
+
+- 2026-12-11 launch direction:
+  - **What changed.** The owner chose a single-server launch for about 2,000 students. Spec: `docs/superpowers/specs/2026-12-01-launch-readiness-design.md`. Plan: `docs/superpowers/plans/2026-12-09-single-server-launch.md`.
+  - **Parked work.** The uncommitted shared-quota/Valkey wiring, native image draft, third-party notices, scalability reviews and the direct-vendor-payment draft are parked unverified on `park/shared-quota-multi-server` (`5183f13`). The parked draft requires Valkey in production and must not reach `main` unfinished.
+  - **Next.js fix.** Next 16.5.1 (`4bc7d6c`) fixes seven 2026-11 advisories; the framework verifier now rejects 16.4.x.
+  - **Pre-merge checks.** Run in a clean detached worktree (no owner dotenv read), on 2026-12-11:
+    - prisma generate, backend build and verify:types: 0
+    - patch verifier 25+4; next build with no security gate
+    - lint, verify:client, verify:pdf, verify:ui: PASS
+    - verify:security-policy 13; verify:dev-glob 23
+  - **Not re-run:** the 24 DB-backed backend suites. `git diff f439f64..HEAD` has no backend or frontend app-source change, and `f439f64` passed all 24 plus browser 15/1135/74/91.
+  - **Production audit.** `npm audit --omit=dev` leaves one accepted item: effect<=3.22.0 (GHSA-7589-6fvf-x4pw) via the devOptional Prisma 6.19.3 CLI.
+    - Prisma 6.19.3 is the newest 6.x and pins effect 3.21.0. npm 11.8 overrides did not re-resolve it.
+    - The runtime image omits dev/optional packages; the CLI only parses the repository's own schema.
+    - Re-check when Prisma ships a fix.
+  - **Full audit.** It also lists development-only cross-spawn (critical, Windows) and minimatch 11.0.1 (high, new range). These are open development-tooling items, not in runtime images.
+  - **Local install.** Root `node_modules` was not reinstalled; run `npm install` locally to pick up Next 16.5.1.
+
 - Final Nov5 dev-glob exact-index/secret gate passes14files/two changed+one addeddevrecord/no runtime changes/inventory45/30deployment controls/four actual old-accept/new-reject negatives/new23parser/13frontend/Semgrep0/Gitleaks0/54links/main unchanged. Independent review has no blocker. Prepared Shimul commit/perf push/status, then Nayem; actual Git is authoritative. Full15audit/exit1 remains open and is not waived. Resume final native/tooling and shared application outage/recovery/crash/fsync/disk/AOF acceptance, then measured workload/resilience/capacity phases;50k remains unvalidated.
 
 - 2026-11-05 dev-glob follow-through: Zodf439f64 is pushed as Nayem, next Shimul/perf only. Actual scoped11.0.1 candidate1e903090 changes only root/nested records and adds one development matcher; runtime graph unchanged. Fresh paired old1/new23/0 reduces65B cap8 peak64-to8 and preserves16matches/four real typed-project controls. Final169-source/13frontend gates, actual install/licenses/SRI and30runtime-boundary controls pass. New checker rejects build-only parser imports/paths and root-relative quoted paths; full npm audit remains15moderate/exit1 versus official GitHub range>=7<11.0.1, no waiver. Production audit0; backend-only omitoptional dependency inventory excludes tools, while naive omitdev retains optional build peers and stays failed. Failed npm11.19 tool audit36 is not adopted. Native/shared-failure/workload/restore/50k acceptance stays open; see dev-glob-security-review.md. Final staged index/secret/scanner gates precede Shimul commit/push/status; owner env/data/MFA/main and unrelated drafts preserved.
@@ -208,5 +251,5 @@
 - Finance pays approved vendors directly. `ExpenseRecord` stays the single spending ledger and events carry `directPaymentRequired` (existing events exempt). See `architecture-decisions.md` section 8 and `superpowers/specs/2026-11-19-direct-vendor-payment-design.md`.
 - The public summary lists each published expense line with item, category, amount, payment date, payment type and vendor or merchant, with a "Report a concern" link that opens the complaint form for that line. Older summaries render as before.
 - Verification commands: backend `verify:direct-payment-rules`, `verify:direct-payments` (serial, needs a disposable database), frontend `verify:direct-payment-ui`. Never run the payment suites against a real database.
-- Verified: direct-payment rules 10/10, direct-payment suites 170/170, project audit (81 checks), finance, event-workspaces (96 checks) and financial replay (62 checks) against an isolated local database; frontend client, PDF, UI and direct-payment UI (15 tests) checks, type check, lint on touched files and production build.
+- Verified: direct-payment rules 10/10, direct-payment suites 170/170, project audit (81 checks), finance, event-workspaces (96 checks) and financial replay (62 checks) against an isolated local database; frontend client, PDF, UI and direct-payment UI (15 tests) checks, type check, full frontend lint and production build.
 - Not verified: no page was rendered in a browser and no browser interaction was run for the new screens; sign-in return from the concern link was reasoned from the existing flow (the query string stays on the page), not exercised; the browser design suite was not re-run; no deployment, and production migrations were not applied.

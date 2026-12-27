@@ -1,0 +1,7 @@
+[Unit]
+Description=Alert the owner that the nightly backup failed
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mu
+ExecStart=/bin/sh /opt/mu/infra/production/notify.sh "University project: nightly backup failed on %H. Check journalctl -u mu-backup.service"

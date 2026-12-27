@@ -31,6 +31,12 @@ export function PublicFooter() {
             >
               Student area
             </Link>
+            <Link
+              href="/privacy"
+              className="focus-ring flex min-h-11 w-fit items-center rounded-lg text-sm text-muted-foreground hover:text-success"
+            >
+              How we use your information
+            </Link>
           </div>
         </nav>
         <div>

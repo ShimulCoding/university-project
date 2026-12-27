@@ -158,7 +158,39 @@ export default async function PublicFinancialSummaryDetailsPage({
                   <p className="mt-2 max-w-[62ch] text-base leading-7 text-muted-foreground">
                     Each expense paid for this event. If something looks wrong, tell us about that line.
                   </p>
-                  <div className="mt-5">
+                  {/* Phones: one card per expense, so nothing is cut off or scrolls sideways. */}
+                  <ul className="mt-5 space-y-3 sm:hidden">
+                    {itemizedLines.map((line) => {
+                      const details = expenseLineDetails(line, summary.event.id);
+                      return (
+                        <li key={line.key} className="rounded-lg border border-border bg-panel p-4">
+                          <div className="flex items-start justify-between gap-4">
+                            <span className="min-w-0 break-words font-semibold">{line.label}</span>
+                            <span className="print-money shrink-0 whitespace-nowrap font-bold">{formatMoney(line.amount)}</span>
+                          </div>
+                          <dl className="mt-3 space-y-1.5 text-sm leading-6">
+                            {[
+                              ["Category", line.segment],
+                              ["Vendor or merchant", details.vendor ?? "Not recorded"],
+                              ["Paid by", details.paymentType ?? "Not recorded"],
+                              ["Paid on", details.paidOn ? formatDate(details.paidOn) : "Not recorded"],
+                            ].map(([term, value]) => (
+                              <div key={term} className="flex flex-wrap justify-between gap-x-4">
+                                <dt className="text-muted-foreground">{term}</dt>
+                                <dd className="min-w-0 break-words text-right">{value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                          {details.concernHref ? (
+                            <Link href={details.concernHref} className="focus-ring mt-3 inline-flex min-h-11 items-center rounded-sm text-sm font-semibold underline underline-offset-4">
+                              Report a concern<span className="sr-only"> about {line.label}</span>
+                            </Link>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="mt-5 hidden sm:block">
                     <Table>
                       <TableHeader>
                         <TableRow>
